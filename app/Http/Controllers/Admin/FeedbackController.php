@@ -20,9 +20,20 @@ class FeedbackController extends Controller
     {
         $query = ComplaintFeedback::with(['complaint', 'enteredBy']);
 
-        // Filter by rating
+        // Filter by rating (with fallback to rating_score if overall_rating is empty)
         if ($request->has('rating') && $request->rating) {
-            $query->where('overall_rating', $request->rating);
+            $scoreMap = ['excellent' => 5, 'good' => 4, 'satisfied' => 3, 'fair' => 2, 'poor' => 1];
+            $targetScore = $scoreMap[strtolower($request->rating)] ?? null;
+            $query->where(function($q) use ($request, $targetScore) {
+                $q->where('overall_rating', $request->rating);
+                if ($targetScore !== null) {
+                    $q->orWhere(function($sq) use ($targetScore) {
+                        $sq->where(function($inner) {
+                            $inner->whereNull('overall_rating')->orWhere('overall_rating', '');
+                        })->where('rating_score', $targetScore);
+                    });
+                }
+            });
         }
 
         // Filter by date range
@@ -142,6 +153,7 @@ class FeedbackController extends Controller
                 'remarks' => $request->remarks,
                 'feedback_date' => now(), // Always use current date and time when adding feedback
                 'entered_at' => now(),
+                'submitted_via' => 'admin',
             ]);
 
             DB::commit();

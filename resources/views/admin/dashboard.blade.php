@@ -938,6 +938,20 @@
   </div>
 
   <div class="col-md-2 col-lg-2">
+    <div class="stat-card" onclick="showComplaintsModal('unassigned')" style="cursor: pointer; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;">
+      <div class="d-flex align-items-center justify-content-between">
+        <div class="flex-grow-1">
+          <div class="stat-number">{{ $stats['unaddressed_complaints'] ?? $stats['unaddressed'] ?? 0 }}</div>
+          <div class="stat-label">Unaddressed</div>
+        </div>
+        <div class="stat-icon">
+          <i data-feather="inbox" class="feather-lg"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-2 col-lg-2">
     <div class="stat-card" onclick="showComplaintsModal('in_progress')" style="cursor: pointer; background: linear-gradient(135deg, #dd4040ff 0%, #b13030 100%) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
@@ -1620,7 +1634,8 @@
   @php
     // Status colors mapping (same as in approvals view)
     $statusColorMap = [
-      'unassigned' => '#000000', // Black
+      'unaddressed' => '#f59e0b', // Orange
+      'unassigned' => '#f59e0b', // Orange
       'assigned' => '#16a34a', // Green (swapped from grey)
       'in_progress' => '#ec5454', // Red-ish
       'resolved' => '#64748b', // Grey (swapped from green)
@@ -1636,6 +1651,7 @@
 
     // All possible statuses from approvals page (in order)
     $allPossibleStatuses = [
+      'unaddressed',
       'unassigned',
       'assigned',
       'in_progress',
@@ -1673,6 +1689,8 @@
       // Handle special cases
       if ($label === 'Resolved') {
         return 'Addressed';
+      } elseif ($status === 'unaddressed' || $status === 'unassigned') {
+        return 'Unaddressed';
       } elseif ($status === 'work_performa') {
         return 'Work Performa';
       } elseif ($status === 'maint_performa') {
@@ -1689,7 +1707,7 @@
         return 'In Progress';
       }
       return $label;
-    }, $statusKeys) : ['New', 'Assigned', 'In Progress', 'Addressed'];
+    }, $statusKeys) : ['Unaddressed', 'New', 'Assigned', 'In Progress', 'Addressed'];
 
     // Map colors based on status keys - ensure same order as data
     $statusColors = isset($complaintsByStatus) ? array_map(function($status) use ($statusColorMap) {

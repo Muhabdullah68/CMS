@@ -127,7 +127,7 @@ class User extends Authenticatable
      */
     public function hasRole(string $roleName): bool
     {
-        return $this->role && $this->role->role_name === $roleName;
+        return $this->role && strcasecmp((string) $this->role->role_name, $roleName) === 0;
     }
 
     /**
@@ -192,7 +192,7 @@ class User extends Authenticatable
         }
 
         // Admin role (role_id 1 or role_name 'admin') always has admin permissions
-        if ($this->role->id === 1 || $this->role->role_name === 'admin') {
+        if ($this->role->isAdminRole()) {
             return true;
         }
 

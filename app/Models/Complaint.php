@@ -13,8 +13,13 @@ class Complaint extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
+        'migration_id',
         'complaint_title_id',
         'title',
+        'reporter_name',
+        'reporter_phone',
+        'reporter_address',
+        'reporter_email',
         'house_id',
         'city_id',
         'sector_id',
@@ -30,6 +35,7 @@ class Complaint extends Model
         'spare_quantity',
         'spare_used_by',
         'spare_used_at',
+        'created_via',
     ];
 
     protected $casts = [
@@ -57,7 +63,7 @@ class Complaint extends Model
      */
     public function complaintTitle(): BelongsTo
     {
-        return $this->belongsTo(ComplaintTitle::class, 'complaint_title_id', 'id');
+        return $this->belongsTo(ComplaintTitle::class, 'complaint_title_id', 'id')->withTrashed();
     }
 
     /**
@@ -281,6 +287,25 @@ class Complaint extends Model
     public function getCategoryDisplayAttribute(): string
     {
         return $this->category ? $this->category->name : ($this->category_id ? 'Unknown Category' : 'Uncategorized');
+    }
+
+    /**
+     * Accessor: Fallback to complaint title relation if raw title is empty
+     */
+    public function getTitleAttribute($value): ?string
+    {
+        if (!empty($value) && strtolower(trim($value)) !== 'other') {
+            return $value;
+        }
+
+        if ($this->relationLoaded('complaintTitle') || $this->complaint_title_id) {
+            $relTitle = $this->complaintTitle?->title;
+            if (!empty($relTitle) && strtolower(trim($relTitle)) !== 'other') {
+                return $relTitle;
+            }
+        }
+
+        return $value ?: null;
     }
 
     /**

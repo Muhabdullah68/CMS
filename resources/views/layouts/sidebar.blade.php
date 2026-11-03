@@ -129,6 +129,18 @@
       <i data-feather="user-check" class="me-2"></i> Frontend Users
     </a>
     @endif
+    @if($user && ($user->hasPermission('frontend-users')))
+    @php($pendingRegistrations = \App\Models\RegistrationRequest::where('status', 'pending')->count())
+    <a href="{{ route('admin.registration-requests.index') }}" class="nav-link d-block py-2 px-3 mb-1 {{ request()->routeIs('admin.registration-requests.index') || request()->routeIs('admin.registration-requests.show') ? 'active' : '' }}">
+      <i data-feather="user-plus" class="me-2"></i> Registration Requests
+      @if($pendingRegistrations > 0)
+      <span class="badge bg-warning text-dark ms-2">{{ $pendingRegistrations }}</span>
+      @endif
+    </a>
+    <a href="{{ route('admin.registration-requests.history') }}" class="nav-link d-block py-2 px-3 mb-2 {{ request()->routeIs('admin.registration-requests.history') ? 'active' : '' }}" style="background: rgba(59, 130, 246, 0.08); margin-left: 20px; margin-right: 8px; border-left: 3px solid rgba(59, 130, 246, 0.4); border-radius: 6px;">
+      <i data-feather="history" class="me-2"></i> Request History
+    </a>
+    @endif
     @if($user && ($user->hasPermission('cmes') || $user->hasPermission('city') || $user->hasPermission('sector')))
     <div class="nav-item-parent mb-1">
       <div class="nav-link d-flex align-items-center justify-content-between py-2 px-3 {{ request()->routeIs('admin.cmes.*') || request()->routeIs('admin.city.*') || request()->routeIs('admin.sector.*') ? 'active' : '' }}">

@@ -474,6 +474,10 @@
       
             <button type="submit" class="sign-btn">Sign In</button>
         </form>
+
+        <div style="text-align:center; margin-top:14px; font-size:14px; color:#6c757d;">
+            New here? <a href="{{ route('frontend.register') }}" style="color:#2563eb; font-weight:600; text-decoration:none;">Create an account</a>
+        </div>
     </div>
     @endguest
   </div>

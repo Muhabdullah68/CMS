@@ -10,6 +10,7 @@ use App\Models\ComplaintLog;
 use App\Models\Category; // Assuming you have this or hardcoded
 use App\Models\ComplaintTitle; // Assuming you have this
 use App\Models\ComplaintFeedback;
+use App\Services\ImageStorageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -99,7 +100,7 @@ class ComplaintApiController extends Controller
 
         $complaint = Complaint::where('id', $id)
             ->where('house_id', $house->id)
-            ->with(['category', 'complaintTitle'])
+            ->with(['category', 'complaintTitle', 'attachments', 'assignedEmployee', 'city', 'sector'])
             ->first();
 
         if (!$complaint) {
@@ -120,8 +121,19 @@ class ComplaintApiController extends Controller
                 'priority_label' => $complaint->priority_display,
                 'description' => $complaint->description,
                 'created_at' => $complaint->created_at->timezone('Asia/Karachi')->format('d M Y, h:i A'),
+                'closed_at' => $complaint->closed_at ? $complaint->closed_at->timezone('Asia/Karachi')->format('d M Y, h:i A') : null,
                 'availability_time' => $complaint->availability_time,
                 'remarks' => $complaint->remarks, // feedback from admin if any
+                'reporter_address' => $complaint->reporter_address ?: ($complaint->house ? $complaint->house->address : null),
+                'city' => $complaint->city ? $complaint->city->name : null,
+                'sector' => $complaint->sector ? $complaint->sector->name : null,
+                'assigned_employee' => $complaint->assignedEmployee ? [
+                    'id' => $complaint->assignedEmployee->id,
+                    'name' => $complaint->assignedEmployee->name,
+                    'designation' => optional($complaint->assignedEmployee->designation)->name,
+                    'phone' => $complaint->assignedEmployee->phone,
+                ] : null,
+                'attachments' => $this->serializeAttachments($complaint),
                 'feedback' => $complaint->feedback ? [
                     'rating' => $complaint->feedback->rating_score,
                     'stars' => $complaint->feedback->rating_score . ' Stars',
@@ -129,10 +141,11 @@ class ComplaintApiController extends Controller
                     'status' => $complaint->feedback->overall_rating_display,
                     'date' => $complaint->feedback->created_at->timezone('Asia/Karachi')->format('d M Y, h:i A')
                 ] : null,
-                'logs' => $complaint->logs()->orderBy('created_at', 'desc')->get()->map(function($log) {
+                'logs' => $complaint->logs()->with('actionBy:id,name,designation_id')->orderBy('created_at', 'desc')->get()->map(function($log) {
                     return [
                         'status' => $log->action,
                         'remarks' => $log->remarks,
+                        'by' => $log->actionBy ? $log->actionBy->name : null,
                         'created_at' => $log->created_at->timezone('Asia/Karachi')->format('d M Y, h:i A')
                     ];
                 })
@@ -162,7 +175,8 @@ class ComplaintApiController extends Controller
             'title' => 'required',
             'description' => 'required|string',
             'availability_time' => 'nullable|string',
-            'priority' => 'nullable|string'
+            'priority' => 'nullable|string',
+            'address' => 'nullable|string|max:500',
         ]);
 
         if ($validator->fails()) {
@@ -239,7 +253,9 @@ class ComplaintApiController extends Controller
                 'priority'           => $resolvedPriority,
                 'description'        => $request->description,
                 'availability_time'  => $request->availability_time,
+                'reporter_address'   => $request->filled('address') ? $request->address : $house->address,
                 'status'             => 'unassigned',
+                'created_via'        => 'app',
             ]);
 
             ComplaintLog::create([
@@ -247,6 +263,8 @@ class ComplaintApiController extends Controller
                 'action'       => 'created',
                 'remarks'      => 'Complaint registered via App by ' . ($house->house_no ?? $house->name ?? 'User'),
             ]);
+
+            $storedAttachments = $this->storeAttachments($request, $complaint->id);
 
             DB::commit();
 
@@ -257,6 +275,7 @@ class ComplaintApiController extends Controller
                 'ticket_number'    => $complaint->ticket_number,
                 'complaint_id'     => $complaint->id,
                 'availability_time'=> $complaint->availability_time,
+                'attachments'      => $storedAttachments,
             ], 201);
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -437,7 +456,8 @@ class ComplaintApiController extends Controller
             'rating_score' => $this->getRatingScore($request->overall_rating),
             'comments' => $request->comments,
             'feedback_date' => now(),
-            'submitted_by' => $house->house_no ?? $house->name ?? 'User'
+            'submitted_by' => $house->house_no ?? $house->name ?? 'User',
+            'submitted_via' => 'app',
         ]);
 
         return response()->json([
@@ -445,6 +465,118 @@ class ComplaintApiController extends Controller
             'message' => 'Feedback submitted successfully',
             'data' => $feedback
         ]);
+    }
+
+    /**
+     * Mark complaint as completed by resident.
+     */
+    public function markCompleted(Request $request, $id)
+    {
+        $house = $this->getAuthenticatedHouse($request);
+        if (!$house) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 401);
+        }
+
+        $complaint = Complaint::where('id', $id)
+            ->where('house_id', $house->id)
+            ->first();
+
+        if (!$complaint) {
+            return response()->json(['success' => false, 'message' => 'Complaint not found or unauthorized'], 403);
+        }
+
+        if (!in_array($complaint->status, ['assigned', 'in_progress', 'work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa', 'product_na'])) {
+            return response()->json(['success' => false, 'message' => 'Complaint cannot be marked completed in current status.'], 400);
+        }
+
+        $complaint->status = 'resolved';
+        $complaint->closed_at = now();
+        $complaint->save();
+
+        try {
+            \App\Models\ComplaintLog::create([
+                'complaint_id' => $complaint->id,
+                'action' => 'resolved',
+                'remarks' => 'Marked as completed by resident via app',
+                'action_by' => null,
+                'log_date' => now(),
+            ]);
+        } catch (\Throwable $e) {
+            // ignore logging errors
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Task marked as completed successfully',
+            'data' => [
+                'id' => $complaint->id,
+                'status' => $complaint->status,
+            ]
+        ]);
+    }
+
+    /**
+     * Upload one or more attachments to an existing complaint.
+     */
+    public function uploadAttachments(Request $request, $id)
+    {
+        $house = $request->input('authenticated_house') ?: $request->user();
+
+        if (! $house) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 401);
+        }
+
+        $complaint = Complaint::where('id', $id)->where('house_id', $house->id)->first();
+
+        if (! $complaint) {
+            return response()->json(['success' => false, 'message' => 'Complaint not found or unauthorized'], 403);
+        }
+
+        $stored = $this->storeAttachments($request, $complaint->id);
+
+        if (empty($stored)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No valid attachments were uploaded.',
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Attachments uploaded successfully',
+            'attachments' => $stored,
+        ], 201);
+    }
+
+    /**
+     * Delete an attachment belonging to a complaint owned by the house.
+     */
+    public function deleteAttachment(Request $request, $id, $attachmentId)
+    {
+        $house = $request->input('authenticated_house') ?: $request->user();
+
+        if (! $house) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 401);
+        }
+
+        $complaint = Complaint::where('id', $id)->where('house_id', $house->id)->first();
+
+        if (! $complaint) {
+            return response()->json(['success' => false, 'message' => 'Complaint not found or unauthorized'], 403);
+        }
+
+        $attachment = \App\Models\ComplaintAttachment::where('id', $attachmentId)
+            ->where('complaint_id', $complaint->id)
+            ->first();
+
+        if (! $attachment) {
+            return response()->json(['success' => false, 'message' => 'Attachment not found'], 404);
+        }
+
+        app(ImageStorageService::class)->delete($attachment->file_path, $attachment->provider);
+        $attachment->delete();
+
+        return response()->json(['success' => true, 'message' => 'Attachment deleted']);
     }
 
     private function getRatingScore($rating)
@@ -457,5 +589,91 @@ class ComplaintApiController extends Controller
             'poor' => 1,
             default => 0,
         };
+    }
+
+    /**
+     * Store any uploaded attachments for a complaint.
+     * Accepts files under keys "attachments[]", "attachments" or "files[]".
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function storeAttachments(Request $request, int $complaintId): array
+    {
+        $files = [];
+
+        foreach (['attachments', 'files', 'images'] as $key) {
+            $incoming = $request->file($key);
+
+            if ($incoming === null) {
+                continue;
+            }
+
+            $files = array_merge($files, is_array($incoming) ? $incoming : [$incoming]);
+        }
+
+        if (empty($files)) {
+            return [];
+        }
+
+        $service = app(ImageStorageService::class);
+        $stored = [];
+
+        foreach ($files as $file) {
+            if (! $file instanceof \Illuminate\Http\UploadedFile || ! $file->isValid()) {
+                continue;
+            }
+
+            $result = $service->store($file, 'complaints');
+
+            if ($result['path'] === null) {
+                Log::warning('Attachment rejected during complaint registration', [
+                    'complaint_id' => $complaintId,
+                    'error' => $result['error'],
+                ]);
+
+                continue;
+            }
+
+            $attachment = \App\Models\ComplaintAttachment::create([
+                'complaint_id' => $complaintId,
+                'file_path' => $result['path'],
+                'provider' => $result['provider'],
+                'original_name' => $result['original_name'],
+                'mime' => $result['mime'],
+                'size' => $result['size'],
+                'uploaded_at' => now(),
+            ]);
+
+            $stored[] = [
+                'id' => $attachment->id,
+                'url' => $result['url'],
+                'path' => $result['path'],
+                'original_name' => $result['original_name'],
+                'mime' => $result['mime'],
+                'size' => $result['size'],
+            ];
+        }
+
+        return $stored;
+    }
+
+    /**
+     * Serialize a complaint's attachments for API output.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function serializeAttachments(Complaint $complaint): array
+    {
+        return $complaint->attachments()->orderBy('id')->get()->map(function ($attachment) {
+            return [
+                'id' => $attachment->id,
+                'url' => $attachment->file_url,
+                'original_name' => $attachment->original_name,
+                'mime' => $attachment->mime,
+                'size' => $attachment->file_size,
+                'is_image' => $attachment->isImage(),
+                'uploaded_at' => optional($attachment->uploaded_at)->timezone('Asia/Karachi')->format('d M Y, h:i A'),
+            ];
+        })->toArray();
     }
 }

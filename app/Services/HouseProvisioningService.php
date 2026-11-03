@@ -1,0 +1,246 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\City;
+use App\Models\FrontendUser;
+use App\Models\House;
+use App\Models\Sector;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Bridges a portal identity into a mobile house identity.
+ *
+ * The admin approval workflow (Admin\RegistrationRequestController::approve)
+ * creates a `frontend_users` row, because that is what the public portal
+ * signs in with. The mobile app signs in against `houses`. Without this
+ * bridge an approved app registration could never actually be used.
+ *
+ * Nothing in the admin panel is modified: this only creates (or repairs) the
+ * app-side `houses` row that the mobile API needs, so the resident sees the
+ * same complaints, region scope and profile on the app.
+ */
+class HouseProvisioningService
+{
+    /**
+     * Return the house identity for a portal user, creating it if needed.
+     *
+     * The operation is idempotent: signing in twice never creates a second
+     * house row.
+     */
+    public function provision(FrontendUser $portalUser): ?House
+    {
+        $existing = House::where('username', $portalUser->username)->first();
+
+        if ($existing) {
+            return $this->repair($existing, $portalUser);
+        }
+
+        [$cityId, $sectorId] = $this->resolveScope($portalUser);
+
+        if (! $cityId || ! $sectorId) {
+            // Without a city and sector the complaint would not be visible in
+            // the right queue on the admin side, so the account is not usable
+            // on the app yet.
+            return null;
+        }
+
+        $house = new House();
+        $house->username = $portalUser->username;
+        $house->name = $portalUser->name ?: $portalUser->username;
+        $house->phone = $portalUser->phone;
+        $house->house_no = 'APP-' . $portalUser->id;
+        $house->city_id = $cityId;
+        $house->sector_id = $sectorId;
+        $house->address = $this->approvedAddress($portalUser);
+        $house->status = 1;
+        $house->password_updated_at = $portalUser->password_updated_at ?: now();
+
+        $house->save();
+
+        // The portal password is already a bcrypt hash. House::setPasswordAttribute()
+        // hashes every value it receives, so the hash has to be written with the
+        // query builder, otherwise the hash of the hash would lock the account
+        // out of the app.
+        $this->writePassword($house->id, (string) $portalUser->password);
+
+        return $house->fresh();
+    }
+
+    /**
+     * Repair a house row that exists but cannot be used to sign in.
+     *
+     * Legacy imports left some house rows without a real password ("NA" or an
+     * empty string). When the same person exists as an approved portal user
+     * the portal credentials are adopted so the app account works, while the
+     * existing row keeps its id, region scope and complaint history.
+     */
+    private function repair(House $house, FrontendUser $portalUser): House
+    {
+        if (self::hasUsablePassword($house->password)) {
+            return $house;
+        }
+
+        if (! $house->name) {
+            $house->name = $portalUser->name ?: $portalUser->username;
+        }
+
+        if (! $house->phone) {
+            $house->phone = $portalUser->phone;
+        }
+
+        if (! $house->address) {
+            $house->address = $this->approvedAddress($portalUser);
+        }
+
+        if (! $house->house_no) {
+            $house->house_no = 'APP-' . $portalUser->id;
+        }
+
+        [$cityId, $sectorId] = $this->resolveScope($portalUser);
+        if (! $house->city_id && $cityId) {
+            $house->city_id = $cityId;
+        }
+        if (! $house->sector_id && $sectorId) {
+            $house->sector_id = $sectorId;
+        }
+
+        $house->save();
+
+        // Written raw: the portal hash must not be hashed a second time.
+        $this->writePassword($house->id, (string) $portalUser->password);
+
+        return $house->fresh();
+    }
+
+    /**
+     * The address the resident typed on the sign-up property step.
+     *
+     * It is stored on the approved registration request, so the app-side
+     * house row can carry it and the admin complaint/approval screens (which
+     * render the house address) show where the unit really is.
+     */
+    private function approvedAddress(FrontendUser $portalUser): ?string
+    {
+        $address = \App\Models\RegistrationRequest::where('username', $portalUser->username)
+            ->where('status', 'approved')
+            ->whereNotNull('address')
+            ->orderByDesc('reviewed_at')
+            ->value('address');
+
+        return is_string($address) && trim($address) !== '' ? $address : null;
+    }
+
+    /**
+     * Store an already hashed password verbatim.
+     *
+     * The House model hashes every password it is given, so the hash coming
+     * from the portal identity has to be written with the query builder.
+     */
+    private function writePassword(int $houseId, string $hash): void
+    {
+        if ($hash === '') {
+            return;
+        }
+
+        DB::table('houses')->where('id', $houseId)->update(['password' => $hash]);
+    }
+
+    /**
+     * Decide which city and sector the house belongs to.
+     *
+     * The admin complaint list scopes by the house's city and sector, so the
+     * complaint a resident files on the app has to land in the same queue the
+     * admin side expects.
+     *
+     * @return array{0: int|null, 1: int|null}
+     */
+    private function resolveScope(FrontendUser $portalUser): array
+    {
+        $cityIds = $this->asIds($portalUser->group_ids);
+        $sectorIds = $this->asIds($portalUser->node_ids);
+        $cmeIds = $this->asIds($portalUser->cme_ids);
+
+        // 1. A sector the person picked decides both the city and the sector.
+        foreach ($sectorIds as $sectorId) {
+            $sector = Sector::where('id', $sectorId)->where('status', 1)->first();
+            if (! $sector || ! $sector->city_id) {
+                continue;
+            }
+            $city = City::where('id', $sector->city_id)->where('status', 1)->first();
+            if ($city) {
+                return [$city->id, $sector->id];
+            }
+        }
+
+        // 2. A city the person picked, with that city's first active sector.
+        foreach ($cityIds as $cityId) {
+            $city = City::where('id', $cityId)->where('status', 1)->first();
+            if (! $city) {
+                continue;
+            }
+            $sector = Sector::where('city_id', $city->id)->where('status', 1)->orderBy('id')->first();
+            if ($sector) {
+                return [$city->id, $sector->id];
+            }
+        }
+
+        // 3. A CME the person picked, with its first active city and sector.
+        foreach ($cmeIds as $cmeId) {
+            $city = City::where('cme_id', $cmeId)->where('status', 1)->orderBy('id')->first();
+            if (! $city) {
+                continue;
+            }
+            $sector = Sector::where('city_id', $city->id)->where('status', 1)->orderBy('id')->first();
+            if ($sector) {
+                return [$city->id, $sector->id];
+            }
+        }
+
+        // 4. Last resort so an approved account is never left unscoped.
+        $city = City::where('status', 1)->orderBy('id')->first();
+        $sector = $city
+            ? Sector::where('city_id', $city->id)->where('status', 1)->orderBy('id')->first()
+            : null;
+
+        return $city && $sector ? [$city->id, $sector->id] : [null, null];
+    }
+
+    /**
+     * Normalise a json / csv / scalar id list into an array of integers.
+     *
+     * @return array<int, int>
+     */
+    private function asIds($value): array
+    {
+        if ($value === null || $value === '') {
+            return [];
+        }
+
+        if (is_string($value)) {
+            $decoded = json_decode($value, true);
+            $value = is_array($decoded) ? $decoded : explode(',', $value);
+        }
+
+        if (! is_array($value)) {
+            $value = [$value];
+        }
+
+        $ids = [];
+        foreach ($value as $id) {
+            if (is_numeric($id)) {
+                $ids[] = (int) $id;
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * A password can only be verified when it is a real hash.
+     */
+    public static function hasUsablePassword(?string $password): bool
+    {
+        return is_string($password) && $password !== '' && $password !== 'NA';
+    }
+}

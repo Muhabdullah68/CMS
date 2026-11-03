@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\FrontendUser;
 use App\Models\City;
 use App\Models\Sector;
-use App\Models\FrontendUserLocation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;

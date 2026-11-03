@@ -250,6 +250,9 @@ class DashboardController extends Controller
         foreach ($statusCounts as $status => $count) {
             $statusKey = is_numeric($status) ? ($statusIdMap[(int)$status] ?? 'unassigned') : $status;
             $displayStatus = ($statusKey === 'new') ? 'unassigned' : (($statusKey === 'closed') ? 'resolved' : $statusKey);
+            if ($displayStatus === 'unassigned') {
+                $displayStatus = 'unaddressed';
+            }
             if (!isset($complaintsByStatus[$displayStatus])) {
                 $complaintsByStatus[$displayStatus] = 0;
             }
@@ -376,8 +379,8 @@ class DashboardController extends Controller
                         COALESCE(houses.city_id, complaints.city_id) as city_id,
                         COUNT(*) as total_feedback,
                         SUM(complaint_feedbacks.rating_score) as rating_sum,
-                        SUM(CASE WHEN complaint_feedbacks.overall_rating IN ("excellent", "good", "satisfied") THEN 1 ELSE 0 END) as good_feedback,
-                        SUM(CASE WHEN complaint_feedbacks.overall_rating IN ("fair", "poor") THEN 1 ELSE 0 END) as bad_feedback
+                        SUM(CASE WHEN complaint_feedbacks.overall_rating IN ("excellent", "good", "satisfied") OR (complaint_feedbacks.overall_rating = "" AND complaint_feedbacks.rating_score IN (3, 4, 5)) THEN 1 ELSE 0 END) as good_feedback,
+                        SUM(CASE WHEN complaint_feedbacks.overall_rating IN ("fair", "poor") OR (complaint_feedbacks.overall_rating = "" AND complaint_feedbacks.rating_score IN (1, 2)) THEN 1 ELSE 0 END) as bad_feedback
                     ')
                     ->where('complaints.status', 1)
                     ->where(function($q) use ($geGroupIds) {
@@ -742,6 +745,7 @@ class DashboardController extends Controller
         // Consolidated stats query including complex performa counts
         $dashboardStats = (clone $complaintsQuery)->selectRaw("
             COUNT(*) as total,
+            SUM(CASE WHEN complaints.status = 2 THEN 1 ELSE 0 END) as unaddressed,
             SUM(CASE WHEN complaints.status IN (0, 2, 3) THEN 1 ELSE 0 END) as pending,
             SUM(CASE WHEN complaints.status = 0 THEN 1 ELSE 0 END) as in_progress,
             SUM(CASE WHEN complaints.status = 1 THEN 1 ELSE 0 END) as addressed,
@@ -775,6 +779,7 @@ class DashboardController extends Controller
 
         return [
             'total_complaints' => $dashboardStats->total ?? 0,
+            'unaddressed_complaints' => $dashboardStats->unaddressed ?? 0,
             'pending_complaints' => $dashboardStats->pending ?? 0,
             'in_progress_complaints' => $dashboardStats->in_progress ?? 0,
             'addressed_complaints' => $dashboardStats->addressed ?? 0,

@@ -13,20 +13,20 @@ return new class extends Migration {
         Schema::create('complaint_feedbacks', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('complaint_id');
-            $table->unsignedBigInteger('client_id');
+            $table->unsignedBigInteger('client_id')->nullable();
             $table->unsignedBigInteger('entered_by')->nullable();
+            $table->string('submitted_by', 255)->nullable();
             $table->unsignedBigInteger('house_id')->nullable();
-            //$table->foreign('house_id')->references('id')->on('houses')->onDelete('set null'); // Optional constraints
 
             // Overall rating
-            $table->enum('overall_rating', ['excellent', 'good', 'average', 'poor'])->nullable();
+            $table->enum('overall_rating', ['good', 'satisfied', 'poor', 'excellent', 'average', 'fair'])->nullable();
             $table->integer('rating_score')->nullable()->comment('1-5 rating scale');
 
             // Specific criteria ratings
-            $table->enum('service_quality', ['excellent', 'good', 'average', 'poor'])->nullable();
-            $table->enum('response_time', ['excellent', 'good', 'average', 'poor'])->nullable();
-            $table->enum('resolution_quality', ['excellent', 'good', 'average', 'poor'])->nullable();
-            $table->enum('staff_behavior', ['excellent', 'good', 'average', 'poor'])->nullable();
+            $table->enum('service_quality', ['good', 'satisfied', 'poor', 'excellent', 'average', 'fair'])->nullable();
+            $table->enum('response_time', ['good', 'satisfied', 'poor', 'excellent', 'average', 'fair'])->nullable();
+            $table->enum('resolution_quality', ['good', 'satisfied', 'poor', 'excellent', 'average', 'fair'])->nullable();
+            $table->enum('staff_behavior', ['good', 'satisfied', 'poor', 'excellent', 'average', 'fair'])->nullable();
 
             // Comments and notes
             $table->text('comments')->nullable()->comment('Client feedback comments');
@@ -54,4 +54,3 @@ return new class extends Migration {
         Schema::dropIfExists('complaint_feedbacks');
     }
 };
-

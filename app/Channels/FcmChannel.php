@@ -14,33 +14,31 @@ class FcmChannel
      */
     public function send($notifiable, Notification $notification)
     {
-        Log::info('FCM: Channel send() hit for notification: ' . get_class($notification));
-        if (!method_exists($notification, 'toFcm')) {
+        if (! method_exists($notification, 'toFcm')) {
             Log::warning('FCM: Notification does not have toFcm method');
             return;
         }
 
         $token = $notifiable->routeNotificationForFcm($notification);
-        
-        Log::info('FCM: Attempting to send notification to house ID: ' . $notifiable->id);
-        Log::info('FCM: Token found: ' . ($token ? 'Yes (length: '.strlen($token).')' : 'No'));
 
-        if (!$token) {
+        if (! $token) {
+            // Nothing to do - the app has not registered a push token yet.
+            return;
+        }
+
+        $projectId = config('services.firebase.project_id');
+        if (! $projectId) {
+            // Push is not configured on this server. In-app notifications
+            // still work, so this is a debug note rather than an error.
+            Log::debug('FCM: skipped - FIREBASE_PROJECT_ID is not configured');
             return;
         }
 
         $fcmData = $notification->toFcm($notifiable);
         $accessToken = $this->getAccessToken();
-        Log::info('FCM: Access Token obtained: ' . ($accessToken ? 'Yes' : 'No'));
 
-        if (!$accessToken) {
+        if (! $accessToken) {
             Log::error('FCM: Failed to obtain access token');
-            return;
-        }
-
-        $projectId = config('services.firebase.project_id');
-        if (!$projectId) {
-            Log::error('FCM: FIREBASE_PROJECT_ID not found in config');
             return;
         }
 
@@ -73,9 +71,40 @@ class FcmChannel
 
         if ($response->failed()) {
             Log::error('FCM Send Failed for house ID '.$notifiable->id.': ' . $response->body());
+
+            // The token is dead (app uninstalled / reinstalled). Drop it so
+            // we stop trying to push to a device that no longer exists.
+            if ($this->isUnregisteredToken($response)) {
+                Log::info('FCM: clearing invalid token for house ID '.$notifiable->id);
+                $notifiable->forceFill(['fcm_token' => null])->save();
+            }
         } else {
-            Log::info('FCM Send Success for house ID '.$notifiable->id.': ' . $response->body());
+            Log::info('FCM Send Success for house ID '.$notifiable->id);
         }
+    }
+
+    /**
+     * Detect FCM responses that mean "this token will never work again".
+     */
+    protected function isUnregisteredToken($response): bool
+    {
+        $status = $response->status();
+
+        if ($status === 404) {
+            return true;
+        }
+
+        if ($status === 400) {
+            $body = $response->json();
+
+            return in_array(
+                $body['error']['status'] ?? '',
+                ['NOT_FOUND', 'INVALID_ARGUMENT'],
+                true
+            );
+        }
+
+        return false;
     }
 
     /**

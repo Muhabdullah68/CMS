@@ -12,6 +12,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // A Cloudflare tunnel (cloudflared) connects to this server from localhost and forwards
+        // X-Forwarded-Proto/-Host. Trusting that hop makes url()/asset() emit https behind the
+        // tunnel; it is a no-op for unproxied local/adb-reverse traffic.
+        $middleware->trustProxies(at: '127.0.0.1');
         $middleware->append(\App\Http\Middleware\SecureHeaders::class);
         $middleware->append(\App\Http\Middleware\SqlInjectionMitigation::class);
         $middleware->validateCsrfTokens(except: [

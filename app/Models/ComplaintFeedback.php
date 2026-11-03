@@ -20,6 +20,8 @@ class ComplaintFeedback extends Model
 
     protected $fillable = [
         'complaint_id',
+        'reporter_name',
+        'client_id',
         'house_id',
         'entered_by',
         'submitted_by',
@@ -33,6 +35,8 @@ class ComplaintFeedback extends Model
         'remarks',
         'feedback_date',
         'entered_at',
+        'submitted_by',
+        'submitted_via',
     ];
 
     protected $casts = [

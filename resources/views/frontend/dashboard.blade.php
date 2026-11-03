@@ -705,6 +705,14 @@
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['total_complaints'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Total Complaints</span>
                 </div>
+                <!-- Unaddressed -->
+                <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
+                    data-status-key="unaddressed" data-title="Unaddressed Complaints" role="button"
+                    style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); min-height: 120px; padding: 1rem 0.75rem;">
+                    <span id="stat-unaddressed" class="text-3xl mb-1 font-bold"
+                        style="line-height: 1.2; font-weight: 700;">{{ $stats['unaddressed'] ?? 0 }}</span>
+                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Unaddressed</span>
+                </div>
                 <!-- In Progress -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="in_progress" data-title="In Progress Complaints" role="button"
@@ -2189,6 +2197,7 @@
 
         // Complaints by Status Chart (Donut Chart) - Using same colors as admin side
         const statusMap = {
+            'unaddressed': { label: 'Unaddressed', color: '#f59e0b' }, // Orange
             'assigned': { label: 'Assigned', color: '#16a34a' }, // Green
             'in_progress': { label: 'In Progress', color: '#ec5454' }, // Red
             'resolved': { label: 'Addressed', color: '#64748b' }, // Grey

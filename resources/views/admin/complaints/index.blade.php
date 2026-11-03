@@ -222,9 +222,12 @@
                             <tr>
                                 <td style="white-space: nowrap;">
                                     <a href="{{ route('admin.complaints.show', $complaint->id) }}" class="text-decoration-none"
-                                        style="color: #3b82f6;">
+                                        style="color: #ff6b6b; font-weight: 600;">
                                         {{ (int) ($complaint->complaint_id ?? $complaint->id) }}
                                     </a>
+                                    @if(isset($complaint->created_via) && $complaint->created_via === 'app')
+                                        <span class="badge bg-info text-dark ms-1" title="Created via Mobile App"><i class="bi bi-phone"></i> App</span>
+                                    @endif
                                 </td>
                                 <td style="white-space: nowrap;">
                                     {{ $complaint->created_at ? $complaint->created_at->timezone('Asia/Karachi')->format('M d, Y H:i:s') : '' }}

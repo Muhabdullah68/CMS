@@ -11,7 +11,12 @@ Route::get('/login', function () {
 })->name('frontend.login');
 Route::post('/login', [FrontendAuthController::class, 'login'])->name('frontend.login.post');
 Route::post('/logout', [FrontendAuthController::class, 'logout'])->name('frontend.logout');
+
+Route::get('/register', [FrontendAuthController::class, 'showRegister'])->name('frontend.register');
+Route::get('/register/success', [FrontendAuthController::class, 'showRegisterSuccess'])->name('frontend.register.success');
 Route::post('/register', [FrontendAuthController::class, 'register'])->name('frontend.register.post');
+Route::get('/registration-status', [FrontendAuthController::class, 'showRegistrationStatus'])->name('frontend.registration-status');
+
 Route::get('/forgot-password', [FrontendAuthController::class, 'showForgotPassword'])->name('frontend.forgot-password');
 
 Route::middleware(['auth:frontend', 'password.renewal'])->group(function () {

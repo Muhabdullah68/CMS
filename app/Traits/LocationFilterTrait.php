@@ -400,28 +400,51 @@ trait LocationFilterTrait
         $cityIds = $user->city_ids ?? $user->group_ids ?? [];
         $sectorIds = $user->sector_ids ?? $user->node_ids ?? [];
 
-        if (is_string($cityIds)) {
-            $decoded = json_decode($cityIds, true);
-            $cityIds = is_array($decoded) ? $decoded : ($cityIds !== '' ? [$cityIds] : []);
-        }
-        if (is_string($sectorIds)) {
-            $decoded = json_decode($sectorIds, true);
-            $sectorIds = is_array($decoded) ? $decoded : ($sectorIds !== '' ? [$sectorIds] : []);
-        }
-
-        if (!is_array($cityIds)) {
-            $cityIds = is_null($cityIds) ? [] : [$cityIds];
-        }
-        if (!is_array($sectorIds)) {
-            $sectorIds = is_null($sectorIds) ? [] : [$sectorIds];
-        }
-
-        $cityIds = array_values(array_filter(array_map('intval', $cityIds), fn($v) => $v > 0));
-        $sectorIds = array_values(array_filter(array_map('intval', $sectorIds), fn($v) => $v > 0));
+        $cityIds = $this->normalizeIdList($cityIds);
+        $sectorIds = $this->normalizeIdList($sectorIds);
 
         return [
             'city_ids' => $cityIds,
             'sector_ids' => $sectorIds
         ];
+    }
+
+    /**
+     * Turn a stored scope column into a list of integers.
+     *
+     * The columns are stored as JSON arrays, but a value that was encoded
+     * twice (a JSON string inside a JSON array) is unwrapped here as well.
+     * Without that, such a row would silently resolve to an empty scope and
+     * the user would see nothing at all.
+     */
+    private function normalizeIdList($value): array
+    {
+        if ($value === null || $value === '') {
+            return [];
+        }
+
+        if (is_string($value)) {
+            $decoded = json_decode($value, true);
+
+            if (is_string($decoded)) {
+                // Encoded twice - unwrap one more level.
+                $decoded = json_decode($decoded, true);
+            }
+
+            $value = is_array($decoded) ? $decoded : explode(',', (string) $value);
+        }
+
+        if (! is_array($value)) {
+            $value = [$value];
+        }
+
+        $ids = [];
+        foreach ($value as $id) {
+            if (is_numeric($id)) {
+                $ids[] = (int) $id;
+            }
+        }
+
+        return array_values(array_filter(array_unique($ids), fn ($id) => $id > 0));
     }
 }

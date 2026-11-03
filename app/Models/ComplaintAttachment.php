@@ -15,11 +15,16 @@ class ComplaintAttachment extends Model
     protected $fillable = [
         'complaint_id',
         'file_path',
+        'provider',
+        'original_name',
+        'mime',
+        'size',
         'uploaded_at',
     ];
 
     protected $casts = [
         'uploaded_at' => 'datetime',
+        'size' => 'integer',
     ];
 
     /**
@@ -59,9 +64,14 @@ class ComplaintAttachment extends Model
      */
     public function getFileSizeAttribute(): int
     {
-        if (Storage::exists($this->file_path)) {
-            return Storage::size($this->file_path);
+        if (! empty($this->attributes['size'] ?? null)) {
+            return (int) $this->attributes['size'];
         }
+
+        if (Storage::disk($this->provider ?: 'public')->exists($this->file_path)) {
+            return Storage::disk($this->provider ?: 'public')->size($this->file_path);
+        }
+
         return 0;
     }
 
@@ -105,7 +115,7 @@ class ComplaintAttachment extends Model
      */
     public function getFileUrlAttribute(): string
     {
-        return Storage::url($this->file_path);
+        return app(\App\Services\ImageStorageService::class)->url($this->file_path, $this->provider) ?? '';
     }
 
     /**
@@ -113,7 +123,7 @@ class ComplaintAttachment extends Model
      */
     public function fileExists(): bool
     {
-        return Storage::exists($this->file_path);
+        return app(\App\Services\ImageStorageService::class)->url($this->file_path, $this->provider) !== null;
     }
 
     /**

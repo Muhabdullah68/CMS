@@ -603,6 +603,7 @@ class HomeController extends Controller
         $statsData = (clone $complaintsQuery)->selectRaw("
             COUNT(*) as total,
             SUM(CASE WHEN complaints.status = 2 THEN 1 ELSE 0 END) as new,
+            SUM(CASE WHEN complaints.status = 2 THEN 1 ELSE 0 END) as unaddressed,
             SUM(CASE WHEN complaints.status IN (0, 2, 3) THEN 1 ELSE 0 END) as pending,
             SUM(CASE WHEN complaints.status = 1 THEN 1 ELSE 0 END) as addressed,
             SUM(CASE WHEN complaints.status = 0 THEN 1 ELSE 0 END) as in_progress,
@@ -635,6 +636,7 @@ class HomeController extends Controller
         $stats = [
             'total_complaints' => $statsData->total ?? 0,
             'new_complaints' => $statsData->new ?? 0,
+            'unaddressed' => $statsData->unaddressed ?? 0,
             'pending_complaints' => $statsData->pending ?? 0,
             'resolved_complaints' => $statsData->addressed ?? 0,
             'overdue_complaints' => $statsData->overdue_count ?? 0,
@@ -657,6 +659,7 @@ class HomeController extends Controller
 
         // Grouped query for status counts (Pie Chart) replaced by fast array allocation
         $statusCounts = array_filter([
+            'unaddressed' => (int) ($statsData->unaddressed ?? 0),
             'unassigned' => (int) ($statsData->new ?? 0),
             'assigned' => (int) ($statsData->assigned ?? 0),
             'in_progress' => (int) ($statsData->in_progress ?? 0),

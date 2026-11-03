@@ -25,6 +25,7 @@ class House extends Authenticatable
         'type',
         'fcm_token',
         'password_updated_at',
+        'notify_complaint_updates',
     ];
 
     protected $hidden = [
@@ -39,6 +40,7 @@ class House extends Authenticatable
         'updated_at' => 'datetime',
         'password_updated_at' => 'datetime',
         'status' => 'integer',
+        'notify_complaint_updates' => 'boolean',
     ];
 
     /**

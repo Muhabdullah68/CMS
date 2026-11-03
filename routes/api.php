@@ -17,32 +17,14 @@ use App\Http\Controllers\Api\AppVersionController;
 |
 */
 
-// DIAGNOSTIC ROUTE - Test database loading without auth (REMOVE AFTER DEBUGGING)
-Route::get('/diagnostic/test-house', function () {
-    try {
-        $memStart = memory_get_usage();
-        $house = \App\Models\House::first();
-        $memAfter = memory_get_usage();
-        
-        return response()->json([
-            'status' => 'SUCCESS',
-            'house_id' => $house ? $house->id : null,
-            'memory_start' => $memStart,
-            'memory_after' => $memAfter,
-            'memory_used' => $memAfter - $memStart,
-            'message' => 'Database loading works fine'
-        ]);
-    } catch (\Throwable $e) {
-        \Illuminate\Support\Facades\Log::error('Diagnostic Route Error: ' . $e->getMessage(), ['exception' => $e]);
-        return response()->json([
-            'status' => 'ERROR',
-            'message' => 'An error occurred during diagnostic test.'
-        ], 500);
-    }
-});
-
 // Public Authentication Routes (Strict rate limiting: max 5 login attempts per minute)
 Route::middleware('throttle:5,1')->post('/house/login', [HouseAuthController::class, 'login']);
+
+// Public registration routes (mobile self-service sign-up reuses the portal queue).
+Route::middleware('throttle:10,1')->group(function () {
+    Route::post('/registration/register', [App\Http\Controllers\Api\RegistrationApiController::class, 'register']);
+    Route::get('/registration/status', [App\Http\Controllers\Api\RegistrationApiController::class, 'status']);
+});
 
 // Device Management Routes (Rate limiting: max 30 requests per minute)
 Route::middleware('throttle:30,1')->group(function () {
@@ -58,31 +40,29 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('/titles', [ComplaintApiController::class, 'titles']);
     Route::get('/priorities', [ComplaintApiController::class, 'priorities']);
     Route::get('/app/check-update', [AppVersionController::class, 'checkUpdate']);
+
+    // Regions: CMES -> City -> Sector hierarchy for location pickers.
+    Route::get('/regions', [App\Http\Controllers\Api\RegionApiController::class, 'index']);
+    Route::get('/regions/cities', [App\Http\Controllers\Api\RegionApiController::class, 'cities']);
+    Route::get('/regions/cities/{city}/sectors', [App\Http\Controllers\Api\RegionApiController::class, 'sectors']);
 });
 
-// DIAGNOSTIC: Test Sanctum Auth (REMOVE AFTER DEBUGGING)
-Route::middleware('auth:sanctum')->get('/diagnostic/test-auth', function (Illuminate\Http\Request $request) {
-    try {
-        $user = $request->user();
-        return response()->json([
-            'status' => 'AUTH_SUCCESS',
-            'user_id' => $user ? $user->id : null,
-            'user_class' => $user ? get_class($user) : null,
-            'message' => 'Sanctum authentication works'
-        ]);
-    } catch (\Throwable $e) {
-        \Illuminate\Support\Facades\Log::error('Diagnostic Auth Error: ' . $e->getMessage(), ['exception' => $e]);
-        return response()->json([
-            'status' => 'AUTH_ERROR',
-            'message' => 'Authentication diagnostic error.'
-        ], 500);
-    }
-});
+// Public support contact details, maintained in the admin settings page.
+Route::middleware('throttle:60,1')->get(
+    '/support-settings',
+    [App\Http\Controllers\Api\SupportSettingsController::class, 'show'],
+);
 
 // Protected Routes (Require Token & Rate Limited: max 60 requests per minute)
 Route::middleware(['manual.auth', 'throttle:60,1'])->group(function () {
     Route::post('/house/logout', [HouseAuthController::class, 'logout']);
     Route::post('/house/change-password', [HouseAuthController::class, 'changePassword']);
+    Route::get('/house/profile', [HouseAuthController::class, 'profile']);
+    Route::post('/house/profile', [HouseAuthController::class, 'updateProfile']);
+    Route::get('/house/summary', [HouseAuthController::class, 'summary']);
+    Route::get('/house/property', [HouseAuthController::class, 'property']);
+    Route::post('/house/fcm-token', [HouseAuthController::class, 'updateFcmToken']);
+    Route::delete('/house/fcm-token', [HouseAuthController::class, 'clearFcmToken']);
 
     // Complaint Management
     Route::get('/complaints', [ComplaintApiController::class, 'index']); // Status/List
@@ -95,7 +75,13 @@ Route::middleware(['manual.auth', 'throttle:15,1'])->post('/complaints/register'
 
 Route::middleware(['manual.auth', 'throttle:60,1'])->group(function () {
     Route::post('/complaints/{id}/feedback', [ComplaintApiController::class, 'feedback']); // Dynamic ID in URL
+    Route::post('/complaints/{id}/complete', [ComplaintApiController::class, 'markCompleted']);
+    Route::post('/complaints/{id}/mark-completed', [ComplaintApiController::class, 'markCompleted']);
     Route::get('/complaints/{id}', [ComplaintApiController::class, 'show']); // Details
+
+    // Attachments
+    Route::post('/complaints/{id}/attachments', [ComplaintApiController::class, 'uploadAttachments']);
+    Route::delete('/complaints/{id}/attachments/{attachmentId}', [ComplaintApiController::class, 'deleteAttachment']);
 
     // Notifications
     Route::get('/notifications', [NotificationApiController::class, 'index']);

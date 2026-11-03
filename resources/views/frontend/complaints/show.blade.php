@@ -55,6 +55,14 @@
   $titleName = $complaint->getTitleDisplayAttribute();
   $catDisplay = $complaint->getCategoryDisplayAttribute();
   $displayText = $catDisplay . ' - ' . $titleName;
+
+  $approval = $complaint->spareApprovals->first();
+  $authorityNumber = $approval?->authority_number ?? null;
+  $issuedStock = \App\Models\SpareStockLog::where('reference_id', $complaint->id)
+    ->where('change_type', 'out')
+    ->with('spare:id,item_name')
+    ->orderBy('created_at', 'desc')
+    ->get();
 @endphp
 
 <!-- Single Combined Card for All Details -->

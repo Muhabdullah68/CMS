@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\ComplaintCrudController as AdminComplaintCrudCont
 use App\Http\Controllers\Admin\EmployeeController as AdminEmployeeController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Admin\FrontendUserController as AdminFrontendUserController;
+use App\Http\Controllers\Admin\RegistrationRequestController as AdminRegistrationRequestController;
 use App\Http\Controllers\Admin\RoleController as AdminRoleController;
 use App\Http\Controllers\Admin\SpareController as AdminSpareController;
 use App\Http\Controllers\Admin\ApprovalController as AdminApprovalController;
@@ -116,6 +117,19 @@ Route::middleware(['auth', 'verified', AdminAccessMiddleware::class])
         Route::post('frontend-users/{frontend_user}/toggle-status', [AdminFrontendUserController::class, 'toggleStatus'])->name('frontend-users.toggle-status');
         Route::get('frontend-users/{frontend_user}/assign-locations', [AdminFrontendUserController::class, 'getAssignForm'])->name('frontend-users.assign-locations');
         Route::post('frontend-users/{frontend_user}/assign-locations', [AdminFrontendUserController::class, 'assignLocations'])->name('frontend-users.assign-locations.save');
+    });
+
+    // ===============================
+    // 📝 Registration Requests (approval workflow)
+    // ===============================
+    Route::middleware(['permission:frontend-users'])->group(function () {
+        Route::get('registration-requests', [AdminRegistrationRequestController::class, 'index'])->name('registration-requests.index');
+        Route::get('registration-requests/history', [AdminRegistrationRequestController::class, 'history'])->name('registration-requests.history');
+        Route::get('registration-requests/{registration_request}', [AdminRegistrationRequestController::class, 'show'])->name('registration-requests.show');
+        Route::put('registration-requests/{registration_request}', [AdminRegistrationRequestController::class, 'update'])->name('registration-requests.update');
+        Route::post('registration-requests/{registration_request}/approve', [AdminRegistrationRequestController::class, 'approve'])->name('registration-requests.approve');
+        Route::post('registration-requests/{registration_request}/reject', [AdminRegistrationRequestController::class, 'reject'])->name('registration-requests.reject');
+        Route::delete('registration-requests/{registration_request}', [AdminRegistrationRequestController::class, 'destroy'])->name('registration-requests.destroy');
     });
     
     // ===============================
@@ -323,6 +337,7 @@ Route::middleware(['auth', 'verified', AdminAccessMiddleware::class])
     Route::post('settings/general', [App\Http\Controllers\Admin\SettingsController::class, 'updateGeneral'])->name('settings.general');
     Route::post('settings/notifications', [App\Http\Controllers\Admin\SettingsController::class, 'updateNotifications'])->name('settings.notifications');
     Route::post('settings/security', [App\Http\Controllers\Admin\SettingsController::class, 'updateSecurity'])->name('settings.security');
+    Route::post('settings/support', [App\Http\Controllers\Admin\SettingsController::class, 'updateSupport'])->name('settings.support');
     Route::get('help', [App\Http\Controllers\Admin\HelpController::class, 'index'])->name('help.index');
     Route::get('help/documentation', [App\Http\Controllers\Admin\HelpController::class, 'documentation'])->name('help.documentation');
     Route::get('help/faq', [App\Http\Controllers\Admin\HelpController::class, 'faq'])->name('help.faq');

@@ -92,7 +92,7 @@ class Role extends Model
     public function hasPermission(string $permission): bool
     {
         // Admin role (role_id 1 or role_name 'admin') has access to everything
-        if ($this->id === 1 || $this->role_name === 'admin') {
+        if ($this->isAdminRole()) {
             return true;
         }
 
@@ -103,6 +103,18 @@ class Role extends Model
         $permissions = $this->rolePermissions->pluck('module_name')->toArray();
 
         return in_array($module, $permissions, true);
+    }
+
+    /**
+     * Check if this role is the system administrator role.
+     *
+     * The role name is compared case-insensitively because the role is
+     * stored as 'Admin' in the database while callers use 'admin'.
+     */
+    public function isAdminRole(): bool
+    {
+        return $this->id === 1
+            || strcasecmp((string) $this->role_name, 'admin') === 0;
     }
 
     /**

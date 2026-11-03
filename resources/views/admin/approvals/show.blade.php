@@ -263,6 +263,39 @@
         </div>
       </div>
       @endif
+
+      @php
+        $attachments = $complaint->attachments()->orderBy('id')->get();
+      @endphp
+      @if($attachments->count())
+      <div class="info-item pt-2 border-0">
+        <div class="d-flex align-items-center mb-2">
+          <i data-feather="paperclip" class="me-2 text-muted" style="width: 14px; height: 14px;"></i>
+          <span class="info-label">Attachments ({{ $attachments->count() }})</span>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          @foreach($attachments as $attachment)
+            @php
+              $url = $attachment->file_url;
+            @endphp
+            @if($attachment->isImage())
+              <a href="{{ $url }}" target="_blank" rel="noopener" title="{{ $attachment->original_name }}">
+                <img src="{{ $url }}" alt="{{ $attachment->original_name }}"
+                     style="width: 84px; height: 84px; object-fit: cover; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12);">
+              </a>
+            @else
+              <a href="{{ $url }}" target="_blank" rel="noopener"
+                 class="d-flex align-items-center gap-2 px-2 py-1 rounded text-decoration-none"
+                 style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); font-size: 0.78rem; color: #cbd5e1;">
+                <i data-feather="{{ $attachment->file_icon }}" style="width: 14px; height: 14px;"></i>
+                <span>{{ \Illuminate\Support\Str::limit($attachment->original_name, 24) }}</span>
+                <span class="text-muted">({{ $attachment->file_size_human }})</span>
+              </a>
+            @endif
+          @endforeach
+        </div>
+      </div>
+      @endif
     </div>
   </div>
   

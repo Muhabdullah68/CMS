@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Api\SupportSettingsController;
+use App\Models\AppSetting;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -14,7 +16,12 @@ class SettingsController extends Controller
     private function checkAdmin()
     {
         $user = auth()->user();
-        if (!$user || strtolower($user->role->role_name ?? '') !== 'admin') {
+        $isAdmin = $user && (
+            (int) ($user->role_id ?? 0) === 1 ||
+            strtolower($user->role->role_name ?? '') === 'admin'
+        );
+
+        if (!$isAdmin) {
             abort(403, 'Unauthorized. Only Admins are allowed to access settings.');
         }
     }
@@ -25,7 +32,36 @@ class SettingsController extends Controller
     public function index(): View
     {
         $this->checkAdmin();
-        return view('admin.settings.index');
+
+        $support = [];
+        foreach (SupportSettingsController::KEYS as $key) {
+            $support[$key] = AppSetting::value($key, '');
+        }
+
+        return view('admin.settings.index', compact('support'));
+    }
+
+    /**
+     * Persist the support contact details shown in the resident app.
+     */
+    public function updateSupport(Request $request)
+    {
+        $this->checkAdmin();
+
+        $validated = $request->validate([
+            'support_phone' => 'nullable|string|max:50',
+            'support_email' => 'nullable|email|max:150',
+            'support_office' => 'nullable|string|max:150',
+            'support_address' => 'nullable|string|max:300',
+            'support_hours' => 'nullable|string|max:100',
+        ]);
+
+        foreach ($validated as $key => $value) {
+            AppSetting::put($key, $value !== null ? trim($value) : null);
+        }
+
+        return redirect()->route('admin.settings.index')
+            ->with('success', 'Support contact settings updated successfully!');
     }
 
     /**
