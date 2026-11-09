@@ -84,11 +84,7 @@ class ComplaintController extends Controller
         if ($request->has('status') && $request->status) {
             $statusValue = $request->status;
 
-            if ($statusValue === 'work_priced_performa') {
-                $query->where('complaints.status', Complaint::STATUS_WORK_PRICED_PERFORMA);
-            } elseif ($statusValue === 'maint_priced_performa') {
-                $query->where('complaints.status', Complaint::STATUS_MAINT_PRICED_PERFORMA);
-            } elseif ($statusValue === 'work_performa') {
+            if ($statusValue === 'work_performa') {
                 $query->where(function ($q) {
                     $q->where('complaints.status', Complaint::STATUS_WORK_PERFORMA)
                         ->orWhere(function ($subQ) {
@@ -118,16 +114,6 @@ class ComplaintController extends Controller
                                 });
                         });
                 });
-            } elseif ($statusValue === 'barrack_damages') {
-                $query->where(function ($q) {
-                    $q->where('complaints.status', Complaint::STATUS_BARRACK_DAMAGES)
-                        ->orWhere(function ($subQ) {
-                            $subQ->where('complaints.status', Complaint::STATUS_IN_PROGRESS)
-                                ->whereHas('spareApprovals', function ($approvalQ) {
-                                    $approvalQ->where('performa_type', 'barrack_damages');
-                                });
-                        });
-                });
             } elseif ($statusValue === 'door_lock') {
                 $query->where(function ($q) {
                     $q->where('complaints.status', Complaint::STATUS_DOOR_LOCK)
@@ -154,11 +140,7 @@ class ComplaintController extends Controller
                     $clause = $first ? 'where' : 'orWhere';
                     $first = false;
                     
-                    if ($status === 'work_priced_performa') {
-                        $q->{$clause}('complaints.status', Complaint::STATUS_WORK_PRICED_PERFORMA);
-                    } elseif ($status === 'maint_priced_performa') {
-                        $q->{$clause}('complaints.status', Complaint::STATUS_MAINT_PRICED_PERFORMA);
-                    } elseif ($status === 'work_performa') {
+                    if ($status === 'work_performa') {
                         $q->{$clause}(function ($subQ) {
                             $subQ->where('complaints.status', Complaint::STATUS_WORK_PERFORMA)
                                 ->orWhere(function ($subQ2) {
@@ -1111,7 +1093,7 @@ class ComplaintController extends Controller
     public function updateStatus(Request $request, Complaint $complaint)
     {
         $validator = Validator::make($request->all(), [
-            'status' => 'required|in:new,assigned,in_progress,resolved,work_performa,maint_performa,work_priced_performa,maint_priced_performa,product_na,un_authorized,barrack_damages,door_lock',
+            'status' => 'required|in:new,assigned,in_progress,resolved,work_performa,maint_performa,product_na,un_authorized,door_lock',
             'notes' => 'nullable|string',
             'remarks' => 'nullable|string',
         ]);
@@ -1171,7 +1153,7 @@ class ComplaintController extends Controller
             ->update($updateData);
 
         // Also sync spare_approval_performa performa_type to match new status if applicable
-        $performaTypesList = ['work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa', 'product_na', 'barrack_damages', 'door_lock'];
+        $performaTypesList = ['work_performa', 'maint_performa', 'product_na', 'door_lock'];
         $newPerformaType = in_array($request->status, $performaTypesList) ? $request->status : null;
         DB::table('spare_approval_performa')
             ->where('complaint_id', $complaint->id)
@@ -1277,8 +1259,6 @@ class ComplaintController extends Controller
             'addressed' => Complaint::where('created_at', '>=', now()->subDays($period))->where('status', Complaint::STATUS_RESOLVED)->count(),
             'work_performa' => Complaint::where('created_at', '>=', now()->subDays($period))->where('status', Complaint::STATUS_WORK_PERFORMA)->count(),
             'maint_performa' => Complaint::where('created_at', '>=', now()->subDays($period))->where('status', Complaint::STATUS_MAINT_PERFORMA)->count(),
-            'work_priced_performa' => Complaint::where('created_at', '>=', now()->subDays($period))->where('status', Complaint::STATUS_WORK_PRICED_PERFORMA)->count(),
-            'maint_priced_performa' => Complaint::where('created_at', '>=', now()->subDays($period))->where('status', Complaint::STATUS_MAINT_PRICED_PERFORMA)->count(),
             'product_na' => Complaint::where('created_at', '>=', now()->subDays($period))->where('status', Complaint::STATUS_PRODUCT_NA)->count(),
             'un_authorized' => Complaint::where('created_at', '>=', now()->subDays($period))->where('status', Complaint::STATUS_UN_AUTHORIZED)->count(),
             'overdue' => Complaint::overdue()->count(),
@@ -1345,8 +1325,6 @@ class ComplaintController extends Controller
                 SUM(CASE WHEN status IN ("resolved", "closed", 1, "1") THEN 1 ELSE 0 END) as addressed_complaints,
                 SUM(CASE WHEN status IN ("work_performa", 4, "4") THEN 1 ELSE 0 END) as work_performa_count,
                 SUM(CASE WHEN status IN ("maint_performa", 5, "5") THEN 1 ELSE 0 END) as maint_performa_count,
-                SUM(CASE WHEN status IN ("work_priced_performa", 6, "6") THEN 1 ELSE 0 END) as work_priced_performa_count,
-                SUM(CASE WHEN status IN ("maint_priced_performa", 7, "7") THEN 1 ELSE 0 END) as maint_priced_performa_count,
                 SUM(CASE WHEN status IN ("product_na", 8, "8") THEN 1 ELSE 0 END) as product_na_count,
                 SUM(CASE WHEN status IN ("un_authorized", 9, "9") THEN 1 ELSE 0 END) as un_authorized_count,
                 AVG(CASE WHEN status IN ("resolved", "closed", 1, "1") THEN TIMESTAMPDIFF(HOUR, complaints.created_at, complaints.updated_at) ELSE NULL END) as avg_resolution_time')
@@ -1405,7 +1383,7 @@ class ComplaintController extends Controller
 
             case 'change_status':
                 $validator = Validator::make($request->all(), [
-                    'status' => 'required|in:new,assigned,in_progress,resolved,work_priced_performa,maint_priced_performa,product_na,un_authorized,barrack_damages,door_lock',
+                    'status' => 'required|in:new,assigned,in_progress,resolved,work_performa,maint_performa,product_na,un_authorized,door_lock',
                 ]);
 
                 if ($validator->fails()) {
@@ -1451,7 +1429,7 @@ class ComplaintController extends Controller
                     ]);
                 }
 
-                $performaTypesList = ['work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa', 'product_na', 'barrack_damages', 'door_lock'];
+                $performaTypesList = ['work_performa', 'maint_performa', 'product_na', 'door_lock'];
                 $newPerformaType = in_array($request->status, $performaTypesList) ? $request->status : null;
                 DB::table('spare_approval_performa')
                     ->whereIn('complaint_id', $complaintIds)

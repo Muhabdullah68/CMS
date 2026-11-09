@@ -88,12 +88,6 @@ class ApprovalController extends Controller
                     // Exclude "Addressed" (resolved) complaints when filtering by performa_type
                     $query->where('complaints.status', '!=', Complaint::STATUS_RESOLVED);
                 }
-                elseif ($statusValue === 'work_priced_performa') {
-                    $query->where('complaints.status', Complaint::STATUS_WORK_PRICED_PERFORMA);
-                }
-                elseif ($statusValue === 'maint_priced_performa') {
-                    $query->where('complaints.status', Complaint::STATUS_MAINT_PRICED_PERFORMA);
-                }
                 elseif ($statusValue === 'work_performa') {
                     $query->where(function ($q) {
                         $q->where('complaints.status', Complaint::STATUS_WORK_PERFORMA)
@@ -123,17 +117,6 @@ class ApprovalController extends Controller
                                 $subQ->where('complaints.status', Complaint::STATUS_IN_PROGRESS)
                                     ->whereHas('spareApprovals', function ($approvalQ) {
                                         $approvalQ->where('performa_type', 'product_na');
-                                    });
-                            });
-                    });
-                }
-                elseif ($statusValue === 'barrack_damages') {
-                    $query->where(function ($q) {
-                        $q->where('complaints.status', Complaint::STATUS_BARRACK_DAMAGES)
-                            ->orWhere(function ($subQ) {
-                                $subQ->where('complaints.status', Complaint::STATUS_IN_PROGRESS)
-                                    ->whereHas('spareApprovals', function ($approvalQ) {
-                                        $approvalQ->where('performa_type', 'barrack_damages');
                                     });
                             });
                     });
@@ -233,13 +216,10 @@ class ApprovalController extends Controller
                 'assigned' => 'Assigned',
                 'in_progress' => 'In-Progress',
                 'resolved' => 'Addressed',
-                'work_performa' => 'Work Performa',
+                'work_performa' => 'Maintenance Performa',
                 'maint_performa' => 'Maint Performa',
-                'work_priced_performa' => 'Work Priced',
-                'maint_priced_performa' => 'Maint Priced',
-                'product_na' => 'Product N/A',
+                'product_na' => 'Store N/A',
                 'un_authorized' => 'Un-Authorized',
-                'barrack_damages' => 'Barrack Damages',
                 'door_lock' => 'Door Lock',
             ];
 
@@ -722,7 +702,7 @@ class ApprovalController extends Controller
         // Build validation rules - if null, just nullable; otherwise check if it's in the allowed list
         $performaTypeRules = 'nullable';
         if ($performaType !== null) {
-            $performaTypeRules .= '|in:work_performa,maint_performa,work_priced_performa,maint_priced_performa,product_na,barrack_damages,door_lock';
+            $performaTypeRules .= '|in:work_performa,maint_performa,product_na,door_lock';
         }
 
         $validator = Validator::make(array_merge($request->all(), ['performa_type' => $performaType]), [
@@ -829,7 +809,7 @@ class ApprovalController extends Controller
     public function updatePerformaType(Request $request, SpareApprovalPerforma $approval)
     {
         $validator = Validator::make($request->all(), [
-            'performa_type' => 'required|in:work_performa,maint_performa,work_priced_performa,maint_priced_performa,product_na,barrack_damages,door_lock',
+            'performa_type' => 'required|in:work_performa,maint_performa,product_na,door_lock',
         ]);
 
         if ($validator->fails()) {
@@ -1260,7 +1240,7 @@ class ApprovalController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'status' => 'required|in:new,assigned,in_progress,resolved,work_performa,maint_performa,work_priced_performa,maint_priced_performa,product_na,un_authorized,barrack_damages,door_lock',
+            'status' => 'required|in:new,assigned,in_progress,resolved,work_performa,maint_performa,product_na,un_authorized,door_lock',
             'notes' => 'nullable|string',
             'remarks' => 'nullable|string',
         ]);
@@ -1288,13 +1268,13 @@ class ApprovalController extends Controller
         // Logic: Check if approval has performa_type set
         // If performa_type is set, use it to determine status (ID format: work_performa, maint_performa, product_na)
         // If performa_type is null/empty, use status from request (status dropdown value)
-        // Exception: resolved, work_priced_performa and maint_priced_performa should always use the requested status
+        // Exception: resolved should always use the requested status
         $approval = $complaint->spareApprovals()->first() ?? null;
         $statusToUse = $request->status;
 
-        // If status is resolved, work_priced_performa, maint_priced_performa, or un_authorized, 
+        // If status is resolved or un_authorized, 
         // use it directly without checking performa_type
-        if (!in_array($request->status, ['resolved', 'work_priced_performa', 'maint_priced_performa', 'un_authorized'])) {
+        if (!in_array($request->status, ['resolved', 'un_authorized'])) {
             if ($approval && $approval->performa_type) {
                 // If performa_type is set, use it to determine status (ID format)
                 if ($approval->performa_type === 'work_performa') {

@@ -162,13 +162,10 @@ class DashboardController extends Controller
             'assigned' => 'Assigned',
             'in_progress' => 'In-Progress',
             'resolved' => 'Addressed',
-            'work_performa' => 'Work Performa',
+            'work_performa' => 'Maintenance Performa',
             'maint_performa' => 'Maintenance Performa',
-            'work_priced_performa' => 'Work Performa Priced',
-            'maint_priced_performa' => 'Maintenance Performa Priced',
-            'product_na' => 'Product N/A',
+            'product_na' => 'Store N/A',
             'un_authorized' => 'Un-Authorized',
-            'barrack_damages' => 'Barrack Damages',
             'door_lock' => 'Door Lock',
         ];
 
@@ -556,11 +553,7 @@ class DashboardController extends Controller
                     
                     $statusId = is_numeric($status) ? (int)$status : ($keyMap[$status] ?? null);
                     
-                    if ($status === 'work_priced_performa' || $statusId === Complaint::STATUS_WORK_PRICED_PERFORMA) {
-                        $q->{$clause}('complaints.status', Complaint::STATUS_WORK_PRICED_PERFORMA);
-                    } elseif ($status === 'maint_priced_performa' || $statusId === Complaint::STATUS_MAINT_PRICED_PERFORMA) {
-                        $q->{$clause}('complaints.status', Complaint::STATUS_MAINT_PRICED_PERFORMA);
-                    } elseif ($status === 'work_performa' || $statusId === Complaint::STATUS_WORK_PERFORMA) {
+                    if ($status === 'work_performa' || $statusId === Complaint::STATUS_WORK_PERFORMA) {
                         $q->{$clause}(function ($subQ) {
                             $subQ->where('complaints.status', Complaint::STATUS_WORK_PERFORMA)
                                 ->orWhere(function ($subQ2) {
@@ -756,11 +749,8 @@ class DashboardController extends Controller
             SUM(CASE WHEN complaints.status = 4 THEN 1 ELSE 0 END) as direct_work_performa,
             SUM(CASE WHEN complaints.status = 5 THEN 1 ELSE 0 END) as direct_maint_performa,
             SUM(CASE WHEN complaints.status IN (4, 5) THEN 1 ELSE 0 END) as maintenance_performa,
-            SUM(CASE WHEN complaints.status = 6 THEN 1 ELSE 0 END) as work_priced_performa,
-            SUM(CASE WHEN complaints.status = 7 THEN 1 ELSE 0 END) as maint_priced_performa,
             SUM(CASE WHEN complaints.status = 9 THEN 1 ELSE 0 END) as un_authorized,
             SUM(CASE WHEN complaints.status = 8 THEN 1 ELSE 0 END) as direct_product_na,
-            SUM(CASE WHEN complaints.status = 10 THEN 1 ELSE 0 END) as barrack_damages,
             SUM(CASE WHEN complaints.status = 11 THEN 1 ELSE 0 END) as door_lock
         ", [
             $today,
@@ -795,11 +785,8 @@ class DashboardController extends Controller
             'work_performa' => $dashboardStats->direct_work_performa ?? 0,
             'maint_performa' => $dashboardStats->direct_maint_performa ?? 0,
             'maintenance_performa' => $dashboardStats->maintenance_performa ?? 0,
-            'work_priced_performa' => $dashboardStats->work_priced_performa ?? 0,
-            'maint_priced_performa' => $dashboardStats->maint_priced_performa ?? 0,
             'un_authorized' => $dashboardStats->un_authorized ?? 0,
             'product_na' => $dashboardStats->direct_product_na ?? 0,
-            'barrack_damages' => $dashboardStats->barrack_damages ?? 0,
             'door_lock' => $dashboardStats->door_lock ?? 0,
 
             'total_users' => User::count(),

@@ -739,11 +739,11 @@
                 </div>
                 <!-- Work Performa -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
-                    data-status-key="work_performa" data-title="Work Performa" role="button"
+                    data-status-key="work_performa" data-title="Maintenance Performa" role="button"
                     style="background: linear-gradient(135deg,rgb(69, 20, 247) 0%, #7c3aed 100%); min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-work-performa" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['work_performa'] ?? 0 }}</span>
-                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Work Performa</span>
+                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Maintenance Performa</span>
                 </div>
                 <!-- Maintenance Performa -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
@@ -777,15 +777,6 @@
                     <span id="stat-un-authorized" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['un_authorized'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Un Authorized</span>
-                </div>
-
-                <!-- Barrack Damages -->
-                <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
-                    data-status-key="barrack_damages" data-title="Barrack Damages" role="button"
-                    style="background: linear-gradient(135deg, #808000 0%, #808000 100%); min-height: 120px; padding: 1rem 0.75rem;">
-                    <span id="stat-barrack-damages" class="text-3xl mb-1 font-bold"
-                        style="line-height: 1.2; font-weight: 700;">{{ $stats['barrack_damages'] ?? 0 }}</span>
-                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Un Authorized Barrack Damages</span>
                 </div>
 
                 <!-- Overdue Complaints -->
@@ -1201,7 +1192,6 @@
 
             // Ensure other arrays are also padded/sliced if they come from backend (though controller logic handles 12 months loop)
             // But for safety in blade if variables are missing:
-            $unauthorizedData = $unauthorizedData ?? array_fill(0, 12, 0);
             $performaData = $performaData ?? array_fill(0, 12, 0);
         @endphp
         const monthLabels = @json($monthLabels ?? $defaultMonthLabels);
@@ -1211,7 +1201,6 @@
         const resolvedVsEdData = @json($resolvedVsEdData ?? []);
         const recentEdData = @json($recentEdData ?? []);
         const yearTdData = @json($yearTdData ?? []);
-        const unauthorizedData = @json($unauthorizedData ?? []);
         const performaData = @json($performaData ?? []);
         let dashboardComplaints = @json($dashboardComplaints ?? []);
         let overdueComplaintsData = @json($overdueComplaints ?? []);
@@ -1251,11 +1240,8 @@
             resolved: '#64748b',
             work_performa: '#7c3aed',          // match Work Performa card (purple)
             maint_performa: '#eab308',         // match Maintenance Performa card (yellow)
-            work_priced_performa: '#7c3aed',   // keep with work-performa family
-            maint_priced_performa: '#ea580c',  // orange for priced maint
             product_na: '#f97316',
             un_authorized: '#ec4899',
-            barrack_damages: '#808000',
         };
 
         // Short labels to match admin badges
@@ -1263,8 +1249,6 @@
             unassigned: 'Unassigned',
             work_performa: 'Maintenance Performa',
             maint_performa: 'Maint Performa',
-            work_priced_performa: 'Work Priced',
-            maint_priced_performa: 'Maint Priced',
             product_na: 'Store N/A',
             in_progress: 'In Progress',
         };
@@ -1711,18 +1695,6 @@
                         tension: 0.4,
                         pointRadius: 4,
                         pointBackgroundColor: '#22c55e',
-                        pointBorderColor: '#ffffff',
-                        pointBorderWidth: 2,
-                    },
-                    {
-                        label: 'Un Authorized Barrack Damages',
-                        data: unauthorizedData,
-                        borderColor: '#808000',
-                        backgroundColor: 'rgba(128, 128, 0, 0.1)',
-                        fill: true,
-                        tension: 0.4,
-                        pointRadius: 4,
-                        pointBackgroundColor: '#808000',
                         pointBorderColor: '#ffffff',
                         pointBorderWidth: 2,
                     },
@@ -2236,11 +2208,8 @@
             'resolved': { label: 'Addressed', color: '#64748b' }, // Grey
             'work_performa': { label: 'Maintenance Performa', color: '#60a5fa' }, // Light Blue
             'maint_performa': { label: 'Maintenance Performa', color: '#eab308' }, // Yellow
-            'work_priced_performa': { label: 'Work Priced', color: '#9333ea' }, // Purple
-            'maint_priced_performa': { label: 'Maint Priced', color: '#ea580c' }, // Dark Orange
             'product_na': { label: 'Store N/A', color: '#0deb7c' }, // Green
             'un_authorized': { label: 'Un-Authorized', color: '#ec4899' }, // Pink
-            'barrack_damages': { label: 'Barrack Damages', color: '#808000' }, // Olive
             'door_lock': { label: 'Door Lock', color: '#000000' }, // Black
             'unassigned': { label: 'Unassigned', color: '#000000' }, // Black
             'new': { label: 'Unassigned', color: '#000000' } // Black
@@ -2923,14 +2892,6 @@
                 const el = document.getElementById('stat-product');
                 if (el) el.textContent = stats.product;
             }
-            if (stats.work_priced_performa !== undefined) {
-                const el = document.getElementById('stat-work-priced-performa');
-                if (el) el.textContent = stats.work_priced_performa;
-            }
-            if (stats.barrack_damages !== undefined) {
-                const el = document.getElementById('stat-barrack-damages');
-                if (el) el.textContent = stats.barrack_damages;
-            }
             if (stats.door_lock !== undefined) {
                 const el = document.getElementById('stat-door-lock');
                 if (el) el.textContent = stats.door_lock;
@@ -2982,8 +2943,7 @@
                 if (data.monthLabels) resolutionTrendChart.data.labels = data.monthLabels;
                 if (data.monthlyComplaints) resolutionTrendChart.data.datasets[0].data = data.monthlyComplaints;
                 if (data.resolvedVsEdData) resolutionTrendChart.data.datasets[1].data = data.resolvedVsEdData;
-                if (data.unauthorizedData) resolutionTrendChart.data.datasets[2].data = data.unauthorizedData;
-                if (data.performaData) resolutionTrendChart.data.datasets[3].data = data.performaData;
+                if (data.performaData) resolutionTrendChart.data.datasets[2].data = data.performaData;
                 resolutionTrendChart.update();
             }
 

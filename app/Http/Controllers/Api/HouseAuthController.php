@@ -297,8 +297,6 @@ class HouseAuthController extends Controller
             \App\Models\Complaint::STATUS_IN_PROGRESS,
             \App\Models\Complaint::STATUS_WORK_PERFORMA,
             \App\Models\Complaint::STATUS_MAINT_PERFORMA,
-            \App\Models\Complaint::STATUS_WORK_PRICED_PERFORMA,
-            \App\Models\Complaint::STATUS_MAINT_PRICED_PERFORMA,
             \App\Models\Complaint::STATUS_PRODUCT_NA,
         ])->count();
 

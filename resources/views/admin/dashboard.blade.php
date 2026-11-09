@@ -1407,10 +1407,6 @@
                   $fullStatusText = $complaint->getStatusDisplayAttribute();
                   $shortStatusText = $fullStatusText;
                   $hoverText = $fullStatusText;                  // Set short text and hover text for specific statuses
-                  if($displayStatus === 'maint_priced_performa') {
-                    $shortStatusText = 'Maint Priced';
-                    $hoverText = $fullStatusText;
-                  }
                 @endphp
                   @if($displayStatus === 'resolved')
                    <span class="status-badge status-{{ $displayStatus }}" style="background-color: #64748b !important; color: #ffffff !important; border-color: #475569 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">Addressed</span>
@@ -1428,16 +1424,10 @@
                   <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec5454 !important; color: #ffffff !important; border-color: #b13030 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
                 @elseif($displayStatus === 'maint_performa')
                   <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec5454 !important; color: #ffffff !important; border-color: #b13030 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
-                @elseif($displayStatus === 'work_priced_performa')
-                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec5454 !important; color: #ffffff !important; border-color: #b13030 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
-                @elseif($displayStatus === 'maint_priced_performa')
-                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec5454 !important; color: #ffffff !important; border-color: #b13030 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $hoverText }}">{{ $shortStatusText }}</span>
                 @elseif($displayStatus === 'un_authorized')
                   <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec4899 !important; color: #ffffff !important; border-color: #db2777 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
                 @elseif($displayStatus === 'product_na')
                   <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec5454 !important; color: #ffffff !important; border-color: #b13030 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
-                @elseif($displayStatus === 'barrack_damages')
-                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #808000 !important; color: #ffffff !important; border-color: #6b6b00 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
                 @elseif($displayStatus === 'door_lock')
                   <span class="status-badge status-{{ $displayStatus }}" style="background-color: #000000 !important; color: #ffffff !important; border-color: #333333 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">Door Lock</span>
                 @else
@@ -1627,11 +1617,8 @@
       'resolved' => '#64748b', // Grey (swapped from green)
       'work_performa' => '#60a5fa', // Light Blue
       'maint_performa' => '#eab308', // Yellow
-      'work_priced_performa' => '#9333ea', // Purple
-      'maint_priced_performa' => '#ea580c', // Orange Red
       'product_na' => '#f97316', // Orange
       'un_authorized' => '#ec4899', // Pink
-      'barrack_damages' => '#808000', // Olive
       'door_lock' => '#000000', // Black
     ];
 
@@ -1644,11 +1631,8 @@
       'resolved',
       'work_performa',
       'maint_performa',
-      'work_priced_performa',
-      'maint_priced_performa',
       'product_na',
       'un_authorized',
-      'barrack_damages',
       'door_lock',
     ];
 
@@ -1678,15 +1662,11 @@
       } elseif ($status === 'unaddressed' || $status === 'unassigned') {
         return 'Unaddressed';
       } elseif ($status === 'work_performa') {
-        return 'Work Performa';
+        return 'Maintenance Performa';
       } elseif ($status === 'maint_performa') {
         return 'Maintenance Performa';
-      } elseif ($status === 'work_priced_performa') {
-        return 'Work Performa Priced';
-      } elseif ($status === 'maint_priced_performa') {
-        return 'Maintenance Performa Priced';
       } elseif ($status === 'product_na') {
-        return 'Product N/A';
+        return 'Store N/A';
       } elseif ($status === 'un_authorized') {
         return 'Un-Authorized';
       } elseif ($status === 'in_progress') {

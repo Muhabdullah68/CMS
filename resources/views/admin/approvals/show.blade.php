@@ -52,8 +52,6 @@
       'closed' => 'Closed',
       'work_performa' => 'Maintenance Performa',
       'maint_performa' => 'Maintenance Performa',
-      'work_priced_performa' => 'Work Priced',
-      'maint_priced_performa' => 'Maintenance Priced',
       'product_na' => 'Store N/A',
       'un_authorized' => 'Un-Authorized',
       'door_lock' => 'Door Lock',
@@ -65,8 +63,6 @@
       'resolved' => ['bg' => '#64748b', 'text' => '#ffffff', 'border' => '#475569'], // Grey (swapped from green)
       'work_performa' => ['bg' => '#60a5fa', 'text' => '#ffffff', 'border' => '#3b82f6'],
       'maint_performa' => ['bg' => '#eab308', 'text' => '#ffffff', 'border' => '#ca8a04'],
-      'work_priced_performa' => ['bg' => '#9333ea', 'text' => '#ffffff', 'border' => '#7e22ce'],
-      'maint_priced_performa' => ['bg' => '#ea580c', 'text' => '#ffffff', 'border' => '#c2410c'],
       'product_na' => ['bg' => '#f97316', 'text' => '#ffffff', 'border' => '#c2410c'],
       'un_authorized' => ['bg' => '#ec4899', 'text' => '#ffffff', 'border' => '#db2777'],
       'door_lock' => ['bg' => '#000000', 'text' => '#ffffff', 'border' => '#000000'],
@@ -83,14 +79,14 @@
   
   // If no performa type on approval, check if complaint status indicates one
   if (!$performaType && $complaint) {
-      if (in_array($complaint->status, ['work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa', 'product_na'])) {
+      if (in_array($complaint->status, ['work_performa', 'maint_performa', 'product_na'])) {
           $performaType = $complaint->status;
       } elseif ($complaint->logs) {
           // If status matches none of the above (e.g. resolved), check history logs
           foreach ($complaint->logs as $log) {
               if ($log->action === 'status_changed' && $log->remarks) {
                   // Check for "Status changed from work_performa to ..."
-                  if (preg_match('/Status changed from (work_performa|maint_performa|work_priced_performa|maint_priced_performa|product_na)/', $log->remarks, $matches)) {
+                  if (preg_match('/Status changed from (work_performa|maint_performa|product_na)/', $log->remarks, $matches)) {
                       $performaType = $matches[1];
                       break; // Found the most recent one (assuming logs are ordered or we take first found)
                   }

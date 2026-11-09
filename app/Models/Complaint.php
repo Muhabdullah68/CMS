@@ -187,11 +187,8 @@ class Complaint extends Model
     const STATUS_ASSIGNED              = 3;
     const STATUS_WORK_PERFORMA         = 4;
     const STATUS_MAINT_PERFORMA        = 5;
-    const STATUS_WORK_PRICED_PERFORMA  = 6;
-    const STATUS_MAINT_PRICED_PERFORMA = 7;
     const STATUS_PRODUCT_NA            = 8;
     const STATUS_UN_AUTHORIZED         = 9;
-    const STATUS_BARRACK_DAMAGES       = 10;
     const STATUS_DOOR_LOCK             = 11;
 
     public static function getStatusIdMap(): array
@@ -203,11 +200,8 @@ class Complaint extends Model
             self::STATUS_ASSIGNED              => 'assigned',
             self::STATUS_WORK_PERFORMA         => 'work_performa',
             self::STATUS_MAINT_PERFORMA        => 'maint_performa',
-            self::STATUS_WORK_PRICED_PERFORMA  => 'work_priced_performa',
-            self::STATUS_MAINT_PRICED_PERFORMA => 'maint_priced_performa',
             self::STATUS_PRODUCT_NA            => 'product_na',
             self::STATUS_UN_AUTHORIZED         => 'un_authorized',
-            self::STATUS_BARRACK_DAMAGES       => 'barrack_damages',
             self::STATUS_DOOR_LOCK             => 'door_lock',
         ];
     }
@@ -267,11 +261,8 @@ class Complaint extends Model
             'resolved' => 'Addressed',
             'work_performa' => 'Maintenance Performa',
             'maint_performa' => 'Maintenance Performa',
-            'work_priced_performa' => 'Work Performa Priced',
-            'maint_priced_performa' => 'Maintenance Performa Priced',
             'product_na' => 'Store N/A',
             'un_authorized' => 'Un-Authorized',
-            'barrack_damages' => 'Barrack Damages',
             'door_lock' => 'Door Lock',
         ];
     }
@@ -350,7 +341,7 @@ class Complaint extends Model
         $status = $this->status;
 
         // Performa types and 'in_progress' should display as "In Progress"
-        if (in_array($status, ['in_progress', 'work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa'])) {
+        if (in_array($status, ['in_progress', 'work_performa', 'maint_performa'])) {
             return 'In Progress';
         }
 
@@ -370,7 +361,7 @@ class Complaint extends Model
     {
         $status = $this->status;
 
-        if (in_array($status, ['work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa', 'product_na'])) {
+        if (in_array($status, ['work_performa', 'maint_performa', 'product_na'])) {
             return 'in_progress';
         }
 

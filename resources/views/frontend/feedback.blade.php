@@ -129,14 +129,10 @@
         .status-closed .dot { background: #9333ea; }
         .status-work_performa, .status-maint_performa { background: #fffbeb; color: #92400e; }
         .status-work_performa .dot, .status-maint_performa .dot { background: #f59e0b; }
-        .status-work_priced_performa, .status-maint_priced_performa { background: #fef3c7; color: #78350f; }
-        .status-work_priced_performa .dot, .status-maint_priced_performa .dot { background: #d97706; }
         .status-product_na { background: #fef2f2; color: #991b1b; }
         .status-product_na .dot { background: #ef4444; }
         .status-un_authorized { background: #fef2f2; color: #b91c1c; }
         .status-un_authorized .dot { background: #dc2626; }
-        .status-barrack_damages { background: #fff1f2; color: #9f1239; }
-        .status-barrack_damages .dot { background: #e11d48; }
 
         @keyframes pulse-dot {
             0%, 100% { opacity: 1; }
@@ -520,11 +516,8 @@
                             'closed' => 'Closed',
                             'work_performa' => 'Maintenance Performa',
                             'maint_performa' => 'Maint Performa',
-                            'work_priced_performa' => 'Work Priced Performa',
-                            'maint_priced_performa' => 'Maint Priced Performa',
                             'product_na' => 'Store N/A',
                             'un_authorized' => 'Un-Authorized',
-                            'barrack_damages' => 'Barrack Damages',
                         ];
                         $statusLabel = $statusLabels[$statusKey] ?? ucfirst(str_replace('_', ' ', $statusKey));
                     @endphp

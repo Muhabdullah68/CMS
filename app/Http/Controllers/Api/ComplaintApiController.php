@@ -488,7 +488,7 @@ class ComplaintApiController extends Controller
             return response()->json(['success' => false, 'message' => 'Complaint not found or unauthorized'], 403);
         }
 
-        if (!in_array($complaint->status, ['assigned', 'in_progress', 'work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa', 'product_na'])) {
+        if (!in_array($complaint->status, ['assigned', 'in_progress', 'work_performa', 'maint_performa', 'product_na'])) {
             return response()->json(['success' => false, 'message' => 'Complaint cannot be marked completed in current status.'], 400);
         }
 

@@ -591,12 +591,10 @@ class HomeController extends Controller
             'resolved' => 'Addressed',
             'work_performa' => 'Maintenance Performa',
             'maint_performa' => 'Maintenance Performa',
-            'work_priced_performa' => 'Work Performa Priced',
-            'maint_priced_performa' => 'Maintenance Performa Priced',
             'product_na' => 'Store N/A',
             'un_authorized' => 'Un-Authorized',
         ];
-        $performaStatuses = [Complaint::STATUS_WORK_PERFORMA, Complaint::STATUS_MAINT_PERFORMA, Complaint::STATUS_WORK_PRICED_PERFORMA, Complaint::STATUS_MAINT_PRICED_PERFORMA];
+        $performaStatuses = [Complaint::STATUS_WORK_PERFORMA, Complaint::STATUS_MAINT_PERFORMA];
 
         // Calculate stats with filters in a single efficient query
         $now = now();
@@ -611,11 +609,8 @@ class HomeController extends Controller
 
             SUM(CASE WHEN complaints.status = 4 THEN 1 ELSE 0 END) as work_performa,
             SUM(CASE WHEN complaints.status = 5 THEN 1 ELSE 0 END) as maint_performa,
-            SUM(CASE WHEN complaints.status = 6 THEN 1 ELSE 0 END) as work_priced_performa,
-            SUM(CASE WHEN complaints.status = 7 THEN 1 ELSE 0 END) as maint_priced_performa,
             SUM(CASE WHEN complaints.status = 9 THEN 1 ELSE 0 END) as un_authorized,
             SUM(CASE WHEN complaints.status = 8 THEN 1 ELSE 0 END) as product_na,
-            SUM(CASE WHEN complaints.status = 10 THEN 1 ELSE 0 END) as barrack_damages,
             SUM(CASE WHEN complaints.status = 11 THEN 1 ELSE 0 END) as door_lock,
             
             SUM(CASE WHEN complaints.status IN (0, 2, 3) AND EXISTS(SELECT 1 FROM sla_rules WHERE sla_rules.category_id = complaints.category_id AND sla_rules.status = 1 AND sla_rules.deleted_at IS NULL AND complaints.created_at < DATE_SUB(NOW(), INTERVAL sla_rules.max_resolution_time HOUR)) THEN 1 ELSE 0 END) as overdue_count,
@@ -650,10 +645,7 @@ class HomeController extends Controller
             'maint_performa' => $statsData->maint_performa ?? 0,
             'addressed' => $statsData->addressed ?? 0,
             'un_authorized' => $statsData->un_authorized ?? 0,
-            'barrack_damages' => $statsData->barrack_damages ?? 0,
             'door_lock' => $statsData->door_lock ?? 0,
-            'work_priced_performa' => $statsData->work_priced_performa ?? 0,
-            'maint_priced_performa' => $statsData->maint_priced_performa ?? 0,
             'product' => $statsData->product_na ?? 0,
         ];
 
@@ -665,11 +657,8 @@ class HomeController extends Controller
             'resolved' => (int) ($statsData->addressed ?? 0),
             'work_performa' => (int) ($statsData->work_performa ?? 0),
             'maint_performa' => (int) ($statsData->maint_performa ?? 0),
-            'work_priced_performa' => (int) ($statsData->work_priced_performa ?? 0),
-            'maint_priced_performa' => (int) ($statsData->maint_priced_performa ?? 0),
             'un_authorized' => (int) ($statsData->un_authorized ?? 0),
             'product_na' => (int) ($statsData->product_na ?? 0),
-            'barrack_damages' => (int) ($statsData->barrack_damages ?? 0),
             'door_lock' => (int) ($statsData->door_lock ?? 0),
         ]);
 
@@ -766,10 +755,6 @@ class HomeController extends Controller
                 $complaintsBase->where('complaints.status', Complaint::STATUS_RESOLVED);
             } elseif ($statusKey === 'overdue') {
                 $complaintsBase->overdue();
-            } elseif ($statusKey === 'work_priced_performa') {
-                $complaintsBase->where('complaints.status', Complaint::STATUS_WORK_PRICED_PERFORMA);
-            } elseif ($statusKey === 'maint_priced_performa') {
-                $complaintsBase->where('complaints.status', Complaint::STATUS_MAINT_PRICED_PERFORMA);
             } elseif ($statusKey === 'work_performa') {
                 $complaintsBase->where(function ($q) {
                     $q->where('complaints.status', Complaint::STATUS_WORK_PERFORMA)
@@ -1117,8 +1102,7 @@ class HomeController extends Controller
                 MONTH(complaints.created_at) as month,
                 COUNT(*) as total,
                 SUM(CASE WHEN complaints.status = 1 THEN 1 ELSE 0 END) as addressed,
-                SUM(CASE WHEN complaints.status = 10 THEN 1 ELSE 0 END) as barrack,
-                SUM(CASE WHEN complaints.status IN (4, 5, 6, 7) THEN 1 ELSE 0 END) as performa
+                SUM(CASE WHEN complaints.status IN (4, 5) THEN 1 ELSE 0 END) as performa
             ")
             ->groupBy('year', 'month')
             ->orderBy('year', 'asc')
@@ -1154,13 +1138,11 @@ class HomeController extends Controller
             $row = $monthlyData->get($key);
             $total = $row ? $row->total : 0;
             $addressed = $row ? $row->addressed : 0;
-            $barrack = $row ? $row->barrack : 0;
             $performa = $row ? $row->performa : 0;
 
             $monthlyComplaints[] = $total;
             $recentEdData[] = $total;
             $resolvedVsEdData[] = $addressed;
-            $unauthorizedData[] = $barrack;
             $performaData[] = $performa;
 
             // YearTD Cumulative logic (reset at year start)

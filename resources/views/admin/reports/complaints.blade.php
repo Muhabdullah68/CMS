@@ -72,9 +72,7 @@
               'resolved' => 'Addressed',
               'work' => 'Work',
               'maintenance' => 'Maintenance',
-              'work_priced_performa' => 'Work Performa Priced',
-              'maint_priced_performa' => 'Maintenance Performa Priced',
-              'product_na' => 'Product N/A',
+              'product_na' => 'Store N/A',
               'un_authorized' => 'Un-Authorized',
               'door_lock' => 'Door Lock',
             ];

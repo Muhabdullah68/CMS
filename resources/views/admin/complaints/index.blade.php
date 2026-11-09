@@ -155,18 +155,14 @@
                             <option value="in_progress" {{ request('status') == 'in_progress' ? 'selected' : '' }}>In Progress
                             </option>
                             <option value="resolved" {{ request('status') == 'resolved' ? 'selected' : '' }}>Addressed</option>
-                            <option value="work_performa" {{ request('status') == 'work_performa' ? 'selected' : '' }}>Work
+                            <option value="work_performa" {{ request('status') == 'work_performa' ? 'selected' : '' }}>Maintenance
                                 Performa</option>
                             <option value="maint_performa" {{ request('status') == 'maint_performa' ? 'selected' : '' }}>
                                 Maintenance Performa</option>
-                            <option value="work_priced_performa" {{ request('status') == 'work_priced_performa' ? 'selected' : '' }}>Work Performa Priced</option>
-                            <option value="maint_priced_performa" {{ request('status') == 'maint_priced_performa' ? 'selected' : '' }}>Maintenance Performa Priced</option>
                             <option value="product_na" {{ request('status') == 'product_na' ? 'selected' : '' }}>Store N/A
                             </option>
                             <option value="un_authorized" {{ request('status') == 'un_authorized' ? 'selected' : '' }}>
                                 Un-Authorized</option>
-                            <option value="barrack_damages" {{ request('status') == 'barrack_damages' ? 'selected' : '' }}>Barrack
-                                Damages</option>
                             <option value="door_lock" {{ request('status') == 'door_lock' ? 'selected' : '' }}>Door
                                 Lock</option>
                         </select>
@@ -252,11 +248,8 @@
                                                 'resolved' => ['bg' => '#475569', 'border' => '#334155'],
                                                 'work_performa' => ['bg' => '#3b82f6', 'border' => '#2563eb'],
                                                 'maint_performa' => ['bg' => '#eab308', 'border' => '#ca8a04'],
-                                                'work_priced_performa' => ['bg' => '#9333ea', 'border' => '#7e22ce'],
-                                                'maint_priced_performa' => ['bg' => '#ea580c', 'border' => '#c2410c'],
                                                 'product_na' => ['bg' => '#f97316', 'border' => '#ea580c'],
                                                 'un_authorized' => ['bg' => '#ec4899', 'border' => '#db2777'],
-                                                'barrack_damages' => ['bg' => '#808000', 'border' => '#6b6b00'],
                                                 'door_lock' => ['bg' => '#000000', 'border' => '#000000'],
                                             ];
                                             $c = $statusColorMap[$status] ?? ['bg' => '#64748b', 'border' => '#475569'];
@@ -268,11 +261,8 @@
                                                 'resolved' => 'Addressed',
                                                 'work_performa' => 'Maintenance Performa',
                                                 'maint_performa' => 'Maint Performa',
-                                                'work_priced_performa' => 'Work Priced',
-                                                'maint_priced_performa' => 'Maint Priced',
                                                 'product_na' => 'Store N/A',
                                                 'un_authorized' => 'Un-Authorized',
-                                                'barrack_damages' => 'Barrack Damages',
                                                 'door_lock' => 'Door Lock',
                                             ];
                                             $label = $statusLabelMap[$status] ?? ucfirst(str_replace('_', ' ', $status));

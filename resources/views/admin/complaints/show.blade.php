@@ -24,11 +24,8 @@
     'closed' => 'Closed',
     'work_performa' => 'Maintenance Performa',
     'maint_performa' => 'Maintenance Performa',
-    'work_priced_performa' => 'Work Priced',
-    'maint_priced_performa' => 'Maintenance Priced',
     'product_na' => 'Store N/A',
     'un_authorized' => 'Un-Authorized',
-    'barrack_damages' => 'Barrack Damages',
     'door_lock' => 'Door Lock',
   ];
   
@@ -42,11 +39,8 @@
     'resolved' => ['bg' => '#64748b', 'text' => '#ffffff', 'border' => '#475569'], // Grey
     'work_performa' => ['bg' => '#60a5fa', 'text' => '#ffffff', 'border' => '#3b82f6'],
     'maint_performa' => ['bg' => '#eab308', 'text' => '#ffffff', 'border' => '#ca8a04'],
-    'work_priced_performa' => ['bg' => '#9333ea', 'text' => '#ffffff', 'border' => '#7e22ce'],
-    'maint_priced_performa' => ['bg' => '#ea580c', 'text' => '#ffffff', 'border' => '#c2410c'],
     'product_na' => ['bg' => '#f97316', 'text' => '#ffffff', 'border' => '#c2410c'],
     'un_authorized' => ['bg' => '#ec4899', 'text' => '#ffffff', 'border' => '#db2777'],
-    'barrack_damages' => ['bg' => '#808000', 'text' => '#ffffff', 'border' => '#666600'],
     'door_lock' => ['bg' => '#000000', 'text' => '#ffffff', 'border' => '#000000'],
     'assigned' => ['bg' => '#16a34a', 'text' => '#ffffff', 'border' => '#15803d'], // Green
   ];
@@ -63,17 +57,13 @@
   $performaType = $approval?->performa_type ?? null;
   // If no performa type on approval, check if complaint status indicates one
   if (!$performaType && $complaint) {
-      if (in_array($complaint->status, ['work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa', 'product_na'])) {
+      if (in_array($complaint->status, ['work_performa', 'maint_performa', 'product_na'])) {
           $performaType = $complaint->status;
       }
   }
   
   if ($performaType === 'maint_performa') {
     $performaTypeLabel = 'Maintenance Performa';
-  } elseif ($performaType === 'work_priced_performa') {
-    $performaTypeLabel = 'Work Priced';
-  } elseif ($performaType === 'maint_priced_performa') {
-    $performaTypeLabel = 'Maintenance Priced';
   } elseif ($performaType === 'product_na') {
     $performaTypeLabel = 'Store N/A';
   } else {

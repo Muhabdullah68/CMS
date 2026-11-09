@@ -610,7 +610,6 @@ class ReportController extends Controller
                 'plumbing' => 'Plumbing',
                 'general' => 'General',
                 'kitchen' => 'Kitchen',
-                'barrack_damages' => 'Barrack Damages',
             ];
         }
 
@@ -630,11 +629,8 @@ class ReportController extends Controller
         }
 
         // Add performa-related statuses grouped by type (omitting work and maintenance so they go to work_performa and maint_performa)
-        $rows['work_priced_performa'] = 'Work Performa Priced';
-        $rows['maint_priced_performa'] = 'Maintenance Performa Priced';
-        $rows['product_na'] = 'Product N/A';
+        $rows['product_na'] = 'Store N/A';
         $rows['un_authorized'] = 'Un-Authorized';
-        $rows['barrack_damages'] = 'Barrack Damages';
         $rows['door_lock'] = 'Door Lock';
 
         // Get user for location filtering and CMES filter
@@ -740,7 +736,7 @@ class ReportController extends Controller
                 } elseif ($rowKey === 'in_progress') {
                     $totalInProgress = $indexedStats[$catId]['in_progress'] ?? 0;
                     $hasPerformaCount = collect($indexedPerformas[$catId] ?? [])
-                        ->only(['work_performa', 'maint_performa', 'product_na', 'barrack_damages', 'door_lock'])
+                        ->only(['work_performa', 'maint_performa', 'product_na', 'door_lock'])
                         ->sum();
                     $count = max(0, $totalInProgress - $hasPerformaCount);
                 } elseif ($rowKey === 'resolved') {
@@ -749,16 +745,10 @@ class ReportController extends Controller
                     $count = ($indexedStats[$catId]['work_performa'] ?? 0) + ($indexedPerformas[$catId]['work_performa'] ?? 0);
                 } elseif ($rowKey === 'maint_performa') {
                     $count = ($indexedStats[$catId]['maint_performa'] ?? 0) + ($indexedPerformas[$catId]['maint_performa'] ?? 0);
-                } elseif ($rowKey === 'work_priced_performa') {
-                    $count = ($indexedStats[$catId]['work_priced_performa'] ?? 0) + ($indexedPerformas[$catId]['work_priced_performa'] ?? 0);
-                } elseif ($rowKey === 'maint_priced_performa') {
-                    $count = ($indexedStats[$catId]['maint_priced_performa'] ?? 0) + ($indexedPerformas[$catId]['maint_priced_performa'] ?? 0);
                 } elseif ($rowKey === 'product_na') {
                     $count = ($indexedStats[$catId]['product_na'] ?? 0) + ($indexedPerformas[$catId]['product_na'] ?? 0);
                 } elseif ($rowKey === 'un_authorized') {
                     $count = ($indexedStats[$catId]['un_authorized'] ?? 0) + ($indexedPerformas[$catId]['un_authorized'] ?? 0);
-                } elseif ($rowKey === 'barrack_damages') {
-                    $count = ($indexedStats[$catId]['barrack_damages'] ?? 0) + ($indexedPerformas[$catId]['barrack_damages'] ?? 0);
                 } elseif ($rowKey === 'door_lock') {
                     $count = ($indexedStats[$catId]['door_lock'] ?? 0) + ($indexedPerformas[$catId]['door_lock'] ?? 0);
                 }

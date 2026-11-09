@@ -89,18 +89,12 @@
               <option value="assigned" {{ request('status') == 'assigned' ? 'selected' : '' }}>Assigned</option>
               <option value="in_progress" {{ request('status') == 'in_progress' ? 'selected' : '' }}>In Progress</option>
               <option value="resolved" {{ request('status') == 'resolved' ? 'selected' : '' }}>Addressed</option>
-              <option value="work_performa" {{ request('status') == 'work_performa' ? 'selected' : '' }}>Work Performa
+              <option value="work_performa" {{ request('status') == 'work_performa' ? 'selected' : '' }}>Maintenance Performa
               </option>
               <option value="maint_performa" {{ request('status') == 'maint_performa' ? 'selected' : '' }}>Maint Performa
               </option>
-              <option value="work_priced_performa" {{ request('status') == 'work_priced_performa' ? 'selected' : '' }}>Work
-                Priced</option>
-              <option value="maint_priced_performa" {{ request('status') == 'maint_priced_performa' ? 'selected' : '' }}>Maint
-                Priced</option>
-              <option value="product_na" {{ request('status') == 'product_na' ? 'selected' : '' }}>Product N/A</option>
+              <option value="product_na" {{ request('status') == 'product_na' ? 'selected' : '' }}>Store N/A</option>
               <option value="un_authorized" {{ request('status') == 'un_authorized' ? 'selected' : '' }}>Un-Authorized
-              </option>
-              <option value="barrack_damages" {{ request('status') == 'barrack_damages' ? 'selected' : '' }}>Barrack Damages
               </option>
               <option value="door_lock" {{ request('status') == 'door_lock' ? 'selected' : '' }}>Door Lock
               </option>
@@ -187,10 +181,10 @@
                 if ($rawStatus === 'resolved' || $rawStatus === 'closed') {
                   // Always preserve resolved/closed status - don't override with performa type
                   $complaintStatus = $rawStatus;
-                } elseif ($hasPerformaType && in_array($performaTypeValue, ['product_na', 'work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa'])) {
+                } elseif ($hasPerformaType && in_array($performaTypeValue, ['product_na', 'work_performa', 'maint_performa'])) {
                   // For all performa types, use in_progress for display (like product_na)
                   $complaintStatus = 'in_progress';
-                } elseif (in_array($rawStatus, ['work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa', 'product_na'])) {
+                } elseif (in_array($rawStatus, ['work_performa', 'maint_performa', 'product_na'])) {
                   // If complaint status is a performa type, show "In Progress" in status column
                   $complaintStatus = 'in_progress';
                 } else {
@@ -206,8 +200,6 @@
                 $performaColors = [
                   'work_performa' => ['bg' => '#60a5fa', 'text' => '#ffffff', 'border' => '#3b82f6'], // Light Blue
                   'maint_performa' => ['bg' => '#eab308', 'text' => '#ffffff', 'border' => '#ca8a04'], // Dark Yellow
-                  'work_priced_performa' => ['bg' => '#9333ea', 'text' => '#ffffff', 'border' => '#7e22ce'], // Purple
-                  'maint_priced_performa' => ['bg' => '#ea580c', 'text' => '#ffffff', 'border' => '#c2410c'], // Dark Orange
                   'product_na' => ['bg' => '#f97316', 'text' => '#ffffff', 'border' => '#c2410c'], // Orange
                 ];
 
@@ -217,11 +209,8 @@
                   'resolved' => ['bg' => '#64748b', 'text' => '#ffffff', 'border' => '#475569'], // Grey (swapped from green)
                   'work_performa' => ['bg' => '#60a5fa', 'text' => '#ffffff', 'border' => '#3b82f6'], // Light Blue (matching badge)
                   'maint_performa' => ['bg' => '#eab308', 'text' => '#ffffff', 'border' => '#ca8a04'], // Dark Yellow (matching badge)
-                  'work_priced_performa' => ['bg' => '#9333ea', 'text' => '#ffffff', 'border' => '#7e22ce'], // Purple (matching badge)
-                  'maint_priced_performa' => ['bg' => '#ea580c', 'text' => '#ffffff', 'border' => '#c2410c'], // Dark Orange (matching badge)
                   'product_na' => ['bg' => '#f97316', 'text' => '#ffffff', 'border' => '#c2410c'], // Orange (for status column)
                   'un_authorized' => ['bg' => '#ec4899', 'text' => '#ffffff', 'border' => '#db2777'], // Pink
-                  'barrack_damages' => ['bg' => '#808000', 'text' => '#ffffff', 'border' => '#666600'], // Olive (matching Users card)
                   'door_lock' => ['bg' => '#000000', 'text' => '#ffffff', 'border' => '#000000'], // Black
                   'assigned' => ['bg' => '#16a34a', 'text' => '#ffffff', 'border' => '#15803d'], // Green
                   'unassigned' => ['bg' => '#000000', 'text' => '#ffffff', 'border' => '#333333'], // Black
@@ -278,21 +267,19 @@
                       $performaTypeToShow = null;
                       if (isset($approval->performa_type) && $approval->performa_type) {
                         $performaTypeToShow = $approval->performa_type;
-                      } elseif (in_array($rawStatus, ['work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa', 'product_na'])) {
+                      } elseif (in_array($rawStatus, ['work_performa', 'maint_performa', 'product_na'])) {
                         // If complaint status is a performa type, show badge even if performa_type not set
                         $performaTypeToShow = $rawStatus;
                       }
 
                       if ($performaTypeToShow) {
                         // Handle special cases for performa type labels
-                        if ($performaTypeToShow === 'maint_performa') {
+                        if ($performaTypeToShow === 'work_performa') {
+                          $performaTypeLabel = 'Maintenance Performa';
+                        } elseif ($performaTypeToShow === 'maint_performa') {
                           $performaTypeLabel = 'Maint Performa';
-                        } elseif ($performaTypeToShow === 'work_priced_performa') {
-                          $performaTypeLabel = 'Work Priced';
-                        } elseif ($performaTypeToShow === 'maint_priced_performa') {
-                          $performaTypeLabel = 'Maint Priced';
                         } elseif ($performaTypeToShow === 'product_na') {
-                          $performaTypeLabel = 'Product N/A';
+                          $performaTypeLabel = 'Store N/A';
                         } else {
                           $performaTypeLabel = ucwords(str_replace('_', ' ', $performaTypeToShow));
                         }
@@ -326,18 +313,18 @@
                       style="background-color: {{ $statusColors['resolved']['bg'] }}; color: {{ $statusColors['resolved']['text'] }}; border-color: {{ $statusColors['resolved']['border'] }}; width: 100px; height: 24px; justify-content: center;">
                       <span style="font-size: 9px; font-weight: 700; color: white !important;">Addressed</span>
                     </div>
-                  @elseif($complaintStatus == 'in_progress' || ($hasPerformaType && in_array($performaTypeValue, ['product_na', 'work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa']) && $complaintStatus != 'resolved') || in_array($rawStatus, ['work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa', 'product_na']))
+                  @elseif($complaintStatus == 'in_progress' || ($hasPerformaType && in_array($performaTypeValue, ['product_na', 'work_performa', 'maint_performa']) && $complaintStatus != 'resolved') || in_array($rawStatus, ['work_performa', 'maint_performa', 'product_na']))
                     @php
                       // waiting_for_authority removed - no dot needed
-                      // For all performa types (including priced ones), show "In Progress" in status column with red color
+                      // For all performa types, show "In Progress" in status column with red color
                       // But keep the actual status value selected in dropdown for persistence
-                      if (in_array($rawStatus, ['work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa', 'product_na'])) {
+                      if (in_array($rawStatus, ['work_performa', 'maint_performa', 'product_na'])) {
                         // Show "In Progress" in dropdown for all performa types (like work_performa)
                         // Actual value is preserved in data-actual-status attribute
                         $displayStatusForSelect = 'in_progress'; // Show "In Progress" in dropdown
                         $statusColorKey = 'in_progress'; // Always use red color for performa types in status column
                         $currentStatusColorForSelect = $statusColors['in_progress'];
-                      } elseif ($hasPerformaType && in_array($performaTypeValue, ['product_na', 'work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa'])) {
+                      } elseif ($hasPerformaType && in_array($performaTypeValue, ['product_na', 'work_performa', 'maint_performa'])) {
                         // For performa types from approval, show "In Progress" in status column
                         // If performa_type matches rawStatus, use rawStatus, otherwise use in_progress
                         if ($performaTypeValue === $rawStatus) {
@@ -377,18 +364,14 @@
                           <option value="in_progress" {{ $displayStatusForSelect == 'in_progress' ? 'selected' : '' }}>In Progress
                           </option>
                           <option value="resolved" {{ $displayStatusForSelect == 'resolved' ? 'selected' : '' }}>Addressed</option>
-                          <option value="work_performa" {{ $displayStatusForSelect == 'work_performa' ? 'selected' : '' }}>Work
+                          <option value="work_performa" {{ $displayStatusForSelect == 'work_performa' ? 'selected' : '' }}>Maintenance
                             Performa</option>
                           <option value="maint_performa" {{ $displayStatusForSelect == 'maint_performa' ? 'selected' : '' }}>Maint
                             Performa</option>
-                          <option value="work_priced_performa" {{ $displayStatusForSelect == 'work_priced_performa' ? 'selected' : '' }}>Work Priced</option>
-                          <option value="maint_priced_performa" {{ $displayStatusForSelect == 'maint_priced_performa' ? 'selected' : '' }}>Maint Priced</option>
-                          <option value="product_na" {{ $displayStatusForSelect == 'product_na' ? 'selected' : '' }}>Product N/A
+                          <option value="product_na" {{ $displayStatusForSelect == 'product_na' ? 'selected' : '' }}>Store N/A
                           </option>
                           <option value="un_authorized" {{ $displayStatusForSelect == 'un_authorized' ? 'selected' : '' }}>
                             Un-Authorized</option>
-                          <option value="barrack_damages" {{ $displayStatusForSelect == 'barrack_damages' ? 'selected' : '' }}>Barrack
-                            Damages</option>
                           <option value="door_lock" {{ $displayStatusForSelect == 'door_lock' ? 'selected' : '' }}>Door
                             Lock</option>
                         @endif
@@ -420,14 +403,8 @@
                           <option value="assigned" {{ $complaintStatus == 'assigned' ? 'selected' : '' }}>Assigned</option>
                           <option value="in_progress" {{ $complaintStatus == 'in_progress' ? 'selected' : '' }}>In Progress</option>
                           <option value="resolved" {{ $complaintStatus == 'resolved' ? 'selected' : '' }}>Addressed</option>
-                          <option value="work_priced_performa" {{ $complaintStatus == 'work_priced_performa' ? 'selected' : '' }}>
-                            Work Priced</option>
-                          <option value="maint_priced_performa" {{ $complaintStatus == 'maint_priced_performa' ? 'selected' : '' }}>
-                            Maint Priced</option>
-                          <option value="product_na" {{ $complaintStatus == 'product_na' ? 'selected' : '' }}>Product N/A</option>
+                          <option value="product_na" {{ $complaintStatus == 'product_na' ? 'selected' : '' }}>Store N/A</option>
                           <option value="un_authorized" {{ $complaintStatus == 'un_authorized' ? 'selected' : '' }}>Un-Authorized
-                          </option>
-                          <option value="barrack_damages" {{ $complaintStatus == 'barrack_damages' ? 'selected' : '' }}>Barrack Damages
                           </option>
                           <option value="door_lock" {{ $complaintStatus == 'door_lock' ? 'selected' : '' }}>Door Lock
                           </option>
@@ -436,7 +413,7 @@
                       <i data-feather="chevron-down"
                         style="width: 14px; height: 14px; color: #ffffff !important; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none; z-index: 10; stroke: #ffffff;"></i>
                     </div>
-                  @elseif(($complaintStatus == 'maint_performa' || (isset($performaBadge) && (strpos($performaBadge ?? '', 'Maint') !== false || strpos($performaBadge ?? '', 'Maintenance') !== false))) && !$hasPerformaType && !in_array($performaTypeValue, ['work_priced_performa', 'maint_priced_performa']))
+                  @elseif(($complaintStatus == 'maint_performa' || (isset($performaBadge) && (strpos($performaBadge ?? '', 'Maint') !== false || strpos($performaBadge ?? '', 'Maintenance') !== false))) && !$hasPerformaType)
                     <div class="status-chip"
                       style="background-color: {{ $statusColors['maint_performa']['bg'] }}; color: {{ $statusColors['maint_performa']['text'] }}; border-color: {{ $statusColors['maint_performa']['border'] }}; position: relative; overflow: hidden; height: 24px; width: 100px;">
                       <span class="status-indicator"
@@ -460,11 +437,7 @@
                           <option value="assigned" {{ $complaintStatus == 'assigned' ? 'selected' : '' }}>Assigned</option>
                           <option value="in_progress" {{ $complaintStatus == 'in_progress' ? 'selected' : '' }}>In Progress</option>
                           <option value="resolved" {{ $complaintStatus == 'resolved' ? 'selected' : '' }}>Addressed</option>
-                          <option value="work_priced_performa" {{ $complaintStatus == 'work_priced_performa' ? 'selected' : '' }}>
-                            Work Priced</option>
-                          <option value="maint_priced_performa" {{ $complaintStatus == 'maint_priced_performa' ? 'selected' : '' }}>
-                            Maint Priced</option>
-                          <option value="product_na" {{ $complaintStatus == 'product_na' ? 'selected' : '' }}>Product N/A</option>
+                          <option value="product_na" {{ $complaintStatus == 'product_na' ? 'selected' : '' }}>Store N/A</option>
                           <option value="un_authorized" {{ $complaintStatus == 'un_authorized' ? 'selected' : '' }}>Un-Authorized
                           </option>
                         @endif
@@ -496,55 +469,8 @@
                           <option value="assigned" {{ $complaintStatus == 'assigned' ? 'selected' : '' }}>Assigned</option>
                           <option value="in_progress" {{ $complaintStatus == 'in_progress' ? 'selected' : '' }}>In Progress</option>
                           <option value="resolved" {{ $complaintStatus == 'resolved' ? 'selected' : '' }}>Addressed</option>
-                          <option value="work_priced_performa" {{ $complaintStatus == 'work_priced_performa' ? 'selected' : '' }}>
-                            Work Priced</option>
-                          <option value="maint_priced_performa" {{ $complaintStatus == 'maint_priced_performa' ? 'selected' : '' }}>
-                            Maint Priced</option>
-                          <option value="product_na" {{ $complaintStatus == 'product_na' ? 'selected' : '' }}>Product N/A</option>
+                          <option value="product_na" {{ $complaintStatus == 'product_na' ? 'selected' : '' }}>Store N/A</option>
                           <option value="un_authorized" {{ $complaintStatus == 'un_authorized' ? 'selected' : '' }}>Un-Authorized
-                          </option>
-                          <option value="barrack_damages" {{ $complaintStatus == 'barrack_damages' ? 'selected' : '' }}>Barrack Damages
-                          </option>
-                          <option value="door_lock" {{ $complaintStatus == 'door_lock' ? 'selected' : '' }}>Door Lock
-                          </option>
-                        @endif
-                      </select>
-                      <i data-feather="chevron-down"
-                        style="width: 14px; height: 14px; color: #ffffff !important; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none; z-index: 10; stroke: #ffffff;"></i>
-                    </div>
-
-                  @elseif($complaintStatus == 'barrack_damages')
-                    <div class="status-chip"
-                      style="background-color: {{ $statusColors['barrack_damages']['bg'] }}; color: {{ $statusColors['barrack_damages']['text'] }}; border-color: {{ $statusColors['barrack_damages']['border'] }}; position: relative; overflow: hidden; height: 24px; width: 100px;">
-                      <span class="status-indicator"
-                        style="background-color: {{ $statusColors['barrack_damages']['bg'] }}; border-color: {{ $statusColors['barrack_damages']['border'] }};"></span>
-                      <select class="form-select form-select-sm status-select" data-complaint-id="{{ $complaint->id }}"
-                        data-actual-status="{{ $rawStatus }}" data-status-color="barrack_damages"
-                        style="width: 100px; font-size: 9px; font-weight: 700; height: 24px; text-align: center; text-align-last: center; padding: 0;">
-                        @if(isset($statuses) && $statuses->count() > 0)
-                          @foreach($statuses as $statusValue => $statusLabel)
-                            @if($statusValue === 'unassigned' && $complaintStatus !== 'unassigned')
-                              @continue
-                            @endif
-                            <option value="{{ $statusValue }}" {{ $complaintStatus == $statusValue ? 'selected' : '' }}>
-                              {{ $statusLabel }}
-                            </option>
-                          @endforeach
-                        @else
-                          @if($complaintStatus === 'unassigned')
-                            <option value="unassigned" selected>Unassigned</option>
-                          @endif
-                          <option value="assigned" {{ $complaintStatus == 'assigned' ? 'selected' : '' }}>Assigned</option>
-                          <option value="in_progress" {{ $complaintStatus == 'in_progress' ? 'selected' : '' }}>In Progress</option>
-                          <option value="resolved" {{ $complaintStatus == 'resolved' ? 'selected' : '' }}>Addressed</option>
-                          <option value="work_priced_performa" {{ $complaintStatus == 'work_priced_performa' ? 'selected' : '' }}>
-                            Work Priced</option>
-                          <option value="maint_priced_performa" {{ $complaintStatus == 'maint_priced_performa' ? 'selected' : '' }}>
-                            Maint Priced</option>
-                          <option value="product_na" {{ $complaintStatus == 'product_na' ? 'selected' : '' }}>Product N/A</option>
-                          <option value="un_authorized" {{ $complaintStatus == 'un_authorized' ? 'selected' : '' }}>Un-Authorized
-                          </option>
-                          <option value="barrack_damages" {{ $complaintStatus == 'barrack_damages' ? 'selected' : '' }}>Barrack Damages
                           </option>
                           <option value="door_lock" {{ $complaintStatus == 'door_lock' ? 'selected' : '' }}>Door Lock
                           </option>
@@ -577,14 +503,8 @@
                           <option value="assigned" {{ $complaintStatus == 'assigned' ? 'selected' : '' }}>Assigned</option>
                           <option value="in_progress" {{ $complaintStatus == 'in_progress' ? 'selected' : '' }}>In Progress</option>
                           <option value="resolved" {{ $complaintStatus == 'resolved' ? 'selected' : '' }}>Addressed</option>
-                          <option value="work_priced_performa" {{ $complaintStatus == 'work_priced_performa' ? 'selected' : '' }}>
-                            Work Priced</option>
-                          <option value="maint_priced_performa" {{ $complaintStatus == 'maint_priced_performa' ? 'selected' : '' }}>
-                            Maint Priced</option>
-                          <option value="product_na" {{ $complaintStatus == 'product_na' ? 'selected' : '' }}>Product N/A</option>
+                          <option value="product_na" {{ $complaintStatus == 'product_na' ? 'selected' : '' }}>Store N/A</option>
                           <option value="un_authorized" {{ $complaintStatus == 'un_authorized' ? 'selected' : '' }}>Un-Authorized
-                          </option>
-                          <option value="barrack_damages" {{ $complaintStatus == 'barrack_damages' ? 'selected' : '' }}>Barrack Damages
                           </option>
                           <option value="door_lock" {{ $complaintStatus == 'door_lock' ? 'selected' : '' }}>Door Lock
                           </option>
@@ -3658,7 +3578,7 @@
             submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Saving Authority...';
           }
 
-          const typeLabel = perfVal === 'work_performa' ? 'Work Performa' : (perfVal === 'maint_performa' ? 'Maintenance Performa' : 'General');
+          const typeLabel = perfVal === 'work_performa' ? 'Maintenance Performa' : (perfVal === 'maint_performa' ? 'Maintenance Performa' : 'General');
           const authorityInfo = `Authority No. Req: ${typeLabel}, Authority No: ${authNo}`;
 
           fetch(`/admin/approvals/${window.currentApprovalId}/save-performa`, {
@@ -3723,7 +3643,7 @@
         // Only include if "Yes" is selected and authority number is provided
         let authorityInfo = '';
         if (isAuthorityRequired && authNo) {
-          const typeLabel = perfVal === 'work_performa' ? 'Work Performa' : (perfVal === 'maint_performa' ? 'Maintenance Performa' : '');
+          const typeLabel = perfVal === 'work_performa' ? 'Maintenance Performa' : (perfVal === 'maint_performa' ? 'Maintenance Performa' : '');
           authorityInfo = ` | Authority No. Req: ${typeLabel || 'Yes'}, Authority No: ${authNo}`;
         }
         // If "No" is selected or no authority number provided, don't add authority info
@@ -3815,7 +3735,7 @@
                           // Update badge text and color
                           let typeLabel = '';
                           if (performaType === 'work_performa') {
-                            typeLabel = 'Work Performa';
+                            typeLabel = 'Maintenance Performa';
                           } else if (performaType === 'maint_performa') {
                             typeLabel = 'Maint Performa';
                           } else {
@@ -3828,8 +3748,6 @@
                           const performaColors = {
                             'work_performa': '#60a5fa', // Light Blue
                             'maint_performa': '#eab308', // Dark Yellow
-                            'work_priced_performa': '#9333ea', // Purple
-                            'maint_priced_performa': '#ea580c', // Dark Orange
                             'product_na': '#000000' // Black
                           };
                           badge.style.backgroundColor = performaColors[performaType] || performaColors['work_performa'];
@@ -4344,13 +4262,10 @@
       'resolved': { bg: '#64748b', text: '#ffffff', border: '#475569' }, // Grey (swapped from green)
       'work_performa': { bg: '#dc2626', text: '#ffffff', border: '#b91c1c' }, // Red (like product_na)
       'maint_performa': { bg: '#dc2626', text: '#ffffff', border: '#b91c1c' }, // Red (like product_na)
-      'work_priced_performa': { bg: '#dc2626', text: '#ffffff', border: '#b91c1c' }, // Red (like product_na)
-      'maint_priced_performa': { bg: '#dc2626', text: '#ffffff', border: '#b91c1c' }, // Red (like product_na)
       'product_na': { bg: '#dc2626', text: '#ffffff', border: '#b91c1c' }, // Red
       'un_authorized': { bg: '#ec4899', text: '#ffffff', border: '#db2777' }, // Pink
       'assigned': { bg: '#16a34a', text: '#ffffff', border: '#15803d' }, // Green (swapped from grey)
       'unassigned': { bg: '#000000', text: '#ffffff', border: '#333333' }, // Black
-      'barrack_damages': { bg: '#808000', text: '#ffffff', border: '#666600' }, // Olive
       'door_lock': { bg: '#000000', text: '#ffffff', border: '#000000' }, // Black
     };
 
@@ -4358,7 +4273,7 @@
     function updateStatusSelectColor(select, status) {
       const normalizedStatus = status === 'in-process' || status === 'in process' ? 'in_progress' : status;
       // If status is in_progress or any performa type, always use red color
-      const performaTypes = ['in_progress', 'work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa', 'product_na'];
+      const performaTypes = ['in_progress', 'work_performa', 'maint_performa', 'product_na'];
       // If status is a performa type, use red color; otherwise use the status color or default to assigned
       const color = performaTypes.includes(normalizedStatus) ? statusColors['in_progress'] : (statusColors[normalizedStatus] || statusColors['unassigned'] || statusColors['assigned']);
       select.style.backgroundColor = color.bg;
@@ -4436,7 +4351,7 @@
         if (newStatus === 'work_performa' || newStatus === 'maint_performa') {
           if (performaBadge) {
             if (newStatus === 'work_performa') {
-              applyPerformaBadgeStyle(performaBadge, 'Work Performa', '#60a5fa');
+              applyPerformaBadgeStyle(performaBadge, 'Maintenance Performa', '#60a5fa');
             } else if (newStatus === 'maint_performa') {
               applyPerformaBadgeStyle(performaBadge, 'Maintenance Performa', '#eab308');
             }
@@ -4498,31 +4413,17 @@
           updateStatusSelectColor(select, 'in_progress'); // Apply in_progress color
           skipConfirm = true;
           showSuccess(performaBadge?.textContent || 'Performa marked');
-        } else if (newStatus === 'work_priced_performa' || newStatus === 'maint_priced_performa' || newStatus === 'product_na' || newStatus === 'barrack_damages' || newStatus === 'door_lock') {
+        } else if (newStatus === 'product_na' || newStatus === 'door_lock') {
           // Store original status before changing it for localStorage and specialOptionType
           originalStatusForSpecialOption = newStatus;
           const originalStatus = newStatus;
 
-          // Handle Work Performa Priced, Maintenance Performa Priced, Product N/A, Barrack Damages and Door Lock options
+          // Handle Store N/A and Door Lock options
           if (performaBadge) {
-            if (newStatus === 'work_priced_performa') {
-              applyPerformaBadgeStyle(performaBadge, 'Work Performa Priced', '#9333ea');
-              select.value = 'work_priced_performa';
-              updateStatusSelectColor(select, 'work_priced_performa');
-              newStatus = 'work_priced_performa';
-            } else if (newStatus === 'maint_priced_performa') {
-              applyPerformaBadgeStyle(performaBadge, 'Maintenance Performa Priced', '#ea580c');
-              select.value = 'maint_priced_performa';
-              updateStatusSelectColor(select, 'maint_priced_performa');
-              newStatus = 'maint_priced_performa';
-            } else if (newStatus === 'product_na') {
-              applyPerformaBadgeStyle(performaBadge, 'Product N/A', '#f97316');
+            if (newStatus === 'product_na') {
+              applyPerformaBadgeStyle(performaBadge, 'Store N/A', '#f97316');
               select.value = 'product_na';
               updateStatusSelectColor(select, 'product_na');
-            } else if (newStatus === 'barrack_damages') {
-              applyPerformaBadgeStyle(performaBadge, 'Barrack Damages', '#808000');
-              select.value = 'barrack_damages';
-              updateStatusSelectColor(select, 'barrack_damages');
             } else if (newStatus === 'door_lock') {
               applyPerformaBadgeStyle(performaBadge, 'Door Lock', '#000000');
               select.value = 'door_lock';
@@ -4531,7 +4432,7 @@
           }
 
           // Save performa_type to approval if status is a performa type
-          if (['work_priced_performa', 'maint_priced_performa', 'product_na', 'barrack_damages', 'door_lock'].includes(newStatus)) {
+          if (['product_na', 'door_lock'].includes(newStatus)) {
             const row = select.closest('tr');
             let approvalId = null;
             if (row) {
@@ -4587,7 +4488,7 @@
         }
 
         // Real statuses only - include all possible statuses
-        const allowed = ['new', 'assigned', 'in_progress', 'resolved', 'un_authorized', 'barrack_damages', 'door_lock', 'product_na', 'work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa'];
+        const allowed = ['new', 'assigned', 'in_progress', 'resolved', 'un_authorized', 'door_lock', 'product_na', 'work_performa', 'maint_performa'];
         if (!allowed.includes(newStatus)) {
           console.warn('Blocked unsupported status:', newStatus);
           // Revert to old on invalid
@@ -4602,12 +4503,12 @@
         if (complaintId) {
           try { savedOptionForClear = localStorage.getItem(`performaRequired:${complaintId}`); } catch (err) { savedOptionForClear = null; }
         }
-        const isSpecialOption = ['work', 'maint', 'work_priced', 'maint_priced', 'work_priced_performa', 'maint_priced_performa', 'product_na', 'barrack_damages', 'door_lock'].includes(savedOptionForClear) ||
-          ['work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa', 'product_na', 'barrack_damages', 'door_lock'].includes(newStatus) ||
-          ['product_na', 'barrack_damages', 'door_lock'].includes(originalStatusForSpecialOption);
+        const isSpecialOption = ['work', 'maint', 'product_na', 'door_lock'].includes(savedOptionForClear) ||
+          ['work_performa', 'maint_performa', 'product_na', 'door_lock'].includes(newStatus) ||
+          ['product_na', 'door_lock'].includes(originalStatusForSpecialOption);
 
         // Clear Performa Required badge if switching to regular statuses (assigned, resolved, un_authorized)
-        const isPerformaActive = isSpecialOption || ['work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa', 'product_na', 'barrack_damages', 'door_lock'].includes(select.value);
+        const isPerformaActive = isSpecialOption || ['work_performa', 'maint_performa', 'product_na', 'door_lock'].includes(select.value);
         if (performaBadge && ['un_authorized', 'assigned', 'resolved'].includes(newStatus) && !isPerformaActive) {
           performaBadge.style.display = 'none';
           performaBadge.textContent = '';
@@ -4649,48 +4550,9 @@
               performaBadge.style.fontWeight = '700';
               performaBadge.style.color = '#ffffff';
               performaBadge.style.setProperty('color', '#ffffff', 'important');
-            } else if (savedFlag === 'work_priced' || savedFlag === 'work_priced_performa') {
-              performaBadge.textContent = 'Work Performa Priced';
-              performaBadge.style.backgroundColor = '#9333ea';
-              performaBadge.style.width = '100px';
-              performaBadge.style.height = '24px';
-              performaBadge.style.padding = '0';
-              performaBadge.style.display = 'inline-flex';
-              performaBadge.style.alignItems = 'center';
-              performaBadge.style.justifyContent = 'center';
-              performaBadge.style.fontSize = '9px';
-              performaBadge.style.fontWeight = '700';
-              performaBadge.style.color = '#ffffff';
-              performaBadge.style.setProperty('color', '#ffffff', 'important');
-            } else if (savedFlag === 'maint_priced' || savedFlag === 'maint_priced_performa') {
-              performaBadge.textContent = 'Maintenance Performa Priced';
-              performaBadge.style.backgroundColor = '#ea580c';
-              performaBadge.style.width = '100px';
-              performaBadge.style.height = '24px';
-              performaBadge.style.padding = '0';
-              performaBadge.style.display = 'inline-flex';
-              performaBadge.style.alignItems = 'center';
-              performaBadge.style.justifyContent = 'center';
-              performaBadge.style.fontSize = '9px';
-              performaBadge.style.fontWeight = '700';
-              performaBadge.style.color = '#ffffff';
-              performaBadge.style.setProperty('color', '#ffffff', 'important');
             } else if (savedFlag === 'product_na') {
-              performaBadge.textContent = 'Product N/A';
+              performaBadge.textContent = 'Store N/A';
               performaBadge.style.backgroundColor = '#f97316';
-              performaBadge.style.width = '100px';
-              performaBadge.style.height = '24px';
-              performaBadge.style.padding = '0';
-              performaBadge.style.display = 'inline-flex';
-              performaBadge.style.alignItems = 'center';
-              performaBadge.style.justifyContent = 'center';
-              performaBadge.style.fontSize = '9px';
-              performaBadge.style.fontWeight = '700';
-              performaBadge.style.color = '#ffffff';
-              performaBadge.style.setProperty('color', '#ffffff', 'important');
-            } else if (savedFlag === 'barrack_damages') {
-              performaBadge.textContent = 'Barrack Damages';
-              performaBadge.style.backgroundColor = '#808000';
               performaBadge.style.width = '100px';
               performaBadge.style.height = '24px';
               performaBadge.style.padding = '0';
@@ -4769,8 +4631,8 @@
           try { savedOption = localStorage.getItem(`performaRequired:${complaintId}`); } catch (err) { savedOption = null; }
         }
         // Determine special option type based on localStorage, originalStatusForSpecialOption, or previous selection
-        const preserveColor = savedOption === 'work' || savedOption === 'maint' || savedOption === 'work_priced' || savedOption === 'maint_priced' || savedOption === 'product_na' ||
-          newStatus === 'work_performa' || newStatus === 'maint_performa' || newStatus === 'work_priced_performa' || newStatus === 'maint_priced_performa' || newStatus === 'product_na' ||
+        const preserveColor = savedOption === 'work' || savedOption === 'maint' || savedOption === 'product_na' ||
+          newStatus === 'work_performa' || newStatus === 'maint_performa' || newStatus === 'product_na' ||
           originalStatusForSpecialOption === 'product_na';
         // Store the special option type to restore color after fetch
         let specialOptionType = null;
@@ -4778,10 +4640,6 @@
           specialOptionType = 'work_performa';
         } else if (newStatus === 'maint_performa' || savedOption === 'maint') {
           specialOptionType = 'maint_performa';
-        } else if (newStatus === 'work_priced_performa' || savedOption === 'work_priced') {
-          specialOptionType = 'work_priced_performa';
-        } else if (newStatus === 'maint_priced_performa' || savedOption === 'maint_priced') {
-          specialOptionType = 'maint_priced_performa';
         } else if (newStatus === 'product_na' || savedOption === 'product_na' || originalStatusForSpecialOption === 'product_na') {
           specialOptionType = 'product_na';
         }
@@ -5073,53 +4931,7 @@
                         });
                     }
                   }
-                } else if (newStatus === 'barrack_damages') {
-                  // Set barrack_damages value and color
-                  select.value = 'barrack_damages';
-                  updateStatusSelectColor(select, 'barrack_damages');
-                  // Clear performa badge for barrack_damages status
-                  const performaBadgeInRow = row?.querySelector('.performa-badge');
-                  if (performaBadgeInRow) {
-                    performaBadgeInRow.style.display = 'none';
-                    performaBadgeInRow.textContent = '';
-                  }
-                  // Clear localStorage
-                  if (complaintId) {
-                    try { localStorage.removeItem(`performaRequired:${complaintId}`); } catch (err) { }
-                  }
-
-                  // Clear performa_type from approval record
-                  const addStockBtn = row?.querySelector('button[data-approval-id]');
-                  const approvalId = addStockBtn ? addStockBtn.getAttribute('data-approval-id') : null;
-                  if (approvalId) {
-                    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-                    if (csrfToken) {
-                      fetch(`/admin/approvals/${approvalId}/save-performa`, {
-                        method: 'POST',
-                        headers: {
-                          'X-Requested-With': 'XMLHttpRequest',
-                          'Accept': 'application/json',
-                          'Content-Type': 'application/json',
-                          'X-CSRF-TOKEN': csrfToken
-                        },
-                        body: JSON.stringify({
-                          performa_type: null,
-                          remarks: `Performa type cleared - status changed to ${newStatus}`
-                        }),
-                        credentials: 'same-origin'
-                      })
-                        .then(response => response.json())
-                        .then(data => {
-                          if (data.success) {
-                            console.log('Performa type cleared from approval for barrack_damages');
-                          }
-                        })
-                        .catch(error => {
-                          console.error('Error clearing performa type:', error);
-                        });
-                    }
-                  }
-                } else if (!preserveColor && newStatus !== 'work_performa' && newStatus !== 'maint_performa' && newStatus !== 'work_priced_performa' && newStatus !== 'maint_priced_performa' && newStatus !== 'product_na' && newStatus !== 'in_progress') {
+                } else if (!preserveColor && newStatus !== 'work_performa' && newStatus !== 'maint_performa' && newStatus !== 'product_na' && newStatus !== 'in_progress') {
                   // For all other non-performa statuses (assigned, resolved, etc.), hide performa badge
                   const performaBadgeInRow = row?.querySelector('.performa-badge');
                   if (performaBadgeInRow) {
@@ -5173,10 +4985,6 @@
                     // For product_na, use in_progress color (like work_performa and maint_performa)
                     select.value = 'in_progress';
                     updateStatusSelectColor(select, 'in_progress');
-                  } else if (currentSelectValue === 'work_priced_performa') {
-                    updateStatusSelectColor(select, 'work_priced_performa');
-                  } else if (currentSelectValue === 'maint_priced_performa') {
-                    updateStatusSelectColor(select, 'maint_priced_performa');
                   } else if (currentSelectValue === 'work_performa') {
                     updateStatusSelectColor(select, 'work_performa');
                   } else if (currentSelectValue === 'maint_performa') {
@@ -5206,14 +5014,9 @@
                 select.value = 'un_authorized';
                 updateStatusSelectColor(select, 'un_authorized');
               } else if (specialOptionType) {
-                // Restore dropdown value - show "In Progress" for all performa types (including priced ones)
+                // Restore dropdown value - show "In Progress" for all performa types
                 // Actual value is preserved in data-actual-status and will be used on next reload
-                if (specialOptionType === 'work_priced_performa' || specialOptionType === 'maint_priced_performa') {
-                  // Show "In Progress" in dropdown but keep actual value in data-actual-status
-                  select.value = 'in_progress';
-                  select.setAttribute('data-actual-status', specialOptionType); // Preserve actual value
-                  updateStatusSelectColor(select, 'in_progress');
-                } else if (specialOptionType === 'product_na') {
+                if (specialOptionType === 'product_na') {
                   select.value = 'in_progress';
                   updateStatusSelectColor(select, 'in_progress');
                 } else {
@@ -5227,10 +5030,6 @@
                   // For product_na, use in_progress (like work_performa and maint_performa)
                   select.value = 'in_progress';
                   updateStatusSelectColor(select, 'in_progress');
-                } else if (finalSelectValue === 'work_priced_performa') {
-                  updateStatusSelectColor(select, 'work_priced_performa');
-                } else if (finalSelectValue === 'maint_priced_performa') {
-                  updateStatusSelectColor(select, 'maint_priced_performa');
                 } else if (finalSelectValue === 'work_performa') {
                   updateStatusSelectColor(select, 'work_performa');
                 } else if (finalSelectValue === 'maint_performa') {
@@ -5282,23 +5081,8 @@
         if (!saved) return;
 
         // Restore based on saved value - check in order to prevent conflicts
-        if (saved === 'priced') {
-          badge.textContent = 'Maint/Work Priced';
-          badge.style.backgroundColor = '#f59e0b';
-          badge.style.width = '140px';
-          badge.style.height = '32px';
-          badge.style.padding = '0';
-          badge.style.display = 'inline-flex';
-          badge.style.alignItems = 'center';
-          badge.style.justifyContent = 'center';
-          badge.style.fontSize = '11px';
-          badge.style.fontWeight = '700';
-          badge.style.color = '#ffffff';
-          badge.style.setProperty('color', '#ffffff', 'important');
-          sel.value = 'in_progress';
-          updateStatusSelectColor(sel, 'in_progress');
-        } else if (saved === 'product_na') {
-          badge.textContent = 'Product N/A';
+        if (saved === 'product_na') {
+          badge.textContent = 'Store N/A';
           badge.style.backgroundColor = '#000000';
           badge.style.width = '140px';
           badge.style.height = '32px';
@@ -5342,38 +5126,6 @@
           badge.style.setProperty('color', '#ffffff', 'important');
           sel.value = 'in_progress';
           updateStatusSelectColor(sel, 'in_progress');
-        } else if (saved === 'work_priced') {
-          badge.textContent = 'Work Performa Priced';
-          badge.style.backgroundColor = '#9333ea';
-          badge.style.width = '140px';
-          badge.style.height = '32px';
-          badge.style.padding = '0';
-          badge.style.display = 'inline-flex';
-          badge.style.alignItems = 'center';
-          badge.style.justifyContent = 'center';
-          badge.style.fontSize = '11px';
-          badge.style.fontWeight = '700';
-          badge.style.color = '#ffffff';
-          badge.style.setProperty('color', '#ffffff', 'important');
-          // Set actual status value, not in_progress
-          sel.value = 'work_priced_performa';
-          updateStatusSelectColor(sel, 'work_priced_performa');
-        } else if (saved === 'maint_priced') {
-          badge.textContent = 'Maintenance Performa Priced';
-          badge.style.backgroundColor = '#ea580c';
-          badge.style.width = '140px';
-          badge.style.height = '32px';
-          badge.style.padding = '0';
-          badge.style.display = 'inline-flex';
-          badge.style.alignItems = 'center';
-          badge.style.justifyContent = 'center';
-          badge.style.fontSize = '11px';
-          badge.style.fontWeight = '700';
-          badge.style.color = '#ffffff';
-          badge.style.setProperty('color', '#ffffff', 'important');
-          // Set actual status value, not in_progress
-          sel.value = 'maint_priced_performa';
-          updateStatusSelectColor(sel, 'maint_priced_performa');
         }
       });
     }
@@ -5385,24 +5137,12 @@
         const complaintId = sel.getAttribute('data-complaint-id');
         const statusColor = sel.getAttribute('data-status-color');
 
-        // Check data-actual-status to see if it's a priced performa - show "In Progress" in dropdown
-        const actualStatus = sel.getAttribute('data-actual-status');
-        if (actualStatus === 'work_priced_performa' || actualStatus === 'maint_priced_performa') {
-          // Show "In Progress" in dropdown but actual value is preserved in data-actual-status
-          sel.value = 'in_progress';
-        } else if (complaintId) {
+        if (complaintId) {
           let saved;
           try { saved = localStorage.getItem(`performaRequired:${complaintId}`); } catch (err) { saved = null; }
           // Set dropdown value based on saved option
-          if (saved === 'work' || saved === 'maint' || saved === 'priced') {
-            // For regular performas, use in_progress; for priced, check actual status from server
-            if (saved === 'work_priced') {
-              sel.value = 'in_progress'; // Show "In Progress" for display
-            } else if (saved === 'maint_priced') {
-              sel.value = 'in_progress'; // Show "In Progress" for display
-            } else {
-              sel.value = 'in_progress';
-            }
+          if (saved === 'work' || saved === 'maint') {
+            sel.value = 'in_progress';
           } else if (saved === 'product_na') {
             // For product_na, show in_progress in status dropdown (like work_performa and maint_performa)
             sel.value = 'in_progress';
@@ -5410,7 +5150,7 @@
         }
 
         // CRITICAL: If data-status-color is "in_progress" or any performa type, ALWAYS force red color immediately
-        const performaTypes = ['in_progress', 'work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa', 'product_na'];
+        const performaTypes = ['in_progress', 'work_performa', 'maint_performa', 'product_na'];
         if (statusColor && performaTypes.includes(statusColor)) {
           // Force red color immediately with !important for all performa types
           const redColor = statusColors['in_progress'];
