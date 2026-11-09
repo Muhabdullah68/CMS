@@ -247,6 +247,7 @@ class ComplaintApiController extends Controller
                 'complaint_title_id' => $titleId,
                 'title'              => $customTitle,
                 'house_id'           => $house->id,
+                'unit_id'            => $house->current_unit_id,
                 'city_id'            => $house->city_id,
                 'sector_id'          => $house->sector_id,
                 'category_id'        => $categoryId,
@@ -307,6 +308,7 @@ class ComplaintApiController extends Controller
             'c.id as cat_id',
             'c.name as cat_name',
             'c.app_name as cat_app_name',
+            'c.description as cat_description',
             't.id as subcat_id',
             't.title as subcat_title'
         )
@@ -321,6 +323,7 @@ class ComplaintApiController extends Controller
 
         return [
             "cat_title" => $displayName,
+            "description" => $firstItem->cat_description,
             "subcats" => $items->whereNotNull('subcat_id')->map(function ($row) {
                 return [
                     "subcat_id" => $row->subcat_id,

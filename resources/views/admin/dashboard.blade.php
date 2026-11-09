@@ -942,7 +942,7 @@
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['unaddressed_complaints'] ?? $stats['unaddressed'] ?? 0 }}</div>
-          <div class="stat-label">Unaddressed</div>
+          <div class="stat-label">Unassigned</div>
         </div>
         <div class="stat-icon">
           <i data-feather="inbox" class="feather-lg"></i>
@@ -983,21 +983,7 @@
     <div class="stat-card" onclick="showComplaintsModal('work_performa')" style="cursor: pointer; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
-          <div class="stat-number">{{ $stats['work_performa'] ?? 0 }}</div>
-          <div class="stat-label">Work Performa</div>
-        </div>
-        <div class="stat-icon">
-          <i data-feather="file-text" class="feather-lg"></i>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('maint_performa')" style="cursor: pointer; background: linear-gradient(135deg, #eab308 0%, #fcbd2bff 100%) !important;">
-      <div class="d-flex align-items-center justify-content-between">
-        <div class="flex-grow-1">
-          <div class="stat-number">{{ $stats['maint_performa'] ?? 0 }}</div>
+          <div class="stat-number">{{ $stats['maintenance_performa'] ?? (($stats['work_performa'] ?? 0) + ($stats['maint_performa'] ?? 0)) }}</div>
           <div class="stat-label">Maintenance Performa</div>
         </div>
         <div class="stat-icon">
@@ -1012,7 +998,7 @@
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['un_authorized'] ?? 0 }}</div>
-          <div class="stat-label">Un Authorized</div>
+          <div class="stat-label">Unauthorized</div>
         </div>
         <div class="stat-icon">
           <i data-feather="x-octagon" class="feather-lg"></i>
@@ -1026,7 +1012,7 @@
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['product_na'] ?? 0 }}</div>
-          <div class="stat-label">Product N/A</div>
+          <div class="stat-label">Store N/A</div>
         </div>
         <div class="stat-icon" style="display: flex !important; visibility: visible !important;">
           <i data-feather="box" class="feather-lg" style="display: block !important; visibility: visible !important; width: 24px !important; height: 24px !important;"></i>
@@ -1048,32 +1034,32 @@
       </div>
     </div>
   </div>
+</div>
 
-  <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('barrack_damages')" style="cursor: pointer; background: linear-gradient(135deg, #808000 0%, #808000 100%) !important;">
-      <div class="d-flex align-items-center justify-content-between">
-        <div class="flex-grow-1">
-          <div class="stat-number">{{ $stats['barrack_damages'] ?? 0 }}</div>
-          <div class="stat-label">Un Authorized Barrack Damages</div>
-        </div>
-        <div class="stat-icon">
-          <i data-feather="alert-triangle" class="feather-lg"></i>
-        </div>
+@php
+  $resolutionRate = $stats['resolution_rate'] ?? 0;
+  $rateColor = $resolutionRate >= 85 ? '#16a34a' : '#dc2626';
+  $balancedSum = ($stats['addressed_complaints'] ?? 0)
+    + ($stats['unaddressed_complaints'] ?? 0)
+    + ($stats['in_progress_complaints'] ?? 0)
+    + ($stats['maintenance_performa'] ?? (($stats['work_performa'] ?? 0) + ($stats['maint_performa'] ?? 0)))
+    + ($stats['product_na'] ?? 0)
+    + ($stats['un_authorized'] ?? 0)
+    + ($stats['door_lock'] ?? 0);
+  $isBalanced = $balancedSum === (int) ($stats['total_complaints'] ?? 0);
+@endphp
+<div class="row mb-5">
+  <div class="col-12">
+    <div class="card-glass p-3 d-flex align-items-center justify-content-between" style="border-left: 4px solid {{ $rateColor }};">
+      <div class="d-flex align-items-center">
+        <i data-feather="percent" class="me-2" style="width: 20px; height: 20px; color: {{ $rateColor }};"></i>
+        <span class="text-white" style="font-weight: 600;">Resolution Rate</span>
+        <span class="text-muted ms-2" style="font-size: 0.8rem;">(Addressed / Total)</span>
+        @if(!$isBalanced)
+          <span class="badge bg-warning text-dark ms-3" title="Status buckets do not add up to the total">Status counts not balanced</span>
+        @endif
       </div>
-    </div>
-  </div>
-
-  <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('overdue')" style="cursor: pointer; background: linear-gradient(135deg, #e00d0dff 0%, #b91c1c 100%) !important;">
-      <div class="d-flex align-items-center justify-content-between">
-        <div class="flex-grow-1">
-          <div class="stat-number">{{ $stats['overdue_complaints'] ?? 0 }}</div>
-          <div class="stat-label">Overdue Complaints</div>
-        </div>
-        <div class="stat-icon">
-          <i data-feather="alert-octagon" class="feather-lg"></i>
-        </div>
-      </div>
+      <span style="font-size: 1.5rem; font-weight: 700; color: {{ $rateColor }};">{{ number_format((float) $resolutionRate, 1) }}%</span>
     </div>
   </div>
 </div>

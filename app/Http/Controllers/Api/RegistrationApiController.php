@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\House;
 use App\Models\RegistrationRequest;
 use App\Models\User;
+use App\Support\RegistrationNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 
 class RegistrationApiController extends Controller
 {
@@ -28,38 +30,49 @@ class RegistrationApiController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:100',
-            'username' => 'required|string|max:100',
-            'email' => 'required|email|max:150',
-            'phone' => 'required|string|min:11|max:20',
-            'password' => 'required|string|min:8|confirmed',
-            'cme_id' => 'nullable|exists:cmes,id',
-            'city_id' => 'nullable|exists:cities,id',
-            'sector_ids' => 'nullable|array',
-            'sector_ids.*' => 'exists:sectors,id',
-            'address' => 'nullable|string|max:500',
-            'cnic_front' => 'required|image|mimes:jpg,jpeg,png,jpg|max:5120',
-            'cnic_back' => 'required|image|mimes:jpg,jpeg,png,jpg|max:5120',
+            'cnic' => ['required', 'digits:13'],
+            'mobile_primary' => ['required', 'digits:11'],
+            'mobile_secondary' => ['nullable', 'digits:11'],
+            'address' => 'required|string|max:500',
+            'password' => ['required', 'string', 'confirmed', Password::min(8)->letters()->numbers()->symbols()],
+            'cnic_front' => 'nullable|image|mimes:jpg,jpeg,png|max:5120',
+            'cnic_back' => 'nullable|image|mimes:jpg,jpeg,png|max:5120',
         ]);
 
-        // Uniqueness against every identity store that can sign in.
-        $usernameTaken = House::where('username', $validated['username'])->exists()
-            || User::where('username', $validated['username'])->exists();
-        if ($usernameTaken) {
+        $cnicExists = House::where('cnic', $validated['cnic'])->exists()
+            || RegistrationRequest::where('cnic', $validated['cnic'])
+                ->whereIn('status', ['pending', 'approved'])
+                ->exists();
+        if ($cnicExists) {
             return response()->json([
                 'success' => false,
-                'message' => 'This username is already in use.',
-                'errors' => ['username' => ['This username is already in use.']],
+                'message' => 'This CNIC is already registered.',
+                'errors' => ['cnic' => ['This CNIC is already registered.']],
             ], 422);
         }
 
-        $emailTaken = User::where('email', $validated['email'])->exists()
-            || RegistrationRequest::where('email', $validated['email'])
-                ->where('status', 'approved')->exists();
-        if ($emailTaken) {
+        $phones = array_filter([
+            $validated['mobile_primary'],
+            $validated['mobile_secondary'] ?? null,
+        ]);
+
+        $phoneExists = House::where(function ($q) use ($phones) {
+            $q->whereIn('mobile_primary', $phones)
+                ->orWhereIn('mobile_secondary', $phones)
+                ->orWhereIn('phone', $phones);
+        })->exists()
+            || RegistrationRequest::whereIn('status', ['pending', 'approved'])
+                ->where(function ($q) use ($phones) {
+                    $q->whereIn('mobile_primary', $phones)
+                        ->orWhereIn('mobile_secondary', $phones);
+                })
+                ->exists();
+
+        if ($phoneExists) {
             return response()->json([
                 'success' => false,
-                'message' => 'This email is already registered.',
-                'errors' => ['email' => ['This email is already registered.']],
+                'message' => 'One of these mobile numbers is already registered.',
+                'errors' => ['mobile_primary' => ['One of these mobile numbers is already registered.']],
             ], 422);
         }
 
@@ -67,8 +80,8 @@ class RegistrationApiController extends Controller
         // a previously rejected request may be re-submitted.
         $pendingExists = RegistrationRequest::where('status', 'pending')
             ->where(function ($q) use ($validated) {
-                $q->where('username', $validated['username'])
-                  ->orWhere('email', $validated['email']);
+                $q->where('cnic', $validated['cnic'])
+                    ->orWhere('mobile_primary', $validated['mobile_primary']);
             })
             ->exists();
         if ($pendingExists) {
@@ -95,25 +108,32 @@ class RegistrationApiController extends Controller
             $cnicBackPath = $file->storeAs('registration/cnic', $name, 'public');
         }
 
+        $registrationNo = RegistrationNumber::generate();
+
         $registration = RegistrationRequest::create([
+            'registration_no' => $registrationNo,
             'name' => $validated['name'],
-            'username' => $validated['username'],
-            'email' => $validated['email'],
-            'phone' => $validated['phone'],
-            'address' => $validated['address'] ?? null,
+            'username' => $registrationNo,
+            'email' => null,
+            'phone' => $validated['mobile_primary'],
+            'cnic' => $validated['cnic'],
+            'mobile_primary' => $validated['mobile_primary'],
+            'mobile_secondary' => $validated['mobile_secondary'] ?? null,
+            'address' => $validated['address'],
             'cnic_front_path' => $cnicFrontPath,
             'cnic_back_path' => $cnicBackPath,
             'password' => $validated['password'],
-            'preferred_cme_ids' => ! empty($validated['cme_id']) ? [(int) $validated['cme_id']] : [],
-            'preferred_city_ids' => ! empty($validated['city_id']) ? [(int) $validated['city_id']] : [],
-            'preferred_sector_ids' => array_map('intval', $validated['sector_ids'] ?? []),
+            'preferred_cme_ids' => [],
+            'preferred_city_ids' => [],
+            'preferred_sector_ids' => [],
             'status' => 'pending',
             'created_via' => 'app',
         ]);
 
         return response()->json([
             'success' => true,
-            'message' => 'Registration submitted. You will receive a response within 1-3 days.',
+            'message' => 'Registration submitted. Please send the official letter to HQ DWCE for approval.',
+            'registration_no' => $registration->registration_no,
             'reference' => $registration->id,
             'status' => 'pending',
         ], 201);
@@ -132,11 +152,14 @@ class RegistrationApiController extends Controller
         if ($lookup === '') {
             return response()->json([
                 'success' => false,
-                'message' => 'A username or email is required.',
+                'message' => 'A registration number, CNIC or mobile number is required.',
             ], 422);
         }
 
-        $registration = RegistrationRequest::where('username', $lookup)
+        $registration = RegistrationRequest::where('registration_no', $lookup)
+            ->orWhere('cnic', $lookup)
+            ->orWhere('mobile_primary', $lookup)
+            ->orWhere('username', $lookup)
             ->orWhere('email', $lookup)
             ->latest()
             ->first();
@@ -145,13 +168,14 @@ class RegistrationApiController extends Controller
             return response()->json([
                 'success' => true,
                 'status' => 'not_found',
-                'message' => 'No registration request found for that username or email.',
+                'message' => 'No registration request found for that reference.',
             ]);
         }
 
         return response()->json([
             'success' => true,
             'status' => $registration->status,
+            'registration_no' => $registration->registration_no,
             'rejection_reason' => $registration->rejection_reason,
             'submitted_at' => $registration->created_at?->toIso8601String(),
             'reviewed_at' => $registration->reviewed_at?->toIso8601String(),

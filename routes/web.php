@@ -115,6 +115,7 @@ Route::middleware(['auth', 'verified', AdminAccessMiddleware::class])
             'frontend-user' => 'frontend_user'
         ]);
         Route::post('frontend-users/{frontend_user}/toggle-status', [AdminFrontendUserController::class, 'toggleStatus'])->name('frontend-users.toggle-status');
+        Route::post('frontend-users/{frontend_user}/reset-password', [AdminFrontendUserController::class, 'resetPassword'])->name('frontend-users.reset-password');
         Route::get('frontend-users/{frontend_user}/assign-locations', [AdminFrontendUserController::class, 'getAssignForm'])->name('frontend-users.assign-locations');
         Route::post('frontend-users/{frontend_user}/assign-locations', [AdminFrontendUserController::class, 'assignLocations'])->name('frontend-users.assign-locations.save');
     });
@@ -178,7 +179,9 @@ Route::middleware(['auth', 'verified', AdminAccessMiddleware::class])
         Route::get('houses/export', [App\Http\Controllers\Admin\HouseController::class, 'export'])->name('houses.export');
         Route::post('houses/import', [App\Http\Controllers\Admin\HouseController::class, 'import'])->name('houses.import');
         Route::get('houses/sample-csv', [App\Http\Controllers\Admin\HouseController::class, 'downloadSample'])->name('houses.sample-csv');
-        
+        Route::post('houses/{house}/transfer', [App\Http\Controllers\Admin\HouseController::class, 'transfer'])->name('houses.transfer');
+        Route::post('houses/{house}/reset-password', [App\Http\Controllers\Admin\HouseController::class, 'resetPassword'])->name('houses.reset-password');
+
         // Resource routes
         Route::resource('houses', App\Http\Controllers\Admin\HouseController::class);
     });

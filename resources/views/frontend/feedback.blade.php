@@ -518,11 +518,11 @@
                             'in_progress' => 'In Progress',
                             'resolved' => 'Addressed',
                             'closed' => 'Closed',
-                            'work_performa' => 'Work Performa',
+                            'work_performa' => 'Maintenance Performa',
                             'maint_performa' => 'Maint Performa',
                             'work_priced_performa' => 'Work Priced Performa',
                             'maint_priced_performa' => 'Maint Priced Performa',
-                            'product_na' => 'Product N/A',
+                            'product_na' => 'Store N/A',
                             'un_authorized' => 'Un-Authorized',
                             'barrack_damages' => 'Barrack Damages',
                         ];

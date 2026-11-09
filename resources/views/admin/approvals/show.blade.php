@@ -50,11 +50,11 @@
       'in_progress' => 'In Progress',
       'resolved' => 'Addressed',
       'closed' => 'Closed',
-      'work_performa' => 'Work Performa',
+      'work_performa' => 'Maintenance Performa',
       'maint_performa' => 'Maintenance Performa',
       'work_priced_performa' => 'Work Priced',
       'maint_priced_performa' => 'Maintenance Priced',
-      'product_na' => 'Product N/A',
+      'product_na' => 'Store N/A',
       'un_authorized' => 'Un-Authorized',
       'door_lock' => 'Door Lock',
     ];

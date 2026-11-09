@@ -21,6 +21,7 @@ class Complaint extends Model
         'reporter_address',
         'reporter_email',
         'house_id',
+        'unit_id',
         'city_id',
         'sector_id',
         'category_id',
@@ -72,6 +73,11 @@ class Complaint extends Model
     public function house(): BelongsTo
     {
         return $this->belongsTo(House::class, 'house_id', 'id')->withTrashed();
+    }
+
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(HouseUnit::class, 'unit_id', 'id')->withTrashed();
     }
 
     /**
@@ -259,11 +265,11 @@ class Complaint extends Model
             'assigned' => 'Assigned',
             'in_progress' => 'In Progress',
             'resolved' => 'Addressed',
-            'work_performa' => 'Work Performa',
+            'work_performa' => 'Maintenance Performa',
             'maint_performa' => 'Maintenance Performa',
             'work_priced_performa' => 'Work Performa Priced',
             'maint_priced_performa' => 'Maintenance Performa Priced',
-            'product_na' => 'Product N/A',
+            'product_na' => 'Store N/A',
             'un_authorized' => 'Un-Authorized',
             'barrack_damages' => 'Barrack Damages',
             'door_lock' => 'Door Lock',
@@ -344,7 +350,7 @@ class Complaint extends Model
         $status = $this->status;
 
         // Performa types and 'in_progress' should display as "In Progress"
-        if (in_array($status, ['in_progress', 'work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa', 'product_na'])) {
+        if (in_array($status, ['in_progress', 'work_performa', 'maint_performa', 'work_priced_performa', 'maint_priced_performa'])) {
             return 'In Progress';
         }
 

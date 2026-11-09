@@ -80,6 +80,11 @@
                         @error('house_id')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
+                        <div class="form-text text-muted mt-1">
+                            Unit: {{ $complaint->unit?->house_no ?? 'N/A' }}
+                            &middot;
+                            Office: {{ $complaint->unit?->office?->name ?? $complaint->house?->office?->name ?? 'N/A' }}
+                        </div>
                     </div>
                 </div>
                 <div class="col-md-3">

@@ -589,11 +589,11 @@ class HomeController extends Controller
             'assigned' => 'Assigned',
             'in_progress' => 'In Progress',
             'resolved' => 'Addressed',
-            'work_performa' => 'Work Performa',
+            'work_performa' => 'Maintenance Performa',
             'maint_performa' => 'Maintenance Performa',
             'work_priced_performa' => 'Work Performa Priced',
             'maint_priced_performa' => 'Maintenance Performa Priced',
-            'product_na' => 'Product N/A',
+            'product_na' => 'Store N/A',
             'un_authorized' => 'Un-Authorized',
         ];
         $performaStatuses = [Complaint::STATUS_WORK_PERFORMA, Complaint::STATUS_MAINT_PERFORMA, Complaint::STATUS_WORK_PRICED_PERFORMA, Complaint::STATUS_MAINT_PRICED_PERFORMA];
@@ -659,7 +659,6 @@ class HomeController extends Controller
 
         // Grouped query for status counts (Pie Chart) replaced by fast array allocation
         $statusCounts = array_filter([
-            'unaddressed' => (int) ($statsData->unaddressed ?? 0),
             'unassigned' => (int) ($statsData->new ?? 0),
             'assigned' => (int) ($statsData->assigned ?? 0),
             'in_progress' => (int) ($statsData->in_progress ?? 0),
@@ -1191,6 +1190,7 @@ class HomeController extends Controller
             });
         }
         $employeePerformance = $employeePerformanceQuery
+            ->with('city')
             ->withCount([
                 'assignedComplaints' => function ($query) use ($applyGlobalFilters) {
                     $applyGlobalFilters($query);
@@ -1205,7 +1205,9 @@ class HomeController extends Controller
             ->get();
 
         // Prepare Employee Graph Data (Top 10 Most Assigned)
-        $empGraphLabels = $employeePerformance->pluck('name')->toArray();
+        $empGraphLabels = $employeePerformance->map(function ($employee) {
+            return $employee->name . ($employee->city ? ' - ' . $employee->city->name : '');
+        })->toArray();
         $empGraphTotal = $employeePerformance->pluck('assigned_complaints_count')->toArray();
         $empGraphResolved = $employeePerformance->pluck('resolved_complaints_count')->toArray();
 
@@ -1227,6 +1229,7 @@ class HomeController extends Controller
             });
         }
         $employeeLeastAssigned = $employeeLeastAssignedQuery
+            ->with('city')
             ->withCount([
                 'assignedComplaints' => function ($query) use ($applyGlobalFilters) {
                     $applyGlobalFilters($query);
@@ -1241,7 +1244,9 @@ class HomeController extends Controller
             ->get();
 
         // Prepare Least Assigned Employee Graph Data
-        $empLeastGraphLabels = $employeeLeastAssigned->pluck('name')->toArray();
+        $empLeastGraphLabels = $employeeLeastAssigned->map(function ($employee) {
+            return $employee->name . ($employee->city ? ' - ' . $employee->city->name : '');
+        })->toArray();
         $empLeastGraphTotal = $employeeLeastAssigned->pluck('assigned_complaints_count')->toArray();
         $empLeastGraphResolved = $employeeLeastAssigned->pluck('resolved_complaints_count')->toArray();
 
@@ -1453,7 +1458,29 @@ class HomeController extends Controller
             }
         }
 
-        $categoryDateRange = $request->get('category_date_range', 'all_time');
+        // Colour CMES/GE bars against configured thresholds and build red-zone list
+        $thresholdRows = \App\Models\DashboardThreshold::query()->get();
+        $thresholdMap = [];
+        foreach ($thresholdRows as $row) {
+            $thresholdMap[strtolower($row->entity_type) . '|' . strtolower($row->entity_name)] = (float) $row->threshold_percentage;
+        }
+        $cmeThresholds = [];
+        $cmeStatus = [];
+        $redZoneItems = [];
+        foreach ($cmeGraphLabels as $i => $label) {
+            $key = strtolower($label);
+            $threshold = $thresholdMap['cmes|' . $key] ?? $thresholdMap['ge|' . $key] ?? 85.0;
+            $total = (int) ($cmeGraphData[$i] ?? 0);
+            $resolved = (int) ($cmeResolvedData[$i] ?? 0);
+            $rate = $total > 0 ? round(($resolved / $total) * 100, 1) : 0.0;
+            $statusColor = $total === 0 ? 'neutral' : ($rate >= $threshold ? 'green' : 'red');
+            $cmeThresholds[] = $threshold;
+            $cmeStatus[] = $statusColor;
+            if ($statusColor === 'red') {
+                $redZoneItems[] = ['name' => $label, 'rate' => $rate, 'threshold' => $threshold];
+            }
+        }
+
 
         // Determine if we need time-filtered product data.
         // Priority: graph's own year filter (category_date_range) > main date_range > all_time
@@ -1810,6 +1837,9 @@ class HomeController extends Controller
                 'cmeGraphLabels' => $cmeGraphLabels,
                 'cmeGraphData' => $cmeGraphData,
                 'cmeResolvedData' => $cmeResolvedData,
+                'cmeThresholds' => $cmeThresholds,
+                'cmeStatus' => $cmeStatus,
+                'redZoneItems' => $redZoneItems,
                 'dashboardComplaints' => $dashboardComplaints,
                 'pagination' => $paginationData,
                 'categoryLabels' => $categoryLabels,
@@ -1863,6 +1893,9 @@ class HomeController extends Controller
             'cmeGraphLabels',
             'cmeGraphData',
             'cmeResolvedData',
+            'cmeThresholds',
+            'cmeStatus',
+            'redZoneItems',
             'isCmeUser',
             'isGeUser',
             'isNodeUser',

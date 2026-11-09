@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\City;
 use App\Models\FrontendUser;
 use App\Models\House;
+use App\Models\HouseUnit;
+use App\Models\RegistrationRequest;
 use App\Models\Sector;
 use Illuminate\Support\Facades\DB;
 
@@ -22,6 +24,93 @@ use Illuminate\Support\Facades\DB;
  */
 class HouseProvisioningService
 {
+    /**
+     * Create (or repair) the app-side house identity for an approved app
+     * registration. The registration already carries the unit/office scope the
+     * admin assigned and the password hash, so nothing is invented here.
+     */
+    public function provisionFromRegistration(RegistrationRequest $registration): ?House
+    {
+        $house = House::withTrashed()
+            ->where(function ($query) use ($registration) {
+                if ($registration->registration_no) {
+                    $query->where('registration_no', $registration->registration_no);
+                }
+                if ($registration->cnic) {
+                    $query->orWhere('cnic', $registration->cnic);
+                }
+                if ($registration->mobile_primary) {
+                    $query->orWhere('mobile_primary', $registration->mobile_primary);
+                }
+                if ($registration->username) {
+                    $query->orWhere('username', $registration->username);
+                }
+            })
+            ->first();
+
+        $unit = null;
+        if ($registration->unit_id) {
+            $unit = HouseUnit::withTrashed()->find($registration->unit_id);
+        }
+
+        if (! $unit && $registration->house_no && $registration->city_id && $registration->sector_id) {
+            $unit = HouseUnit::firstOrCreate(
+                [
+                    'house_no' => $registration->house_no,
+                    'city_id' => $registration->city_id,
+                    'sector_id' => $registration->sector_id,
+                ],
+                [
+                    'office_id' => $registration->office_id,
+                    'is_occupied' => true,
+                ]
+            );
+        }
+
+        if (! $house) {
+            $house = new House();
+        }
+
+        $house->fill([
+            'registration_no' => $house->registration_no ?: $registration->registration_no,
+            'username' => $house->username ?: $registration->username,
+            'name' => $registration->name,
+            'phone' => $registration->mobile_primary ?: $registration->phone,
+            'cnic' => $registration->cnic,
+            'mobile_primary' => $registration->mobile_primary ?: $registration->phone,
+            'mobile_secondary' => $registration->mobile_secondary,
+            'p_no' => $registration->p_no,
+            'rank' => $registration->rank,
+            'unit_name' => $registration->unit_name,
+            'house_no' => $registration->house_no ?: $house->house_no,
+            'city_id' => $registration->city_id ?: $house->city_id,
+            'sector_id' => $registration->sector_id ?: $house->sector_id,
+            'office_id' => $registration->office_id ?: ($unit->office_id ?? $house->office_id),
+            'current_unit_id' => $unit->id ?? $house->current_unit_id,
+            'address' => $registration->address ?: $house->address,
+            'status' => 1,
+            'approval_state' => 'approved',
+            'created_via' => 'app',
+            'password_updated_at' => $house->password_updated_at ?: now(),
+        ]);
+
+        $house->save();
+
+        if ($unit) {
+            $unit->is_occupied = true;
+            if (! $unit->office_id && $registration->office_id) {
+                $unit->office_id = $registration->office_id;
+            }
+            $unit->save();
+        }
+
+        if ($registration->password) {
+            $this->writePassword($house->id, (string) $registration->password);
+        }
+
+        return $house->fresh();
+    }
+
     /**
      * Return the house identity for a portal user, creating it if needed.
      *

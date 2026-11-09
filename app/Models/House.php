@@ -14,14 +14,25 @@ class House extends Authenticatable
 
     protected $fillable = [
         'username',
+        'registration_no',
         'house_no',
         'password',
         'name',
         'phone',
+        'cnic',
+        'mobile_primary',
+        'mobile_secondary',
+        'p_no',
+        'rank',
+        'unit_name',
         'city_id',
         'sector_id',
+        'office_id',
+        'current_unit_id',
         'address',
         'status',
+        'approval_state',
+        'created_via',
         'type',
         'fcm_token',
         'password_updated_at',
@@ -69,12 +80,41 @@ class House extends Authenticatable
         return $this->belongsTo(Sector::class, 'sector_id', 'id');
     }
 
+    public function office()
+    {
+        return $this->belongsTo(Office::class, 'office_id', 'id');
+    }
+
+    public function currentUnit()
+    {
+        return $this->belongsTo(HouseUnit::class, 'current_unit_id', 'id')->withTrashed();
+    }
+
     /**
      * Get the complaints for the house.
      */
     public function complaints()
     {
         return $this->hasMany(Complaint::class, 'house_id');
+    }
+
+    /**
+     * Complaints that belong to the physical unit, regardless of which
+     * resident filed them. This is what lets a vacated house keep its history.
+     */
+    public function unitComplaints()
+    {
+        return $this->hasMany(Complaint::class, 'unit_id', 'current_unit_id');
+    }
+
+    public function transfers()
+    {
+        return $this->hasMany(TransferRequest::class, 'house_id');
+    }
+
+    public function isApproved(): bool
+    {
+        return $this->approval_state === 'approved' && (int) $this->status === 1;
     }
     
     /**

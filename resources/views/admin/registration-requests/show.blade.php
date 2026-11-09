@@ -102,15 +102,75 @@
 
       @if ($registration->status !== 'approved')
         <div class="card-glass mb-4">
-          <h5 class="text-white mb-3">Approve</h5>
+          <h5 class="text-white mb-3">Approve &amp; Assign</h5>
           <p class="text-light small">
-            Approving will create a portal user with the details below and allow them to sign in.
-            Make sure the details and locations are correct first.
+            Enter the official P No, rank and unit, then assign the CMES/GE, GE node,
+            complaint office and house number. This creates the resident account.
           </p>
           <form method="POST" action="{{ route('admin.registration-requests.approve', $registration) }}">
             @csrf
+            <div class="mb-2">
+              <label class="form-label text-light small">P No</label>
+              <input type="text" name="p_no" class="form-control" value="{{ old('p_no', $registration->p_no) }}">
+            </div>
+            <div class="mb-2">
+              <label class="form-label text-light small">Rank</label>
+              <input type="text" name="rank" class="form-control" value="{{ old('rank', $registration->rank) }}">
+            </div>
+            <div class="mb-2">
+              <label class="form-label text-light small">Unit Name</label>
+              <input type="text" name="unit_name" class="form-control" value="{{ old('unit_name', $registration->unit_name) }}">
+            </div>
+            <div class="mb-2">
+              <label class="form-label text-light small">CMES / GE (City)</label>
+              <select name="city_id" class="form-select">
+                <option value="">Select GE</option>
+                @foreach ($cmes as $cme)
+                  @foreach ($cme->cities as $city)
+                    <option value="{{ $city->id }}" @selected(old('city_id', $registration->city_id) == $city->id)>{{ $cme->name }} &raquo; {{ $city->name }}</option>
+                  @endforeach
+                @endforeach
+              </select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label text-light small">GE Node / Sector</label>
+              <select name="sector_id" class="form-select">
+                <option value="">Select node</option>
+                @foreach ($cmes as $cme)
+                  @foreach ($cme->cities as $city)
+                    @foreach ($city->sectors as $sector)
+                      <option value="{{ $sector->id }}" @selected(old('sector_id', $registration->sector_id) == $sector->id)>{{ $city->name }} &raquo; {{ $sector->name }}</option>
+                    @endforeach
+                  @endforeach
+                @endforeach
+              </select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label text-light small">Complaint Office</label>
+              <select name="office_id" class="form-select">
+                <option value="">Select office</option>
+                @foreach ($offices as $office)
+                  <option value="{{ $office->id }}" @selected(old('office_id', $registration->office_id) == $office->id)>{{ $office->office_name }}</option>
+                @endforeach
+              </select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label text-light small">House No</label>
+              <input type="text" name="house_no" class="form-control" value="{{ old('house_no', $registration->house_no) }}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label text-light small">Existing Unit (optional)</label>
+              <select name="unit_id" class="form-select">
+                <option value="">Create from house + location above</option>
+                @foreach ($units as $unit)
+                  <option value="{{ $unit->id }}" @selected(old('unit_id', $registration->unit_id) == $unit->id)>
+                    #{{ $unit->id }} &middot; {{ $unit->house_no }} (city {{ $unit->city_id }} / node {{ $unit->sector_id }})
+                  </option>
+                @endforeach
+              </select>
+            </div>
             <button type="submit" class="btn btn-success w-100">
-              <i data-feather="check" class="me-1" style="width:16px;height:16px;"></i> Approve &amp; Create User
+              <i data-feather="check" class="me-1" style="width:16px;height:16px;"></i> Approve &amp; Create Account
             </button>
           </form>
         </div>
@@ -145,20 +205,81 @@
               <input type="text" name="name" class="form-control" value="{{ old('name', $registration->name) }}" required>
             </div>
             <div class="col-md-6">
-              <label class="form-label text-light small">Username</label>
+              <label class="form-label text-light small">Registration No (system generated)</label>
+              <input type="text" class="form-control" value="{{ $registration->registration_no ?: 'Pending generation' }}" disabled>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label text-light small">Username (internal)</label>
               <input type="text" name="username" class="form-control" value="{{ old('username', $registration->username) }}" required>
             </div>
             <div class="col-md-6">
-              <label class="form-label text-light small">Email</label>
-              <input type="email" name="email" class="form-control" value="{{ old('email', $registration->email) }}" required>
+              <label class="form-label text-light small">CNIC (13 digits)</label>
+              <input type="text" name="cnic" class="form-control" maxlength="13" value="{{ old('cnic', $registration->cnic) }}">
             </div>
             <div class="col-md-6">
-              <label class="form-label text-light small">Phone</label>
-              <input type="text" name="phone" class="form-control" value="{{ old('phone', $registration->phone) }}" required>
+              <label class="form-label text-light small">Mobile (self, required)</label>
+              <input type="text" name="mobile_primary" class="form-control" maxlength="11" value="{{ old('mobile_primary', $registration->mobile_primary ?: $registration->phone) }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label text-light small">Mobile (family, optional)</label>
+              <input type="text" name="mobile_secondary" class="form-control" maxlength="11" value="{{ old('mobile_secondary', $registration->mobile_secondary) }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label text-light small">Email (optional)</label>
+              <input type="email" name="email" class="form-control" value="{{ old('email', $registration->email) }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label text-light small">P No</label>
+              <input type="text" name="p_no" class="form-control" value="{{ old('p_no', $registration->p_no) }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label text-light small">Rank</label>
+              <input type="text" name="rank" class="form-control" value="{{ old('rank', $registration->rank) }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label text-light small">Unit Name</label>
+              <input type="text" name="unit_name" class="form-control" value="{{ old('unit_name', $registration->unit_name) }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label text-light small">House No</label>
+              <input type="text" name="house_no" class="form-control" value="{{ old('house_no', $registration->house_no) }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label text-light small">Complaint Office</label>
+              <select name="office_id" class="form-select">
+                <option value="">Select office</option>
+                @foreach ($offices as $office)
+                  <option value="{{ $office->id }}" @selected(old('office_id', $registration->office_id) == $office->id)>{{ $office->office_name }}</option>
+                @endforeach
+              </select>
             </div>
             <div class="col-md-12">
               <label class="form-label text-light small">Property Address (from app sign-up)</label>
-              <input type="text" class="form-control" value="{{ $registration->address ?: 'Not provided' }}" disabled>
+              <input type="text" name="address" class="form-control" value="{{ old('address', $registration->address) }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label text-light small">Assigned GE / City</label>
+              <select name="city_id" class="form-select">
+                <option value="">Select GE</option>
+                @foreach ($cmes as $cme)
+                  @foreach ($cme->cities as $city)
+                    <option value="{{ $city->id }}" @selected(old('city_id', $registration->city_id) == $city->id)>{{ $cme->name }} &raquo; {{ $city->name }}</option>
+                  @endforeach
+                @endforeach
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label text-light small">Assigned GE Node / Sector</label>
+              <select name="sector_id" class="form-select">
+                <option value="">Select node</option>
+                @foreach ($cmes as $cme)
+                  @foreach ($cme->cities as $city)
+                    @foreach ($city->sectors as $sector)
+                      <option value="{{ $sector->id }}" @selected(old('sector_id', $registration->sector_id) == $sector->id)>{{ $city->name }} &raquo; {{ $sector->name }}</option>
+                    @endforeach
+                  @endforeach
+                @endforeach
+              </select>
             </div>
             <div class="col-md-6">
               <label class="form-label text-light small">Password</label>

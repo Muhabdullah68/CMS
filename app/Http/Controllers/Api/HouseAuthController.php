@@ -18,50 +18,104 @@ class HouseAuthController extends Controller
     public function login(Request $request)
     {
         $request->validate([
-            'username' => 'required',
+            'mobile' => 'nullable|string|max:20',
+            'username' => 'nullable|string|max:150',
             'password' => 'required',
             'fcm_token' => 'nullable|string|max:255',
         ]);
 
-        $house = House::where('username', $request->username)->first();
+        $login = trim((string) ($request->input('mobile') ?: $request->input('username')));
 
-        // An approved app registration is stored as a portal identity by the
-        // admin approval workflow, so on the first sign in it is bridged into
-        // a house identity the mobile API can use. The admin side is left
-        // exactly as it is.
-        $portalUser = FrontendUser::where('username', $request->username)->first();
-
-        if ($portalUser && (int) $portalUser->status !== 1) {
+        if ($login === '') {
             return response()->json([
                 'success' => false,
-                'message' => 'Account is inactive'
-            ], 403);
+                'message' => 'A mobile number is required.',
+            ], 422);
         }
 
-        if (! $house || ! HouseProvisioningService::hasUsablePassword($house->password)) {
+        // Mobile number is the primary login. Username/phone/cnic are kept for
+        // legacy accounts and for residents whose record predates the app flow.
+        $house = House::withTrashed()
+            ->where('mobile_primary', $login)
+            ->orWhere('mobile_secondary', $login)
+            ->orWhere('phone', $login)
+            ->orWhere('username', $login)
+            ->orWhere('cnic', $login)
+            ->orWhere('registration_no', $login)
+            ->first();
+
+        if (! $house) {
+            $registration = \App\Models\RegistrationRequest::where('status', 'approved')
+                ->where(function ($query) use ($login) {
+                    $query->where('mobile_primary', $login)
+                        ->orWhere('mobile_secondary', $login)
+                        ->orWhere('cnic', $login)
+                        ->orWhere('registration_no', $login)
+                        ->orWhere('username', $login);
+                })
+                ->latest()
+                ->first();
+
+            if ($registration) {
+                $house = app(HouseProvisioningService::class)->provisionFromRegistration($registration);
+            }
+        }
+
+        // Legacy bridge: portal identities created by the old approval workflow.
+        if (! $house) {
+            $portalUser = FrontendUser::where('username', $login)
+                ->orWhere('phone', $login)
+                ->first();
+
+            if ($portalUser && (int) $portalUser->status !== 1) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Account is inactive',
+                ], 403);
+            }
+
             if ($portalUser) {
                 $house = app(HouseProvisioningService::class)->provision($portalUser);
             }
         }
 
-        if (! $house || ! Hash::check($request->password, $house->password)) {
+        if (! $house || ! HouseProvisioningService::hasUsablePassword($house->password)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Invalid credentials'
+                'message' => 'Invalid credentials',
             ], 401);
         }
 
-        if ($house->status !== 1) {
-             return response()->json([
+        if (! Hash::check($request->password, $house->password)) {
+            return response()->json([
                 'success' => false,
-                'message' => 'Account is inactive'
+                'message' => 'Invalid credentials',
+            ], 401);
+        }
+
+        if ($house->deleted_at !== null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Account is inactive',
             ], 403);
         }
 
-        // Delete existing tokens if you want single session, or keep them
-        // $house->tokens()->delete();
+        if ((int) $house->status !== 1) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Account is inactive',
+            ], 403);
+        }
 
-        // Update FCM token if provided
+        if ($house->approval_state !== 'approved') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Registration is still pending approval. Please send the official letter to HQ DWCE.',
+                'status' => $house->approval_state,
+                'registration_no' => $house->registration_no,
+            ], 403);
+        }
+
         if ($request->filled('fcm_token')) {
             $house->fcm_token = $request->fcm_token;
             $house->save();
@@ -78,7 +132,6 @@ class HouseAuthController extends Controller
             'source' => 'app',
         ]);
 
-
         $renewalDays = config('auth.password_renewal_days');
         $daysOld = $house->password_updated_at ? $house->password_updated_at->diffInDays(now()) : 0;
 
@@ -88,16 +141,26 @@ class HouseAuthController extends Controller
             'token' => $token,
             'user' => [
                 'id' => $house->id,
+                'registration_no' => $house->registration_no,
                 'username' => $house->username,
                 'house_no' => $house->house_no,
                 'name' => $house->name,
+                'phone' => $house->mobile_primary ?: $house->phone,
+                'mobile_primary' => $house->mobile_primary,
+                'mobile_secondary' => $house->mobile_secondary,
+                'cnic' => $house->cnic,
+                'p_no' => $house->p_no,
+                'rank' => $house->rank,
+                'unit_name' => $house->unit_name,
                 'city_id' => $house->city_id,
                 'sector_id' => $house->sector_id,
+                'office_id' => $house->office_id,
+                'approval_state' => $house->approval_state,
                 'password_age' => $daysOld,
                 'unit' => 'days',
                 'password_renewal_required' => $daysOld >= $renewalDays,
                 'password_hard_locked' => $daysOld >= ($renewalDays + 5),
-            ]
+            ],
         ]);
     }
 
@@ -143,15 +206,24 @@ class HouseAuthController extends Controller
             'success' => true,
             'user' => [
                 'id' => $house->id,
+                'registration_no' => $house->registration_no,
                 'username' => $house->username,
                 'house_no' => $house->house_no,
                 'name' => $house->name,
-                'phone' => $house->phone,
+                'phone' => $house->mobile_primary ?: $house->phone,
+                'mobile_primary' => $house->mobile_primary,
+                'mobile_secondary' => $house->mobile_secondary,
+                'cnic' => $house->cnic,
+                'p_no' => $house->p_no,
+                'rank' => $house->rank,
+                'unit_name' => $house->unit_name,
                 'address' => $house->address,
                 'city_id' => $house->city_id,
                 'city_name' => $house->city->name ?? null,
                 'sector_id' => $house->sector_id,
                 'sector_name' => $house->sector->name ?? null,
+                'office_id' => $house->office_id,
+                'approval_state' => $house->approval_state,
                 'status' => $house->status,
                 'password_age' => $daysOld,
                 'password_renewal_required' => $daysOld >= $renewalDays,
@@ -221,6 +293,14 @@ class HouseAuthController extends Controller
         $total = (clone $base)->count();
         $open = (clone $base)->whereNotIn('status', [\App\Models\Complaint::STATUS_RESOLVED])->count();
         $resolved = (clone $base)->where('status', \App\Models\Complaint::STATUS_RESOLVED)->count();
+        $inProgress = (clone $base)->whereIn('status', [
+            \App\Models\Complaint::STATUS_IN_PROGRESS,
+            \App\Models\Complaint::STATUS_WORK_PERFORMA,
+            \App\Models\Complaint::STATUS_MAINT_PERFORMA,
+            \App\Models\Complaint::STATUS_WORK_PRICED_PERFORMA,
+            \App\Models\Complaint::STATUS_MAINT_PRICED_PERFORMA,
+            \App\Models\Complaint::STATUS_PRODUCT_NA,
+        ])->count();
 
         $latest = (clone $base)
             ->with(['assignedEmployee:id,name', 'category:id,name'])
@@ -232,6 +312,7 @@ class HouseAuthController extends Controller
             'data' => [
                 'total_complaints' => $total,
                 'open_complaints' => $open,
+                'in_progress_complaints' => $inProgress,
                 'resolved_complaints' => $resolved,
                 'unread_notifications' => $house->unreadNotifications()->count(),
                 'latest_complaint' => $latest ? [
@@ -355,7 +436,7 @@ class HouseAuthController extends Controller
     {
         $request->validate([
             'current_password' => 'required',
-            'new_password' => 'required|min:8',
+            'new_password' => ['required', 'string', \Illuminate\Validation\Rules\Password::min(8)->letters()->numbers()->symbols()],
             'confirm_password' => 'required|same:new_password',
         ]);
 

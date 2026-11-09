@@ -707,11 +707,11 @@
                 </div>
                 <!-- Unaddressed -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
-                    data-status-key="unaddressed" data-title="Unaddressed Complaints" role="button"
+                    data-status-key="unaddressed" data-title="Unassigned Complaints" role="button"
                     style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-unaddressed" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['unaddressed'] ?? 0 }}</span>
-                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Unaddressed</span>
+                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Unassigned</span>
                 </div>
                 <!-- In Progress -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
@@ -761,13 +761,13 @@
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['door_lock'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Door Lock</span>
                 </div>
-                <!-- Product N/A -->
+                <!-- Store N/A -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
-                    data-status-key="product_na" data-title="Product N/A" role="button"
+                    data-status-key="product_na" data-title="Store N/A" role="button"
                     style="background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-product" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['product'] ?? 0 }}</span>
-                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Product N/A</span>
+                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Store N/A</span>
                 </div>
 
                 <!-- Un Authorized -->
@@ -875,6 +875,27 @@
                     <div id="cmeGraphContainer" class="h-72 w-full transition-all">
                         <canvas id="cmeComplaintsChart"></canvas>
                     </div>
+
+                    @if(!empty($redZoneItems))
+                    <div class="mt-3 border-t border-gray-200 pt-3">
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="inline-flex items-center justify-center w-5 h-5 rounded-full" style="background:#fee2e2;">
+                                <span class="w-2 h-2 rounded-full" style="background:#dc2626;"></span>
+                            </span>
+                            <span class="text-sm font-bold text-gray-800">Red Zone (below threshold)</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                            @foreach($redZoneItems as $item)
+                                <div class="flex items-center justify-between rounded px-3 py-2" style="background:#fef2f2; border:1px solid #fecaca;">
+                                    <span class="text-sm font-semibold text-gray-800">{{ $item['name'] }}</span>
+                                    <span class="text-xs font-bold" style="color:#b91c1c;">
+                                        {{ number_format((float) $item['rate'], 1) }}% / {{ number_format((float) $item['threshold'], 1) }}%
+                                    </span>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                    @endif
                     
                     <div id="cmeTableContainer" class="hidden transition-all overflow-x-auto min-h-80 pt-6">
                         <table id="monthlyPerformanceTable" class="min-w-full divide-y divide-gray-200">
@@ -1240,11 +1261,11 @@
         // Short labels to match admin badges
         const statusLabelOverrides = {
             unassigned: 'Unassigned',
-            work_performa: 'Work Performa',
+            work_performa: 'Maintenance Performa',
             maint_performa: 'Maint Performa',
             work_priced_performa: 'Work Priced',
             maint_priced_performa: 'Maint Priced',
-            product_na: 'Product NA',
+            product_na: 'Store N/A',
             in_progress: 'In Progress',
         };
 
@@ -1831,6 +1852,18 @@
         const cmeLabels = @json($cmeGraphLabels ?? []);
         const cmeData = @json($cmeGraphData ?? []);
         const cmeResolvedData = @json($cmeResolvedData ?? []);
+        const cmeStatus = @json($cmeStatus ?? []);
+
+        function thresholdColors(statuses) {
+            if (!Array.isArray(statuses) || statuses.length === 0) {
+                return '#22c55e';
+            }
+            return statuses.map(function (status) {
+                if (status === 'red') return '#dc2626';
+                if (status === 'neutral') return '#94a3b8';
+                return '#22c55e';
+            });
+        }
 
         const ctxCme = document.getElementById('cmeComplaintsChart').getContext('2d');
         const cmeComplaintsChart = new Chart(ctxCme, {
@@ -1848,7 +1881,7 @@
                     {
                         label: 'Addressed Complaints',
                         data: cmeResolvedData,
-                        backgroundColor: '#22c55e', // Green
+                        backgroundColor: thresholdColors(cmeStatus),
                         borderRadius: 4,
                         borderSkipped: false
                     }
@@ -2201,11 +2234,11 @@
             'assigned': { label: 'Assigned', color: '#16a34a' }, // Green
             'in_progress': { label: 'In Progress', color: '#ec5454' }, // Red
             'resolved': { label: 'Addressed', color: '#64748b' }, // Grey
-            'work_performa': { label: 'Work Performa', color: '#60a5fa' }, // Light Blue
+            'work_performa': { label: 'Maintenance Performa', color: '#60a5fa' }, // Light Blue
             'maint_performa': { label: 'Maintenance Performa', color: '#eab308' }, // Yellow
             'work_priced_performa': { label: 'Work Priced', color: '#9333ea' }, // Purple
             'maint_priced_performa': { label: 'Maint Priced', color: '#ea580c' }, // Dark Orange
-            'product_na': { label: 'Product N/A', color: '#0deb7c' }, // Green
+            'product_na': { label: 'Store N/A', color: '#0deb7c' }, // Green
             'un_authorized': { label: 'Un-Authorized', color: '#ec4899' }, // Pink
             'barrack_damages': { label: 'Barrack Damages', color: '#808000' }, // Olive
             'door_lock': { label: 'Door Lock', color: '#000000' }, // Black
@@ -2993,6 +3026,9 @@
                 if (data.cmeResolvedData) {
                     cmeComplaintsChart.data.datasets[1].data = data.cmeResolvedData;
                 }
+                if (data.cmeStatus) {
+                    cmeComplaintsChart.data.datasets[1].backgroundColor = thresholdColors(data.cmeStatus);
+                }
                 if (data.cmeGraphLabels) {
                     cmeComplaintsChart.data.labels = data.cmeGraphLabels;
                 }
@@ -3038,6 +3074,9 @@
                         cmeComplaintsChart.data.datasets[0].data = data.cmeGraphData;
                         if (data.cmeResolvedData) {
                             cmeComplaintsChart.data.datasets[1].data = data.cmeResolvedData;
+                        }
+                        if (data.cmeStatus) {
+                            cmeComplaintsChart.data.datasets[1].backgroundColor = thresholdColors(data.cmeStatus);
                         }
                         if (data.cmeGraphLabels) {
                             cmeComplaintsChart.data.labels = data.cmeGraphLabels;

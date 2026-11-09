@@ -27,6 +27,9 @@ class RegistrationRequestController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('username', 'like', "%{$search}%")
+                    ->orWhere('registration_no', 'like', "%{$search}%")
+                    ->orWhere('cnic', 'like', "%{$search}%")
+                    ->orWhere('mobile_primary', 'like', "%{$search}%")
                     ->orWhere('name', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%");
             });
@@ -63,6 +66,9 @@ class RegistrationRequestController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('username', 'like', "%{$search}%")
+                    ->orWhere('registration_no', 'like', "%{$search}%")
+                    ->orWhere('cnic', 'like', "%{$search}%")
+                    ->orWhere('mobile_primary', 'like', "%{$search}%")
                     ->orWhere('name', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%");
             });
@@ -97,6 +103,13 @@ class RegistrationRequestController extends Controller
         return view('admin.registration-requests.show', [
             'registration' => $registration_request,
             'cmes' => $cmes,
+            'offices' => \App\Models\Office::where('status', 1)->orderBy('office_name')->get(),
+            'units' => \App\Models\HouseUnit::withTrashed()
+                ->where('is_occupied', true)
+                ->orderBy('city_id')
+                ->orderBy('house_no')
+                ->limit(500)
+                ->get(),
         ]);
     }
 
@@ -108,8 +121,20 @@ class RegistrationRequestController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'username' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:150'],
-            'phone' => ['required', 'string', 'min:11', 'max:20'],
+            'email' => ['nullable', 'email', 'max:150'],
+            'phone' => ['nullable', 'string', 'min:11', 'max:20'],
+            'cnic' => ['nullable', 'digits:13'],
+            'mobile_primary' => ['nullable', 'digits:11'],
+            'mobile_secondary' => ['nullable', 'digits:11'],
+            'p_no' => ['nullable', 'string', 'max:30'],
+            'rank' => ['nullable', 'string', 'max:50'],
+            'unit_name' => ['nullable', 'string', 'max:100'],
+            'house_no' => ['nullable', 'string', 'max:150'],
+            'city_id' => ['nullable', 'exists:cities,id'],
+            'sector_id' => ['nullable', 'exists:sectors,id'],
+            'office_id' => ['nullable', 'exists:offices,id'],
+            'unit_id' => ['nullable', 'exists:house_units,id'],
+            'address' => ['nullable', 'string', 'max:500'],
             'password' => ['nullable', 'string', 'min:8'],
             'cme_ids' => ['nullable', 'array'],
             'cme_ids.*' => ['exists:cmes,id'],
@@ -121,7 +146,8 @@ class RegistrationRequestController extends Controller
 
         if ($registration_request->status === 'pending') {
             $usernameTaken = FrontendUser::where('username', $validated['username'])->exists();
-            $emailTaken = FrontendUser::where('email', $validated['email'])->exists();
+            $emailTaken = ! empty($validated['email'])
+                && FrontendUser::where('email', $validated['email'])->exists();
 
             if ($usernameTaken || $emailTaken) {
                 return back()->withErrors([
@@ -133,8 +159,20 @@ class RegistrationRequestController extends Controller
         $updateData = [
             'name' => $validated['name'],
             'username' => $validated['username'],
-            'email' => $validated['email'],
-            'phone' => $validated['phone'],
+            'email' => $validated['email'] ?? null,
+            'phone' => $validated['mobile_primary'] ?? $validated['phone'] ?? null,
+            'cnic' => $validated['cnic'] ?? null,
+            'mobile_primary' => $validated['mobile_primary'] ?? null,
+            'mobile_secondary' => $validated['mobile_secondary'] ?? null,
+            'p_no' => $validated['p_no'] ?? null,
+            'rank' => $validated['rank'] ?? null,
+            'unit_name' => $validated['unit_name'] ?? null,
+            'house_no' => $validated['house_no'] ?? null,
+            'city_id' => $validated['city_id'] ?? null,
+            'sector_id' => $validated['sector_id'] ?? null,
+            'office_id' => $validated['office_id'] ?? null,
+            'unit_id' => $validated['unit_id'] ?? null,
+            'address' => $validated['address'] ?? null,
             'preferred_cme_ids' => array_map('intval', $validated['cme_ids'] ?? []),
             'preferred_city_ids' => array_map('intval', $validated['city_ids'] ?? []),
             'preferred_sector_ids' => array_map('intval', $validated['sector_ids'] ?? []),
@@ -145,6 +183,11 @@ class RegistrationRequestController extends Controller
         }
 
         $registration_request->update($updateData);
+
+        if ($registration_request->status === 'approved') {
+            app(\App\Services\HouseProvisioningService::class)
+                ->provisionFromRegistration($registration_request->fresh());
+        }
 
         return redirect()
             ->route('admin.registration-requests.show', $registration_request)
@@ -158,6 +201,42 @@ class RegistrationRequestController extends Controller
     {
         if ($registration_request->status === 'approved') {
             return back()->with('error', 'This request has already been approved.');
+        }
+
+        $assignment = $request->validate([
+            'p_no' => ['nullable', 'string', 'max:30'],
+            'rank' => ['nullable', 'string', 'max:50'],
+            'unit_name' => ['nullable', 'string', 'max:100'],
+            'house_no' => ['nullable', 'string', 'max:150'],
+            'city_id' => ['nullable', 'exists:cities,id'],
+            'sector_id' => ['nullable', 'exists:sectors,id'],
+            'office_id' => ['nullable', 'exists:offices,id'],
+            'unit_id' => ['nullable', 'exists:house_units,id'],
+        ]);
+
+        $unit = null;
+        if (! empty($assignment['unit_id'])) {
+            $unit = \App\Models\HouseUnit::find($assignment['unit_id']);
+        } elseif (! empty($assignment['house_no']) && ! empty($assignment['city_id']) && ! empty($assignment['sector_id'])) {
+            $unit = \App\Models\HouseUnit::firstOrCreate(
+                [
+                    'house_no' => $assignment['house_no'],
+                    'city_id' => $assignment['city_id'],
+                    'sector_id' => $assignment['sector_id'],
+                ],
+                [
+                    'office_id' => $assignment['office_id'] ?? null,
+                    'is_occupied' => true,
+                ]
+            );
+        }
+
+        if ($unit) {
+            $assignment['unit_id'] = $unit->id;
+            $assignment['house_no'] = $unit->house_no;
+            $assignment['city_id'] = $unit->city_id;
+            $assignment['sector_id'] = $unit->sector_id;
+            $assignment['office_id'] = $assignment['office_id'] ?? $unit->office_id;
         }
 
         $existingUser = FrontendUser::where('username', $registration_request->username)->first();
@@ -180,16 +259,20 @@ class RegistrationRequestController extends Controller
             'username' => $registration_request->username,
             'name' => $registration_request->name,
             'email' => $registration_request->email,
-            'phone' => $registration_request->phone,
+            'phone' => $registration_request->mobile_primary ?: $registration_request->phone,
             'password' => $registration_request->password,
             'status' => 1,
             'password_updated_at' => now(),
             'cme_ids' => $registration_request->preferred_cme_ids ?? [],
-            'group_ids' => $registration_request->preferred_city_ids ?? [],
-            'node_ids' => $registration_request->preferred_sector_ids ?? [],
+            'group_ids' => array_values(array_filter([
+                $assignment['city_id'] ?? null,
+            ])),
+            'node_ids' => array_values(array_filter([
+                $assignment['sector_id'] ?? null,
+            ])),
         ];
 
-        DB::transaction(function () use ($registration_request, $existingUser, $userData) {
+        DB::transaction(function () use ($registration_request, $existingUser, $userData, $assignment) {
             if ($existingUser) {
                 if (empty($registration_request->password)) {
                     unset($userData['password']);
@@ -199,13 +282,18 @@ class RegistrationRequestController extends Controller
                 FrontendUser::create($userData);
             }
 
-            $registration_request->update([
+            $registration_request->update(array_merge($assignment, [
                 'status' => 'approved',
                 'rejection_reason' => null,
                 'reviewed_by' => Auth::id(),
                 'reviewed_at' => now(),
-            ]);
+                'assigned_by' => Auth::id(),
+                'assigned_at' => now(),
+            ]));
         });
+
+        app(\App\Services\HouseProvisioningService::class)
+            ->provisionFromRegistration($registration_request->fresh());
 
         return $this->redirectAfterReview($request)
             ->with('success', 'Registration approved. The user can now sign in.');

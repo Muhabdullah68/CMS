@@ -773,7 +773,7 @@ class ComplaintController extends Controller
      */
     public function show(Complaint $complaint)
     {
-        $complaint->load(['assignedEmployee', 'city', 'sector', 'spareParts.spare', 'spareApprovals', 'logs.actionBy', 'category', 'subCategory', 'complaintTitle']);
+        $complaint->load(['assignedEmployee', 'city', 'sector', 'unit.office', 'spareParts.spare', 'spareApprovals', 'logs.actionBy', 'category', 'subCategory', 'complaintTitle']);
         return view('admin.complaints.show', compact('complaint'));
     }
 
@@ -786,7 +786,7 @@ class ComplaintController extends Controller
             return redirect()->route('admin.complaints.index')
                 ->with('error', 'Resolved or Closed complaints cannot be edited.');
         }
-        $complaint->load(['assignedEmployee', 'city', 'sector']);
+        $complaint->load(['assignedEmployee', 'city', 'sector', 'unit.office']);
 
         $employeesQuery = Employee::where('status', 1)->with(['designation'])->orderBy('name');
 
@@ -902,6 +902,7 @@ class ComplaintController extends Controller
             'complaint_title_id' => $complaintTitleId,
             'title' => $customTitle,
             'house_id' => $request->house_id ?: null,
+            'unit_id' => House::find($request->house_id)?->current_unit_id,
             'city_id' => $request->city_id ?: null,
             'sector_id' => $request->sector_id ?: null,
             'category_id' => $request->category,

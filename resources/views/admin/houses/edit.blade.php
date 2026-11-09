@@ -110,6 +110,63 @@
     </div>
 
     <div class="row">
+      <div class="col-md-4 mb-3">
+        <label class="form-label text-white">Registration No (read-only)</label>
+        <input type="text" class="form-control" value="{{ $house->registration_no ?: 'Not assigned' }}" disabled>
+      </div>
+      <div class="col-md-4 mb-3">
+        <label for="cnic" class="form-label text-white">CNIC (13 digits)</label>
+        <input type="text" class="form-control" id="cnic" name="cnic" maxlength="13" value="{{ old('cnic', $house->cnic) }}" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 13)">
+      </div>
+      <div class="col-md-4 mb-3">
+        <label for="mobile_primary" class="form-label text-white">Mobile (self)</label>
+        <input type="text" class="form-control" id="mobile_primary" name="mobile_primary" maxlength="11" value="{{ old('mobile_primary', $house->mobile_primary) }}" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 11)">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-md-4 mb-3">
+        <label for="mobile_secondary" class="form-label text-white">Mobile (family)</label>
+        <input type="text" class="form-control" id="mobile_secondary" name="mobile_secondary" maxlength="11" value="{{ old('mobile_secondary', $house->mobile_secondary) }}" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 11)">
+      </div>
+      <div class="col-md-4 mb-3">
+        <label for="p_no" class="form-label text-white">P No</label>
+        <input type="text" class="form-control" id="p_no" name="p_no" value="{{ old('p_no', $house->p_no) }}">
+      </div>
+      <div class="col-md-4 mb-3">
+        <label for="rank" class="form-label text-white">Rank</label>
+        <input type="text" class="form-control" id="rank" name="rank" value="{{ old('rank', $house->rank) }}">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-md-4 mb-3">
+        <label for="unit_name" class="form-label text-white">Unit Name</label>
+        <input type="text" class="form-control" id="unit_name" name="unit_name" value="{{ old('unit_name', $house->unit_name) }}">
+      </div>
+      <div class="col-md-4 mb-3">
+        <label for="office_id" class="form-label text-white">Complaint Office</label>
+        <select class="form-select" id="office_id" name="office_id">
+          <option value="">Select office</option>
+          @foreach ($offices as $office)
+            <option value="{{ $office->id }}" {{ old('office_id', $house->office_id) == $office->id ? 'selected' : '' }}>{{ $office->office_name }}</option>
+          @endforeach
+        </select>
+      </div>
+      <div class="col-md-4 mb-3">
+        <label for="unit_id" class="form-label text-white">Physical Unit</label>
+        <select class="form-select" id="unit_id" name="unit_id">
+          <option value="">Create/use unit from house + location</option>
+          @foreach ($units as $unit)
+            <option value="{{ $unit->id }}" {{ old('unit_id', $house->current_unit_id) == $unit->id ? 'selected' : '' }}>
+              #{{ $unit->id }} &middot; {{ $unit->house_no }} (city {{ $unit->city_id }} / node {{ $unit->sector_id }})
+            </option>
+          @endforeach
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
       <div class="col-md-4">
         <div class="mb-3">
           <label for="sector_id" class="form-label text-white">GE Node <span class="text-danger">*</span></label>
@@ -161,6 +218,78 @@
       </button>
     </div>
   </form>
+</div>
+
+<div class="row g-4 mt-1">
+  <div class="col-lg-7">
+    <div class="card-glass">
+      <h5 class="text-white mb-3">Transfer Resident</h5>
+      <p class="text-light small">The registration number stays with the resident. The new unit's complaint history becomes visible to them.</p>
+      <form action="{{ route('admin.houses.transfer', $house) }}" method="POST">
+        @csrf
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label text-light small">Existing Unit (optional)</label>
+            <select name="to_unit_id" class="form-select">
+              <option value="">Create from details below</option>
+              @foreach ($units as $unit)
+                <option value="{{ $unit->id }}">#{{ $unit->id }} &middot; {{ $unit->house_no }} (city {{ $unit->city_id }} / node {{ $unit->sector_id }})</option>
+              @endforeach
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label text-light small">New House No</label>
+            <input type="text" name="to_house_no" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label text-light small">New GE</label>
+            <select name="to_city_id" class="form-select">
+              <option value="">Select GE</option>
+              @foreach ($cities as $city)
+                <option value="{{ $city->id }}">{{ $city->name }}</option>
+              @endforeach
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label text-light small">New GE Node</label>
+            <select name="to_sector_id" class="form-select">
+              <option value="">Select node</option>
+              @foreach ($allSectors as $sector)
+                <option value="{{ $sector->id }}">{{ $sector->name }} (city {{ $sector->city_id }})</option>
+              @endforeach
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label text-light small">New Complaint Office</label>
+            <select name="to_office_id" class="form-select">
+              <option value="">Select office</option>
+              @foreach ($offices as $office)
+                <option value="{{ $office->id }}">{{ $office->office_name }}</option>
+              @endforeach
+            </select>
+          </div>
+          <div class="col-12">
+            <label class="form-label text-light small">Notes</label>
+            <textarea name="admin_notes" class="form-control" rows="2"></textarea>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-accent mt-3">Transfer</button>
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card-glass">
+      <h5 class="text-white mb-3">Reset Password</h5>
+      <form action="{{ route('admin.houses.reset-password', $house) }}" method="POST">
+        @csrf
+        <div class="mb-2">
+          <label class="form-label text-light small">New Password</label>
+          <input type="text" name="password" class="form-control" required placeholder="Min 8, letters, numbers, symbol">
+        </div>
+        <button type="submit" class="btn btn-warning">Reset Password</button>
+      </form>
+    </div>
+  </div>
 </div>
 @endsection
 

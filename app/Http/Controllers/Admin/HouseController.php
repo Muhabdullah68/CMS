@@ -6,6 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\House;
 use App\Models\City;
 use App\Models\Sector;
+use App\Models\Office;
+use App\Models\HouseUnit;
+use App\Models\TransferRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -247,8 +250,16 @@ class HouseController extends Controller
             $sectorsQuery->whereIn('id', $sectorIds);
         }
         $sectors = $sectorsQuery->orderBy('name')->get();
-        
-        return view('admin.houses.edit', compact('house', 'cities', 'sectors'));
+
+        $offices = Office::where('status', 1)->orderBy('office_name')->get();
+        $allSectors = Sector::where('status', 1)->orderBy('city_id')->orderBy('name')->get();
+        $units = HouseUnit::where('is_occupied', true)
+            ->orderBy('city_id')
+            ->orderBy('house_no')
+            ->limit(500)
+            ->get();
+
+        return view('admin.houses.edit', compact('house', 'cities', 'sectors', 'offices', 'allSectors', 'units'));
     }
 
     /**
@@ -261,7 +272,15 @@ class HouseController extends Controller
             'house_no' => 'required|string|max:150',
             'name' => 'nullable|string|max:255',
             'phone' => 'nullable|regex:/^[0-9]{11}$/',
-            'password' => 'nullable|string|min:8',
+            'mobile_primary' => ['nullable', 'regex:/^[0-9]{11}$/', Rule::unique('houses', 'mobile_primary')->ignore($house->id)],
+            'mobile_secondary' => 'nullable|regex:/^[0-9]{11}$/',
+            'cnic' => 'nullable|digits:13',
+            'p_no' => 'nullable|string|max:30',
+            'rank' => 'nullable|string|max:50',
+            'unit_name' => 'nullable|string|max:100',
+            'unit_id' => 'nullable|exists:house_units,id',
+            'office_id' => 'nullable|exists:offices,id',
+            'password' => ['nullable', 'string', \Illuminate\Validation\Rules\Password::min(8)->letters()->numbers()->symbols()],
             'city_id' => 'required|exists:cities,id',
             'sector_id' => 'required|exists:sectors,id',
             'address' => 'nullable|string|max:500',
@@ -269,6 +288,7 @@ class HouseController extends Controller
             'type' => 'nullable|string|max:100',
         ], [
             'phone.regex' => 'Phone number must be exactly 11 digits (e.g. 03001234567).',
+            'cnic.digits' => 'CNIC must be exactly 13 digits.',
         ]);
 
         if ($validator->fails()) {
@@ -286,13 +306,40 @@ class HouseController extends Controller
         try {
             DB::beginTransaction();
 
+            $unit = null;
+            if ($request->filled('unit_id')) {
+                $unit = HouseUnit::withTrashed()->find($request->unit_id);
+            }
+
+            if (! $unit) {
+                $unit = HouseUnit::firstOrCreate(
+                    [
+                        'house_no' => $request->house_no,
+                        'city_id' => $request->city_id,
+                        'sector_id' => $request->sector_id,
+                    ],
+                    [
+                        'office_id' => $request->office_id,
+                        'is_occupied' => true,
+                    ]
+                );
+            }
+
             $updateData = [
                 'username' => $request->username,
-                'house_no' => $request->house_no,
+                'house_no' => $unit->house_no,
                 'name' => $request->name,
-                'phone' => $request->phone,
-                'city_id' => $request->city_id,
-                'sector_id' => $request->sector_id,
+                'phone' => $request->mobile_primary ?: $request->phone,
+                'mobile_primary' => $request->mobile_primary,
+                'mobile_secondary' => $request->mobile_secondary,
+                'cnic' => $request->cnic,
+                'p_no' => $request->p_no,
+                'rank' => $request->rank,
+                'unit_name' => $request->unit_name,
+                'city_id' => $unit->city_id,
+                'sector_id' => $unit->sector_id,
+                'office_id' => $request->office_id ?: $unit->office_id,
+                'current_unit_id' => $unit->id,
                 'address' => $request->address,
                 'status' => $request->status,
                 'type' => $request->type,
@@ -301,9 +348,16 @@ class HouseController extends Controller
             // Only update password if provided
             if ($request->filled('password')) {
                 $updateData['password'] = $request->password; // Will be hashed by mutator
+                $updateData['password_updated_at'] = now();
             }
 
             $house->update($updateData);
+
+            $unit->is_occupied = true;
+            if (! $unit->office_id && $request->office_id) {
+                $unit->office_id = $request->office_id;
+            }
+            $unit->save();
 
             DB::commit();
 
@@ -332,6 +386,107 @@ class HouseController extends Controller
                 ->with('error', 'Error updating house: ' . $e->getMessage())
                 ->withInput();
         }
+    }
+
+    /**
+     * Transfer a resident to a new unit. The registration number and the
+     * resident identity stay the same; only the physical unit changes, so the
+     * new unit's complaint history becomes visible to the same resident.
+     */
+    public function transfer(Request $request, House $house)
+    {
+        $validated = $request->validate([
+            'to_unit_id' => 'nullable|exists:house_units,id',
+            'to_city_id' => 'nullable|exists:cities,id',
+            'to_sector_id' => 'nullable|exists:sectors,id',
+            'to_office_id' => 'nullable|exists:offices,id',
+            'to_house_no' => 'nullable|string|max:150',
+            'admin_notes' => 'nullable|string|max:1000',
+        ]);
+
+        $target = null;
+        if (! empty($validated['to_unit_id'])) {
+            $target = HouseUnit::withTrashed()->find($validated['to_unit_id']);
+        } elseif (! empty($validated['to_house_no']) && ! empty($validated['to_city_id']) && ! empty($validated['to_sector_id'])) {
+            $target = HouseUnit::firstOrCreate(
+                [
+                    'house_no' => $validated['to_house_no'],
+                    'city_id' => $validated['to_city_id'],
+                    'sector_id' => $validated['to_sector_id'],
+                ],
+                [
+                    'office_id' => $validated['to_office_id'] ?? null,
+                    'is_occupied' => true,
+                ]
+            );
+        }
+
+        if (! $target) {
+            return back()->with('error', 'Select an existing unit or provide city, node and house number.');
+        }
+
+        DB::transaction(function () use ($house, $target, $validated) {
+            $oldUnitId = $house->current_unit_id;
+
+            $house->update([
+                'current_unit_id' => $target->id,
+                'house_no' => $target->house_no,
+                'city_id' => $target->city_id,
+                'sector_id' => $target->sector_id,
+                'office_id' => $validated['to_office_id'] ?? $target->office_id ?? $house->office_id,
+            ]);
+
+            $target->is_occupied = true;
+            if (! $target->office_id && ! empty($validated['to_office_id'])) {
+                $target->office_id = $validated['to_office_id'];
+            }
+            $target->save();
+
+            if ($oldUnitId && $oldUnitId !== $target->id) {
+                $stillUsed = House::where('current_unit_id', $oldUnitId)
+                    ->whereKeyNot($house->id)
+                    ->exists();
+
+                if (! $stillUsed) {
+                    HouseUnit::whereKey($oldUnitId)->update(['is_occupied' => false]);
+                }
+            }
+
+            TransferRequest::create([
+                'house_id' => $house->id,
+                'from_unit_id' => $oldUnitId,
+                'to_unit_id' => $target->id,
+                'to_city_id' => $target->city_id,
+                'to_sector_id' => $target->sector_id,
+                'to_office_id' => $target->office_id,
+                'to_house_no' => $target->house_no,
+                'status' => 'completed',
+                'admin_notes' => $validated['admin_notes'] ?? null,
+                'created_by' => Auth::id(),
+            ]);
+        });
+
+        return redirect()->route('admin.houses.show', $house)
+            ->with('success', 'Resident transferred to the new unit.');
+    }
+
+    /**
+     * Admin password reset for a resident account.
+     */
+    public function resetPassword(Request $request, House $house)
+    {
+        $validated = $request->validate([
+            'password' => ['required', 'string', \Illuminate\Validation\Rules\Password::min(8)->letters()->numbers()->symbols()],
+        ]);
+
+        $house->password = $validated['password'];
+        $house->password_updated_at = now();
+        $house->save();
+
+        $house->tokens()->delete();
+
+        return redirect()->route('admin.houses.show', $house)
+            ->with('success', 'Password reset successfully.');
     }
 
     /**

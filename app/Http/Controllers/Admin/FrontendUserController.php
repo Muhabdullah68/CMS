@@ -304,6 +304,40 @@ class FrontendUserController extends Controller
     }
 
     /**
+     * Admin password reset for a portal user.
+     */
+    public function resetPassword(Request $request, FrontendUser $frontend_user)
+    {
+        $request->validate([
+            'password' => ['required', 'string', \Illuminate\Validation\Rules\Password::min(8)->letters()->numbers()->symbols()],
+        ]);
+
+        $frontend_user->update([
+            'password' => Hash::make($request->password),
+            'password_updated_at' => now(),
+        ]);
+
+        // Keep the mobile identity in sync when the same person exists there.
+        $mobile = \App\Models\House::where('username', $frontend_user->username)
+            ->orWhere('mobile_primary', $frontend_user->phone)
+            ->first();
+
+        if ($mobile) {
+            \Illuminate\Support\Facades\DB::table('houses')
+                ->where('id', $mobile->id)
+                ->update([
+                    'password' => $frontend_user->password,
+                    'password_updated_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            $mobile->tokens()->delete();
+        }
+
+        return redirect()->route('admin.frontend-users.show', $frontend_user)
+            ->with('success', 'Password reset successfully.');
+    }
+
+    /**
      * Toggle frontend user status
      */
     public function toggleStatus(FrontendUser $frontend_user)

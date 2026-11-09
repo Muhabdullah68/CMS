@@ -161,7 +161,7 @@
                                 Maintenance Performa</option>
                             <option value="work_priced_performa" {{ request('status') == 'work_priced_performa' ? 'selected' : '' }}>Work Performa Priced</option>
                             <option value="maint_priced_performa" {{ request('status') == 'maint_priced_performa' ? 'selected' : '' }}>Maintenance Performa Priced</option>
-                            <option value="product_na" {{ request('status') == 'product_na' ? 'selected' : '' }}>Product N/A
+                            <option value="product_na" {{ request('status') == 'product_na' ? 'selected' : '' }}>Store N/A
                             </option>
                             <option value="un_authorized" {{ request('status') == 'un_authorized' ? 'selected' : '' }}>
                                 Un-Authorized</option>
@@ -266,11 +266,11 @@
                                                 'assigned' => 'Assigned',
                                                 'in_progress' => 'In Progress',
                                                 'resolved' => 'Addressed',
-                                                'work_performa' => 'Work Performa',
+                                                'work_performa' => 'Maintenance Performa',
                                                 'maint_performa' => 'Maint Performa',
                                                 'work_priced_performa' => 'Work Priced',
                                                 'maint_priced_performa' => 'Maint Priced',
-                                                'product_na' => 'Product NA',
+                                                'product_na' => 'Store N/A',
                                                 'un_authorized' => 'Un-Authorized',
                                                 'barrack_damages' => 'Barrack Damages',
                                                 'door_lock' => 'Door Lock',

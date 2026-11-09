@@ -1602,11 +1602,10 @@ class ReportController extends Controller
     /**
      * Download report file
      */
-    public function download($type, $format)
+    public function download(Request $request, $type, $format)
     {
         try {
-            // Get report data based on type
-            $request = new Request();
+            // Get report data based on type, using the current request's filters
             $reportData = $this->getReportData($type, $request);
 
             if ($format === 'json') {

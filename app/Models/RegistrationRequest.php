@@ -15,11 +15,25 @@ class RegistrationRequest extends Model
     protected $table = 'registration_requests';
 
     protected $fillable = [
+        'registration_no',
         'name',
         'username',
         'password',
         'email',
         'phone',
+        'cnic',
+        'mobile_primary',
+        'mobile_secondary',
+        'p_no',
+        'rank',
+        'unit_name',
+        'house_no',
+        'city_id',
+        'sector_id',
+        'office_id',
+        'unit_id',
+        'assigned_by',
+        'assigned_at',
         'address',
         'cnic_front_path',
         'cnic_back_path',
@@ -45,7 +59,28 @@ class RegistrationRequest extends Model
             'preferred_city_ids' => 'array',
             'preferred_sector_ids' => 'array',
             'reviewed_at' => 'datetime',
+            'assigned_at' => 'datetime',
         ];
+    }
+
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(HouseUnit::class, 'unit_id', 'id')->withTrashed();
+    }
+
+    public function office(): BelongsTo
+    {
+        return $this->belongsTo(Office::class, 'office_id', 'id');
+    }
+
+    public function city(): BelongsTo
+    {
+        return $this->belongsTo(City::class, 'city_id', 'id');
+    }
+
+    public function sector(): BelongsTo
+    {
+        return $this->belongsTo(Sector::class, 'sector_id', 'id');
     }
 
     /**

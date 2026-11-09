@@ -747,7 +747,7 @@ class DashboardController extends Controller
             COUNT(*) as total,
             SUM(CASE WHEN complaints.status = 2 THEN 1 ELSE 0 END) as unaddressed,
             SUM(CASE WHEN complaints.status IN (0, 2, 3) THEN 1 ELSE 0 END) as pending,
-            SUM(CASE WHEN complaints.status = 0 THEN 1 ELSE 0 END) as in_progress,
+            SUM(CASE WHEN complaints.status IN (0, 3) THEN 1 ELSE 0 END) as in_progress,
             SUM(CASE WHEN complaints.status = 1 THEN 1 ELSE 0 END) as addressed,
             SUM(CASE WHEN complaints.created_at >= ? THEN 1 ELSE 0 END) as today,
             SUM(CASE WHEN complaints.created_at >= ? THEN 1 ELSE 0 END) as this_month,
@@ -755,6 +755,7 @@ class DashboardController extends Controller
             
             SUM(CASE WHEN complaints.status = 4 THEN 1 ELSE 0 END) as direct_work_performa,
             SUM(CASE WHEN complaints.status = 5 THEN 1 ELSE 0 END) as direct_maint_performa,
+            SUM(CASE WHEN complaints.status IN (4, 5) THEN 1 ELSE 0 END) as maintenance_performa,
             SUM(CASE WHEN complaints.status = 6 THEN 1 ELSE 0 END) as work_priced_performa,
             SUM(CASE WHEN complaints.status = 7 THEN 1 ELSE 0 END) as maint_priced_performa,
             SUM(CASE WHEN complaints.status = 9 THEN 1 ELSE 0 END) as un_authorized,
@@ -783,6 +784,9 @@ class DashboardController extends Controller
             'pending_complaints' => $dashboardStats->pending ?? 0,
             'in_progress_complaints' => $dashboardStats->in_progress ?? 0,
             'addressed_complaints' => $dashboardStats->addressed ?? 0,
+            'resolution_rate' => ($dashboardStats->total ?? 0) > 0
+                ? round((($dashboardStats->addressed ?? 0) / $dashboardStats->total) * 100, 1)
+                : 0.0,
             'overdue_complaints' => (clone $complaintsQuery)->overdue()->count(),
             'complaints_today' => $dashboardStats->today ?? 0,
             'complaints_this_month' => $dashboardStats->this_month ?? 0,
@@ -790,6 +794,7 @@ class DashboardController extends Controller
 
             'work_performa' => $dashboardStats->direct_work_performa ?? 0,
             'maint_performa' => $dashboardStats->direct_maint_performa ?? 0,
+            'maintenance_performa' => $dashboardStats->maintenance_performa ?? 0,
             'work_priced_performa' => $dashboardStats->work_priced_performa ?? 0,
             'maint_priced_performa' => $dashboardStats->maint_priced_performa ?? 0,
             'un_authorized' => $dashboardStats->un_authorized ?? 0,

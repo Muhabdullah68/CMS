@@ -31,7 +31,13 @@ class DatabaseSeeder extends Seeder
         $this->seedInventory();
         $this->seedSlaRules();
         $this->seedAppUpdates();
+        $this->seedAppFeatures();
         $this->seedDemoComplaints();
+    }
+
+    protected function seedAppFeatures(): void
+    {
+        $this->call(AppFeatureSeeder::class);
     }
 
     protected function seedRolePermissions(): void

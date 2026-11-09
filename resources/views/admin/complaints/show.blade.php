@@ -22,11 +22,11 @@
     'in_progress' => 'In Progress',
     'resolved' => 'Addressed',
     'closed' => 'Closed',
-    'work_performa' => 'Work Performa',
+    'work_performa' => 'Maintenance Performa',
     'maint_performa' => 'Maintenance Performa',
     'work_priced_performa' => 'Work Priced',
     'maint_priced_performa' => 'Maintenance Priced',
-    'product_na' => 'Product N/A',
+    'product_na' => 'Store N/A',
     'un_authorized' => 'Un-Authorized',
     'barrack_damages' => 'Barrack Damages',
     'door_lock' => 'Door Lock',
@@ -75,7 +75,7 @@
   } elseif ($performaType === 'maint_priced_performa') {
     $performaTypeLabel = 'Maintenance Priced';
   } elseif ($performaType === 'product_na') {
-    $performaTypeLabel = 'Product N/A';
+    $performaTypeLabel = 'Store N/A';
   } else {
     $performaTypeLabel = $performaType ? ucwords(str_replace('_', ' ', $performaType)) : null;
   }
@@ -128,6 +128,16 @@
         </div>
       </div>
       @endif
+
+      <div class="info-item">
+        <div class="d-flex align-items-center justify-content-between">
+          <div class="d-flex align-items-center">
+            <i data-feather="briefcase" class="me-2 text-muted" style="width: 14px; height: 14px;"></i>
+            <span class="info-label">Complaint Office</span>
+          </div>
+          <span class="info-value text-end">{{ $complaint->unit?->office?->name ?? $complaint->house?->office?->name ?? 'N/A' }}</span>
+        </div>
+      </div>
 
       <div class="info-item">
         <div class="d-flex align-items-center justify-content-between">
@@ -577,6 +587,16 @@
                       <span class="badge badge-info text-white" style="font-size: 0.7rem;">Client</span>
                     @else
                       Client (Web)
+                    @endif
+                  </td>
+                </tr>
+                <tr>
+                  <td class="text-white py-1"><strong>Submitted Via:</strong></td>
+                  <td class="text-white py-1">
+                    @if($complaint->feedback->submitted_via === 'app')
+                      <span class="badge bg-info text-dark"><i class="bi bi-phone"></i> Mobile App</span>
+                    @else
+                      <span class="badge bg-secondary">Admin/Web</span>
                     @endif
                   </td>
                 </tr>
