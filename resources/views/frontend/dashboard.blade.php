@@ -1023,8 +1023,18 @@
         <div class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
             <!-- Employee Performance Graph (Top 10 Most Assigned) -->
             <div class="bg-white rounded-xl shadow" style="position: relative; padding: 1rem;">
-                <div class="flex justify-between items-center mb-4">
+                <div class="flex justify-between items-center mb-4 flex-wrap gap-2">
                     <h2 class="text-xl font-semibold">Employee Performance (Top 10)</h2>
+                    <div class="flex items-center gap-3 text-xs font-semibold text-gray-700">
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full" style="background-color: #22c55e;"></span>
+                            Addressed Complaints
+                        </span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full" style="background-color: #3b82f6;"></span>
+                            Total Complaints
+                        </span>
+                    </div>
                 </div>
                 <div class="h-72 w-full">
                     <canvas id="employeePerformanceChart"></canvas>
@@ -1033,8 +1043,18 @@
 
             <!-- Least Assigned Employees Graph -->
             <div class="bg-white rounded-xl shadow" style="position: relative; padding: 1rem;">
-                <div class="flex justify-between items-center mb-4">
+                <div class="flex justify-between items-center mb-4 flex-wrap gap-2">
                     <h2 class="text-xl font-semibold">Least Assigned Employees (Bottom 10)</h2>
+                    <div class="flex items-center gap-3 text-xs font-semibold text-gray-700">
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full" style="background-color: #8b5cf6;"></span>
+                            Addressed Complaints
+                        </span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full" style="background-color: #f97316;"></span>
+                            Total Complaints
+                        </span>
+                    </div>
                 </div>
                 <div class="h-72 w-full">
                     <canvas id="employeeLeastAssignedChart"></canvas>
@@ -2007,17 +2027,14 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                layout: {
+                    padding: {
+                        top: 20
+                    }
+                },
                 plugins: {
                     legend: {
-                        position: 'top',
-                        align: 'end',
-                        labels: {
-                            usePointStyle: true,
-                            boxWidth: 8,
-                            font: {
-                                size: 11
-                            }
-                        }
+                        display: false
                     },
                     datalabels: {
                         anchor: 'end',
@@ -2102,17 +2119,14 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                layout: {
+                    padding: {
+                        top: 20
+                    }
+                },
                 plugins: {
                     legend: {
-                        position: 'top',
-                        align: 'end',
-                        labels: {
-                            usePointStyle: true,
-                            boxWidth: 8,
-                            font: {
-                                size: 11
-                            }
-                        }
+                        display: false
                     },
                     datalabels: {
                         anchor: 'end',

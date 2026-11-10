@@ -376,8 +376,8 @@ class DashboardController extends Controller
                         COALESCE(houses.city_id, complaints.city_id) as city_id,
                         COUNT(*) as total_feedback,
                         SUM(complaint_feedbacks.rating_score) as rating_sum,
-                        SUM(CASE WHEN complaint_feedbacks.overall_rating IN ("excellent", "good", "satisfied") THEN 1 ELSE 0 END) as good_feedback,
-                        SUM(CASE WHEN complaint_feedbacks.overall_rating IN ("fair", "poor") THEN 1 ELSE 0 END) as bad_feedback
+                        SUM(CASE WHEN complaint_feedbacks.overall_rating IN ("excellent", "good", "satisfied") OR (complaint_feedbacks.overall_rating = "" AND complaint_feedbacks.rating_score IN (3, 4, 5)) THEN 1 ELSE 0 END) as good_feedback,
+                        SUM(CASE WHEN complaint_feedbacks.overall_rating IN ("fair", "poor") OR (complaint_feedbacks.overall_rating = "" AND complaint_feedbacks.rating_score IN (1, 2)) THEN 1 ELSE 0 END) as bad_feedback
                     ')
                     ->where('complaints.status', 1)
                     ->where(function($q) use ($geGroupIds) {

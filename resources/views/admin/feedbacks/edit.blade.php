@@ -30,7 +30,7 @@
               </tr>
               <tr>
                 <td class="text-white"><strong>Title:</strong></td>
-                <td class="text-white">{{ $feedback->complaint->title ?? 'N/A' }}</td>
+                <td class="text-white">{{ $feedback->complaint->getTitleDisplayAttribute() }}</td>
               </tr>
               <tr>
                 <td class="text-white"><strong>Complainant:</strong></td>

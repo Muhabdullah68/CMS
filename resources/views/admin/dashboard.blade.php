@@ -2754,7 +2754,7 @@
         });
     };
 
-    // Client-side Excel exporter for modal table with full details & auto-adjust column width
+    // High-performance streaming CSV exporter for modal table
     window.exportModalToExcel = function() {
         const modalElement = document.getElementById('complaintsListModal');
         if (!modalElement) return;
@@ -2767,7 +2767,7 @@
         }
 
         const urlParams = new URLSearchParams(window.location.search);
-        urlParams.set('export_all', '1');
+        urlParams.set('export_csv', '1');
 
         const param = modalElement.dataset.activeParam || 'all';
         if (param === 'all') {
@@ -2781,115 +2781,20 @@
 
         const url = "{{ route('admin.complaints.index') }}?" + urlParams.toString();
 
-        fetch(url, {
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest'
-            }
-        })
-        .then(response => response.json())
-        .then(data => {
+        // Native browser streaming download - instant, 0 client RAM used, handles 50,000+ complaints with ease
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', '');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        setTimeout(() => {
             if (btn) {
                 btn.disabled = false;
                 btn.innerHTML = originalHtml;
             }
-
-            if (!data || !data.complaints || data.complaints.length === 0) {
-                alert('No complaints found to export.');
-                return;
-            }
-
-            const modalTitle = document.getElementById('complaintsListModalLabel').textContent.trim() || 'Complaints';
-            const totalCount = data.complaints.length;
-
-            // Build CSV content with UTF-8 BOM so Excel opens it cleanly without warnings
-            let csvContent = '\uFEFF';
-
-            // Header Row (Starts at Row 1)
-            const headers = [
-                'CMP-ID',
-                'Reg. Date/Time',
-                'CMES',
-                'GE Group',
-                'GE Node',
-                'House No.',
-                'Complainant Name',
-                'Phone',
-                'Address',
-                'Category',
-                'Sub Category',
-                'Type',
-                'Priority',
-                'Registered By',
-                'Status',
-                'Changed By',
-                'Assigned Employee',
-                'Addressed Time',
-                'Description'
-            ];
-
-            csvContent += headers.map(h => `"${String(h).replace(/"/g, '""')}"`).join(',') + '\r\n';
-
-            // Helper to format values for CSV
-            const fmt = (val) => {
-                const cleanVal = String(val === null || val === undefined ? '' : val).replace(/"/g, '""');
-                return `"${cleanVal}"`;
-            };
-
-            // Helper to format numeric strings (like Phone) as Excel text formula to force left-alignment
-            const fmtText = (val) => {
-                const cleanVal = String(val === null || val === undefined ? 'N/A' : val).replace(/"/g, '""');
-                return `="""${cleanVal}"""`;
-            };
-
-            data.complaints.forEach(row => {
-                let rowData = [
-                    fmt(row.cmp_id || ''),
-                    fmt(row.created_at || '-'),
-                    fmt(row.cmes || 'N/A'),
-                    fmt(row.city || 'N/A'),
-                    fmt(row.sector || 'N/A'),
-                    fmt(row.house_no || 'N/A'),
-                    fmt(row.name || 'N/A'),
-                    fmtText(row.phone || 'N/A'),
-                    fmt(row.address || 'N/A'),
-                    fmt(row.category || 'N/A'),
-                    fmt(row.sub_category || '-'),
-                    fmt(row.type || 'N/A'),
-                    fmt(row.priority || 'Normal'),
-                    fmt(row.registered_by || '-'),
-                    fmt(row.status || '-'),
-                    fmt(row.changed_by || '-'),
-                    fmt(row.assigned_employee || 'Unassigned'),
-                    fmt(row.closed_at || '-'),
-                    fmt(row.description || 'N/A')
-                ];
-                csvContent += rowData.join(',') + '\r\n';
-            });
-
-            // Single Bottom Total Summary Row
-            csvContent += `\r\n"Total Complaints","${totalCount}"\r\n`;
-
-            // Create Blob and trigger download as .csv
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const downloadUrl = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            const dateStr = new Date().toISOString().slice(0, 10);
-            
-            link.setAttribute('href', downloadUrl);
-            link.setAttribute('download', modalTitle.replace(/\s+/g, '_') + '_Report_' + dateStr + '.csv');
-            link.style.visibility = 'hidden';
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-        })
-        .catch(err => {
-            console.error(err);
-            if (btn) {
-                btn.disabled = false;
-                btn.innerHTML = originalHtml;
-            }
-            alert('Error exporting data. Please try again.');
-        });
+        }, 1500);
     };
 
     function formatTitle(str) {

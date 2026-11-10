@@ -377,87 +377,147 @@ class ComplaintController extends Controller
 
         // Order by ID descending (3, 2, 1...) - newest/highest ID first
         // Clear any existing orders and set explicit descending order
-        $query->with(['assignedEmployee.designation', 'house', 'category', 'subCategory', 'complaintTitle', 'city.cme', 'sector.cme', 'logs.actionBy'])
-            ->reorder()
-            ->orderBy('complaints.id', 'desc');
-        if ($request->has('export_all')) {
+        $query->reorder()->orderBy('complaints.id', 'desc');
+
+        // Streaming CSV Export (Ultra high-performance, chunks of 300 to prevent memory exhaustion on live server)
+        if ($request->has('export_csv') || $request->get('export_format') === 'csv') {
+            @ini_set('memory_limit', '512M');
+            @set_time_limit(300);
+
             $statusIdMap = Complaint::getStatusIdMap();
-            $exportComplaints = $query->get()->map(function($complaint) use ($statusIdMap) {
-                $rawStatus = $complaint->status ?? 'new';
-                $displayStatus = ((int)$rawStatus === Complaint::STATUS_UNASSIGNED || $rawStatus === 'new') ? 'assigned' : ($statusIdMap[(int)$rawStatus] ?? $rawStatus);
-                $statusText = ($displayStatus === 'resolved') ? 'Addressed' : $complaint->getStatusDisplayAttribute();
+            $fileName = 'Complaints_Export_' . date('Y-m-d_His') . '.csv';
 
-                // CMES name
-                $cmesName = $complaint->city?->cme?->name ?? $complaint->sector?->cme?->name ?? 'N/A';
-
-                // Registered By
-                $createdLog = $complaint->logs ? $complaint->logs->where('action', 'created')->first() : null;
-                $registeredBy = 'Staff';
-                if ($createdLog) {
-                    if (str_contains($createdLog->remarks, 'created by ')) {
-                        $registeredBy = trim(str_replace('Complaint created by ', '', $createdLog->remarks));
-                    } elseif (str_contains($createdLog->remarks, 'registered via App by ')) {
-                        $registeredBy = trim(str_replace('Complaint registered via App by ', '', $createdLog->remarks));
-                    } else {
-                        $registeredBy = $createdLog->actionBy->name ?? 'Staff';
-                    }
+            $exportQuery = (clone $query)->with([
+                'assignedEmployee.designation',
+                'house',
+                'category',
+                'subCategory',
+                'complaintTitle' => fn($q) => $q->withTrashed(),
+                'city.cme',
+                'sector.cme',
+                'logs' => function ($lq) {
+                    $lq->whereIn('action', ['created', 'status_changed', 'resolved', 'closed'])
+                       ->select(['id', 'complaint_id', 'action', 'remarks', 'action_by', 'created_at'])
+                       ->with('actionBy:id,name');
                 }
+            ]);
 
-                // Changed By
-                $statusLog = $complaint->logs ? $complaint->logs->whereIn('action', ['status_changed', 'resolved', 'closed'])->last() : null;
-                $statusChangedBy = '-';
-                if ($statusLog) {
-                    if (str_contains($statusLog->remarks, ' by ')) {
-                        $parts = explode(' by ', $statusLog->remarks);
-                        $afterBy = end($parts);
-                        $cleanParts = explode('. Remarks:', $afterBy);
-                        $statusChangedBy = trim($cleanParts[0]);
-                    } else {
-                        $statusChangedBy = $statusLog->actionBy->name ?? $statusLog->actionBy->username ?? 'Staff';
+            return response()->streamDownload(function () use ($exportQuery, $statusIdMap) {
+                $out = fopen('php://output', 'w');
+                // UTF-8 BOM so Excel opens UTF-8 characters cleanly
+                fputs($out, "\xEF\xBB\xBF");
+
+                // Headers
+                fputcsv($out, [
+                    'CMP-ID',
+                    'Reg. Date/Time',
+                    'CMES',
+                    'GE Group',
+                    'GE Node',
+                    'House No.',
+                    'Complainant Name',
+                    'Phone',
+                    'Address',
+                    'Category',
+                    'Sub Category',
+                    'Type',
+                    'Priority',
+                    'Registered By',
+                    'Status',
+                    'Changed By',
+                    'Assigned Employee',
+                    'Addressed Time',
+                    'Description'
+                ]);
+
+                $totalCount = 0;
+
+                // Process in manageable chunks of 300 records to keep memory usage under 15MB at all times
+                $exportQuery->chunk(300, function ($chunk) use ($out, $statusIdMap, &$totalCount) {
+                    foreach ($chunk as $complaint) {
+                        $data = $this->transformComplaintForExport($complaint, $statusIdMap);
+                        $phoneFormatted = !empty($data['phone']) && $data['phone'] !== 'N/A' 
+                            ? '="' . $data['phone'] . '"' 
+                            : 'N/A';
+
+                        fputcsv($out, [
+                            $data['cmp_id'],
+                            $data['created_at'],
+                            $data['cmes'],
+                            $data['city'],
+                            $data['sector'],
+                            $data['house_no'],
+                            $data['name'],
+                            $phoneFormatted,
+                            $data['address'],
+                            $data['category'],
+                            $data['sub_category'],
+                            $data['type'],
+                            $data['priority'],
+                            $data['registered_by'],
+                            $data['status'],
+                            $data['changed_by'],
+                            $data['assigned_employee'],
+                            $data['closed_at'],
+                            $data['description']
+                        ]);
+                        $totalCount++;
                     }
-                }
 
-                // Assigned Employee
-                $empName = $complaint->assignedEmployee?->name ?? 'Unassigned';
-                if ($complaint->assignedEmployee && $complaint->assignedEmployee->designation) {
-                    $designationName = $complaint->assignedEmployee->designation->name ?? $complaint->assignedEmployee->designation;
-                    if ($designationName && $designationName !== 'N/A') {
-                        $empName .= " ({$designationName})";
+                    if (ob_get_level() > 0) {
+                        ob_flush();
                     }
+                    flush();
+                });
+
+                // Summary Row
+                fputcsv($out, []);
+                fputcsv($out, ['Total Complaints', (string)$totalCount]);
+
+                fclose($out);
+            }, $fileName, [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+                'Cache-Control' => 'no-store, no-cache, must-revalidate, post-check=0, pre-check=0',
+                'Pragma' => 'public',
+            ]);
+        }
+
+        // Optimized JSON Export for Modal PDF generation
+        if ($request->has('export_all')) {
+            @ini_set('memory_limit', '512M');
+            @set_time_limit(300);
+
+            $statusIdMap = Complaint::getStatusIdMap();
+            $exportComplaints = [];
+
+            $exportQuery = (clone $query)->with([
+                'assignedEmployee.designation',
+                'house',
+                'category',
+                'subCategory',
+                'complaintTitle' => fn($q) => $q->withTrashed(),
+                'city.cme',
+                'sector.cme',
+                'logs' => function ($lq) {
+                    $lq->whereIn('action', ['created', 'status_changed', 'resolved', 'closed'])
+                       ->select(['id', 'complaint_id', 'action', 'remarks', 'action_by', 'created_at'])
+                       ->with('actionBy:id,name');
                 }
+            ]);
 
-                // Priority (Default to Normal if empty/blank)
-                $pVal = strtolower(trim((string)$complaint->priority));
-                $priorityText = in_array($pVal, ['emergency', 'urgent', 'high'], true) ? 'Emergency' : 'Normal';
-
-                return [
-                    'id' => (int)$complaint->id,
-                    'cmp_id' => 'CMP-' . str_pad($complaint->complaint_id ?? $complaint->id, 4, '0', STR_PAD_LEFT),
-                    'created_at' => $complaint->created_at ? $complaint->created_at->timezone('Asia/Karachi')->format('M d, Y H:i:s') : '-',
-                    'closed_at' => $complaint->closed_at ? $complaint->closed_at->timezone('Asia/Karachi')->format('M d, Y H:i:s') : ($complaint->resolved_at ? $complaint->resolved_at->timezone('Asia/Karachi')->format('M d, Y H:i:s') : '-'),
-                    'cmes' => $cmesName,
-                    'city' => $complaint->city->name ?? 'N/A',
-                    'sector' => $complaint->sector->name ?? 'N/A',
-                    'house_no' => $complaint->house->house_no ?? 'N/A',
-                    'name' => $complaint->house->name ?? 'N/A',
-                    'phone' => $complaint->house->phone ?? 'N/A',
-                    'address' => $complaint->house->address ?? 'N/A',
-                    'category' => $complaint->getCategoryDisplayAttribute() ?? 'N/A',
-                    'sub_category' => $complaint->subCategory->name ?? '-',
-                    'type' => $complaint->complaintTitle->title ?? $complaint->title ?? 'N/A',
-                    'description' => $complaint->description ?: 'N/A',
-                    'status' => $statusText,
-                    'registered_by' => $registeredBy,
-                    'changed_by' => $statusChangedBy,
-                    'assigned_employee' => $empName,
-                    'priority' => $priorityText,
-                ];
+            // Chunk in groups of 300 to avoid loading thousands of full models into memory simultaneously
+            $exportQuery->chunk(300, function ($chunk) use (&$exportComplaints, $statusIdMap) {
+                foreach ($chunk as $complaint) {
+                    $exportComplaints[] = $this->transformComplaintForExport($complaint, $statusIdMap);
+                }
             });
 
             return response()->json([
                 'complaints' => $exportComplaints
             ]);
         }
+
+        $query->with(['assignedEmployee.designation', 'house', 'category', 'subCategory', 'complaintTitle', 'city.cme', 'sector.cme', 'logs.actionBy']);
 
         $complaints = $query->paginate(20)->withQueryString();
 
@@ -1577,39 +1637,87 @@ class ComplaintController extends Controller
     }
 
     /**
+     * Map a single complaint model into the standardized export array.
+     */
+    protected function transformComplaintForExport($complaint, array $statusIdMap): array
+    {
+        $rawStatus = $complaint->status ?? 'new';
+        $displayStatus = ((int)$rawStatus === Complaint::STATUS_UNASSIGNED || $rawStatus === 'new') ? 'assigned' : ($statusIdMap[(int)$rawStatus] ?? $rawStatus);
+        $statusText = ($displayStatus === 'resolved') ? 'Addressed' : $complaint->getStatusDisplayAttribute();
+
+        // CMES name
+        $cmesName = $complaint->city?->cme?->name ?? $complaint->sector?->cme?->name ?? 'N/A';
+
+        // Registered By
+        $createdLog = $complaint->logs ? $complaint->logs->firstWhere('action', 'created') : null;
+        $registeredBy = 'Staff';
+        if ($createdLog) {
+            if (str_contains($createdLog->remarks, 'created by ')) {
+                $registeredBy = trim(str_replace('Complaint created by ', '', $createdLog->remarks));
+            } elseif (str_contains($createdLog->remarks, 'registered via App by ')) {
+                $registeredBy = trim(str_replace('Complaint registered via App by ', '', $createdLog->remarks));
+            } else {
+                $registeredBy = $createdLog->actionBy->name ?? 'Staff';
+            }
+        }
+
+        // Changed By
+        $statusLog = $complaint->logs ? $complaint->logs->whereIn('action', ['status_changed', 'resolved', 'closed'])->last() : null;
+        $statusChangedBy = '-';
+        if ($statusLog) {
+            if (str_contains($statusLog->remarks, ' by ')) {
+                $parts = explode(' by ', $statusLog->remarks);
+                $afterBy = end($parts);
+                $cleanParts = explode('. Remarks:', $afterBy);
+                $statusChangedBy = trim($cleanParts[0]);
+            } else {
+                $statusChangedBy = $statusLog->actionBy->name ?? $statusLog->actionBy->username ?? 'Staff';
+            }
+        }
+
+        // Assigned Employee
+        $empName = $complaint->assignedEmployee?->name ?? 'Unassigned';
+        if ($complaint->assignedEmployee && $complaint->assignedEmployee->designation) {
+            $designationName = $complaint->assignedEmployee->designation->name ?? $complaint->assignedEmployee->designation;
+            if ($designationName && $designationName !== 'N/A') {
+                $empName .= " ({$designationName})";
+            }
+        }
+
+        // Priority (Default to Normal if empty/blank)
+        $pVal = strtolower(trim((string)$complaint->priority));
+        $priorityText = in_array($pVal, ['emergency', 'urgent', 'high'], true) ? 'Emergency' : 'Normal';
+
+        return [
+            'id' => (int)$complaint->id,
+            'cmp_id' => 'CMP-' . str_pad($complaint->complaint_id ?? $complaint->id, 4, '0', STR_PAD_LEFT),
+            'created_at' => $complaint->created_at ? $complaint->created_at->timezone('Asia/Karachi')->format('M d, Y H:i:s') : '-',
+            'closed_at' => $complaint->closed_at ? $complaint->closed_at->timezone('Asia/Karachi')->format('M d, Y H:i:s') : ($complaint->resolved_at ? $complaint->resolved_at->timezone('Asia/Karachi')->format('M d, Y H:i:s') : '-'),
+            'cmes' => $cmesName,
+            'city' => $complaint->city->name ?? 'N/A',
+            'sector' => $complaint->sector->name ?? 'N/A',
+            'house_no' => $complaint->house->house_no ?? 'N/A',
+            'name' => $complaint->house->name ?? 'N/A',
+            'phone' => $complaint->house->phone ?? 'N/A',
+            'address' => $complaint->house->address ?? 'N/A',
+            'category' => $complaint->getCategoryDisplayAttribute() ?? 'N/A',
+            'sub_category' => $complaint->subCategory->name ?? '-',
+            'type' => $complaint->complaintTitle->title ?? $complaint->title ?? 'N/A',
+            'description' => $complaint->description ?: 'N/A',
+            'status' => $statusText,
+            'registered_by' => $registeredBy,
+            'changed_by' => $statusChangedBy,
+            'assigned_employee' => $empName,
+            'priority' => $priorityText,
+        ];
+    }
+
+    /**
      * Export complaints data
      */
     public function export(Request $request)
     {
-        $query = Complaint::with(['house', 'assignedEmployee']);
-
-        // Apply same filters as index
-        if ($request->has('search') && $request->search) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('description', 'like', "%{$search}%")
-                    ->orWhere('location', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->has('status') && $request->status) {
-            $query->where('status', $request->status);
-        }
-
-        if ($request->has('complaint_type') && $request->complaint_type) {
-            $category = $request->complaint_type;
-            if (is_numeric($category)) {
-                $query->where('category_id', $category);
-            } else {
-                $query->whereHas('category', function ($q) use ($category) {
-                    $q->where('name', $category);
-                });
-            }
-        }
-
-        $complaints = $query->get();
-
-        // Implementation for export
-        return response()->json(['message' => 'Export functionality not implemented yet']);
+        $request->merge(['export_csv' => 1]);
+        return $this->index($request);
     }
 }

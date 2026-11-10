@@ -20,6 +20,7 @@ class ComplaintFeedback extends Model
 
     protected $fillable = [
         'complaint_id',
+        'client_id',
         'house_id',
         'entered_by',
         'submitted_by',
