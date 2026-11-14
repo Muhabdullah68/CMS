@@ -202,33 +202,9 @@
                     ucfirst(str_replace('_', ' ', $complaintStatus)));
 
                 // Status colors mapping
-                // Performa column colors (original colors for badges)
-                $performaColors = [
-                  'work_performa' => ['bg' => '#60a5fa', 'text' => '#ffffff', 'border' => '#3b82f6'], // Light Blue
-                  'maint_performa' => ['bg' => '#eab308', 'text' => '#ffffff', 'border' => '#ca8a04'], // Dark Yellow
-                  'work_priced_performa' => ['bg' => '#9333ea', 'text' => '#ffffff', 'border' => '#7e22ce'], // Purple
-                  'maint_priced_performa' => ['bg' => '#ea580c', 'text' => '#ffffff', 'border' => '#c2410c'], // Dark Orange
-                  'product_na' => ['bg' => '#f97316', 'text' => '#ffffff', 'border' => '#c2410c'], // Orange
-                ];
-
-                // Status column colors (updated to match dashboard stat cards)
-                $statusColors = [
-                  'in_progress' => ['bg' => '#dc2626', 'text' => '#ffffff', 'border' => '#b91c1c'], // Red
-                  'resolved' => ['bg' => '#64748b', 'text' => '#ffffff', 'border' => '#475569'], // Grey (swapped from green)
-                  'work_performa' => ['bg' => '#60a5fa', 'text' => '#ffffff', 'border' => '#3b82f6'], // Light Blue (matching badge)
-                  'maint_performa' => ['bg' => '#eab308', 'text' => '#ffffff', 'border' => '#ca8a04'], // Dark Yellow (matching badge)
-                  'work_priced_performa' => ['bg' => '#9333ea', 'text' => '#ffffff', 'border' => '#7e22ce'], // Purple (matching badge)
-                  'maint_priced_performa' => ['bg' => '#ea580c', 'text' => '#ffffff', 'border' => '#c2410c'], // Dark Orange (matching badge)
-                  'product_na' => ['bg' => '#f97316', 'text' => '#ffffff', 'border' => '#c2410c'], // Orange (for status column)
-                  'un_authorized' => ['bg' => '#ec4899', 'text' => '#ffffff', 'border' => '#db2777'], // Pink
-                  'barrack_damages' => ['bg' => '#808000', 'text' => '#ffffff', 'border' => '#666600'], // Olive (matching Users card)
-                  'door_lock' => ['bg' => '#000000', 'text' => '#ffffff', 'border' => '#000000'], // Black
-                  'assigned' => ['bg' => '#16a34a', 'text' => '#ffffff', 'border' => '#15803d'], // Green
-                  'unassigned' => ['bg' => '#000000', 'text' => '#ffffff', 'border' => '#333333'], // Black
-                ];
-
-                // Get current status color or default
-                $currentStatusColor = $statusColors[$complaintStatus] ?? $statusColors['unassigned'];
+                // Centralized Status & Performa colors from Complaint model
+                $performaColors = $statusColors;
+                $currentStatusColor = $complaint->status_color;
               @endphp
               <tr style="position: relative;">
                 {{-- waiting_for_authority removed - no blinking dot needed --}}
@@ -4338,21 +4314,8 @@
     // Removed duplicate status change handler (handled by comprehensive handler below)
     // Event delegation for approval/reject buttons removed as per user request
 
-    // Status colors mapping for JavaScript
-    const statusColors = {
-      'in_progress': { bg: '#dc2626', text: '#ffffff', border: '#b91c1c' }, // Darker Red
-      'resolved': { bg: '#64748b', text: '#ffffff', border: '#475569' }, // Grey (swapped from green)
-      'work_performa': { bg: '#dc2626', text: '#ffffff', border: '#b91c1c' }, // Red (like product_na)
-      'maint_performa': { bg: '#dc2626', text: '#ffffff', border: '#b91c1c' }, // Red (like product_na)
-      'work_priced_performa': { bg: '#dc2626', text: '#ffffff', border: '#b91c1c' }, // Red (like product_na)
-      'maint_priced_performa': { bg: '#dc2626', text: '#ffffff', border: '#b91c1c' }, // Red (like product_na)
-      'product_na': { bg: '#dc2626', text: '#ffffff', border: '#b91c1c' }, // Red
-      'un_authorized': { bg: '#ec4899', text: '#ffffff', border: '#db2777' }, // Pink
-      'assigned': { bg: '#16a34a', text: '#ffffff', border: '#15803d' }, // Green (swapped from grey)
-      'unassigned': { bg: '#000000', text: '#ffffff', border: '#333333' }, // Black
-      'barrack_damages': { bg: '#808000', text: '#ffffff', border: '#666600' }, // Olive
-      'door_lock': { bg: '#000000', text: '#ffffff', border: '#000000' }, // Black
-    };
+    // Centralized status colors mapping from Complaint model for JavaScript
+    const statusColors = @json(\App\Models\Complaint::getStatusColors());
 
     // Function to update status select box colors
     function updateStatusSelectColor(select, status) {

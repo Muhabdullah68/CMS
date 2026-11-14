@@ -22,25 +22,7 @@
   
   $statusDisplay = $statusLabels[$complaintStatus] ?? ucfirst(str_replace('_', ' ', $complaintStatus));
 
-  $statusColors = [
-      'unassigned' => ['bg' => '#000000', 'text' => '#ffffff'],  // Black
-      'in_progress' => ['bg' => '#dc2626', 'text' => '#ffffff'],
-      'resolved' => ['bg' => '#64748b', 'text' => '#ffffff'],   // Slate/Grey
-      'closed' => ['bg' => '#64748b', 'text' => '#ffffff'],      // Slate/Grey
-      'work_performa' => ['bg' => '#60a5fa', 'text' => '#ffffff'],
-      'maint_performa' => ['bg' => '#eab308', 'text' => '#ffffff'],
-      'work_priced_performa' => ['bg' => '#9333ea', 'text' => '#ffffff'],
-      'maint_priced_performa' => ['bg' => '#ea580c', 'text' => '#ffffff'],
-      'product_na' => ['bg' => '#f97316', 'text' => '#ffffff'],
-      'un_authorized' => ['bg' => '#ec4899', 'text' => '#ffffff'],
-      'barrack_damages' => ['bg' => '#808000', 'text' => '#ffffff'],
-      'door_lock' => ['bg' => '#854d0e', 'text' => '#ffffff'],
-      'assigned' => ['bg' => '#16a34a', 'text' => '#ffffff'],    // Green
-      'new' => ['bg' => '#000000', 'text' => '#ffffff'],         // Black
-      'pending' => ['bg' => '#f59e0b', 'text' => '#000000'],     // Orange
-  ];
-
-  $currentStatusColor = $statusColors[$complaintStatus] ?? $statusColors['unassigned'];
+  $currentStatusColor = $complaint->status_color;
   
   $category = $complaint->category_id ?? 'N/A';
   $designation = $complaint->assignedEmployee?->designation?->name ?? $complaint->assignedEmployee?->designation ?? 'N/A';

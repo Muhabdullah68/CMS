@@ -505,15 +505,23 @@ class ComplaintController extends Controller
                 }
             ]);
 
-            // Chunk in groups of 300 to avoid loading thousands of full models into memory simultaneously
-            $exportQuery->chunk(300, function ($chunk) use (&$exportComplaints, $statusIdMap) {
+            $totalAvailable = (clone $query)->count();
+            $maxPdfRecords = 1000;
+
+            // Chunk in groups of 250 to avoid loading thousands of full models into memory simultaneously
+            $exportQuery->chunk(250, function ($chunk) use (&$exportComplaints, $statusIdMap, $maxPdfRecords) {
                 foreach ($chunk as $complaint) {
                     $exportComplaints[] = $this->transformComplaintForExport($complaint, $statusIdMap);
+                    if (count($exportComplaints) >= $maxPdfRecords) {
+                        return false; // Stop chunking after 1000 records to protect browser & server memory
+                    }
                 }
             });
 
             return response()->json([
-                'complaints' => $exportComplaints
+                'complaints' => $exportComplaints,
+                'total_available' => $totalAvailable,
+                'is_capped' => $totalAvailable > $maxPdfRecords,
             ]);
         }
 

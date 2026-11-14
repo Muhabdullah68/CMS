@@ -59,20 +59,7 @@
       'door_lock' => 'Door Lock',
     ];
     $statusDisplay = $statusLabels[$complaintStatus] ?? ucfirst(str_replace('_', ' ', $complaintStatus));
-    $statusColors = [
-      'unassigned' => ['bg' => '#000000', 'text' => '#ffffff', 'border' => '#000000'],
-      'in_progress' => ['bg' => '#dc2626', 'text' => '#ffffff', 'border' => '#b91c1c'],
-      'resolved' => ['bg' => '#64748b', 'text' => '#ffffff', 'border' => '#475569'], // Grey (swapped from green)
-      'work_performa' => ['bg' => '#60a5fa', 'text' => '#ffffff', 'border' => '#3b82f6'],
-      'maint_performa' => ['bg' => '#eab308', 'text' => '#ffffff', 'border' => '#ca8a04'],
-      'work_priced_performa' => ['bg' => '#9333ea', 'text' => '#ffffff', 'border' => '#7e22ce'],
-      'maint_priced_performa' => ['bg' => '#ea580c', 'text' => '#ffffff', 'border' => '#c2410c'],
-      'product_na' => ['bg' => '#f97316', 'text' => '#ffffff', 'border' => '#c2410c'],
-      'un_authorized' => ['bg' => '#ec4899', 'text' => '#ffffff', 'border' => '#db2777'],
-      'door_lock' => ['bg' => '#000000', 'text' => '#ffffff', 'border' => '#000000'],
-      'assigned' => ['bg' => '#16a34a', 'text' => '#ffffff', 'border' => '#15803d'], // Green (swapped from grey)
-    ];
-    $currentStatusColor = $statusColors[$complaintStatus] ?? $statusColors['assigned'];
+    $currentStatusColor = $complaint->status_color;
   }
 @endphp
 

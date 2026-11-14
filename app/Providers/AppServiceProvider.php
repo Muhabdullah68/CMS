@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\View;
+use App\Models\Complaint;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -29,6 +31,9 @@ class AppServiceProvider extends ServiceProvider
         Paginator::useBootstrapFive();
         Paginator::defaultView('components.pagination');
         Paginator::defaultSimpleView('components.pagination');
+        
+        // Share centralized status colors globally across all Blade views
+        View::share('statusColors', Complaint::getStatusColors());
         
         // Pagination configuration is handled by PaginationServiceProvider
     }

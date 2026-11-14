@@ -700,7 +700,7 @@
                 <!-- Total Complaints (First) -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="all" data-title="Total Complaints" role="button"
-                    style="background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%); min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: {{ $statusColors['all']['gradient'] }}; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-total-complaints" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['total_complaints'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Total Complaints</span>
@@ -708,7 +708,7 @@
                 <!-- In Progress -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="in_progress" data-title="In Progress Complaints" role="button"
-                    style="background: linear-gradient(135deg, #ec5454 0%, #b13030 100%); min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: {{ $statusColors['in_progress']['gradient'] }}; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-in-progress" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['in_progress'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">In Progress</span>
@@ -716,7 +716,7 @@
                 <!-- Addressed -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="resolved" data-title="Addressed Complaints" role="button"
-                    style="background: linear-gradient(135deg, #475569 0%, #334155 100%); min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: {{ $statusColors['resolved']['gradient'] }}; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-addressed" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['addressed'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Addressed</span>
@@ -724,7 +724,7 @@
                 <!-- Assigned Complaints -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="assigned" data-title="Assigned Complaints" role="button"
-                    style="background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%); min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: {{ $statusColors['assigned']['gradient'] }}; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-assigned" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['assigned'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Assigned</span>
@@ -732,7 +732,7 @@
                 <!-- Work Performa -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="work_performa" data-title="Work Performa" role="button"
-                    style="background: linear-gradient(135deg,rgb(69, 20, 247) 0%, #7c3aed 100%); min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: {{ $statusColors['work_performa']['gradient'] }}; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-work-performa" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['work_performa'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Work Performa</span>
@@ -740,7 +740,7 @@
                 <!-- Maintenance Performa -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="maint_performa" data-title="Maintenance Performa" role="button"
-                    style="background: linear-gradient(135deg, #eab308 0%, #ca8a04 100%); min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: {{ $statusColors['maint_performa']['gradient'] }}; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-maint-performa" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['maint_performa'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Maintenance Performa</span>
@@ -748,7 +748,7 @@
                 <!-- Door Lock -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="door_lock" data-title="Door Lock" role="button"
-                    style="background: #000000; min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: {{ $statusColors['door_lock']['gradient'] }}; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-door-lock" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['door_lock'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Door Lock</span>
@@ -756,7 +756,7 @@
                 <!-- Product N/A -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="product_na" data-title="Product N/A" role="button"
-                    style="background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: {{ $statusColors['product_na']['gradient'] }}; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-product" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['product'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Product N/A</span>
@@ -765,7 +765,7 @@
                 <!-- Un Authorized -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="un_authorized" data-title="Un Authorized" role="button"
-                    style="background: linear-gradient(135deg, #ec4899 0%, #db2777 100%); min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: {{ $statusColors['un_authorized']['gradient'] }}; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-un-authorized" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['un_authorized'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Un Authorized</span>
@@ -774,7 +774,7 @@
                 <!-- Barrack Damages -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="barrack_damages" data-title="Barrack Damages" role="button"
-                    style="background: linear-gradient(135deg, #808000 0%, #808000 100%); min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: {{ $statusColors['barrack_damages']['gradient'] }}; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-barrack-damages" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['barrack_damages'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Un Authorized Barrack Damages</span>
@@ -783,7 +783,7 @@
                 <!-- Overdue Complaints -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="overdue" data-title="Overdue Complaints" role="button"
-                    style="background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%); min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: {{ $statusColors['overdue']['gradient'] }}; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-overdue-complaints" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['overdue_complaints'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Overdue Complaints</span>
@@ -1235,19 +1235,7 @@
         window.applyFilters = applyFilters;
 
 
-        const statusBadgeColors = {
-            unassigned: '#000000',             // Black for unassigned
-            assigned: '#16a34a',
-            in_progress: '#ec5454',
-            resolved: '#64748b',
-            work_performa: '#7c3aed',          // match Work Performa card (purple)
-            maint_performa: '#eab308',         // match Maintenance Performa card (yellow)
-            work_priced_performa: '#7c3aed',   // keep with work-performa family
-            maint_priced_performa: '#ea580c',  // orange for priced maint
-            product_na: '#f97316',
-            un_authorized: '#ec4899',
-            barrack_damages: '#808000',
-        };
+        const statusBadgeColors = @json(\App\Models\Complaint::getStatusSolidColorMap());
 
         // Short labels to match admin badges
         const statusLabelOverrides = {
@@ -1734,6 +1722,10 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                interaction: {
+                    mode: 'index',
+                    intersect: false
+                },
                 layout: {
                     padding: {
                         bottom: 10,
@@ -1994,9 +1986,10 @@
         });
 
         // Employee Performance Chart (Overlaid Bar)
-        const empLabels = @json($empGraphLabels ?? []);
+        let empLabels = @json($empGraphLabels ?? []);
         let empTotalData = @json($empGraphTotal ?? []);
         let empResolvedData = @json($empGraphResolved ?? []);
+        let empGes = @json($empGraphGes ?? []);
 
         const ctxEmp = document.getElementById('employeePerformanceChart').getContext('2d');
         window.employeePerformanceChart = new Chart(ctxEmp, {
@@ -2027,6 +2020,10 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                interaction: {
+                    mode: 'index',
+                    intersect: false
+                },
                 layout: {
                     padding: {
                         top: 20
@@ -2035,6 +2032,15 @@
                 plugins: {
                     legend: {
                         display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            afterTitle: function(context) {
+                                const index = context[0].dataIndex;
+                                const ge = empGes && empGes[index] ? empGes[index] : '';
+                                return ge ? 'GE: ' + ge : '';
+                            }
+                        }
                     },
                     datalabels: {
                         anchor: 'end',
@@ -2086,9 +2092,10 @@
         });
 
         // Least Assigned Employees Chart (Bottom 10)
-        const empLeastLabels = @json($empLeastGraphLabels ?? []);
+        let empLeastLabels = @json($empLeastGraphLabels ?? []);
         let empLeastTotalData = @json($empLeastGraphTotal ?? []);
         let empLeastResolvedData = @json($empLeastGraphResolved ?? []);
+        let empLeastGes = @json($empLeastGraphGes ?? []);
 
         const ctxEmpLeast = document.getElementById('employeeLeastAssignedChart').getContext('2d');
         window.employeeLeastAssignedChart = new Chart(ctxEmpLeast, {
@@ -2119,6 +2126,10 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                interaction: {
+                    mode: 'index',
+                    intersect: false
+                },
                 layout: {
                     padding: {
                         top: 20
@@ -2127,6 +2138,19 @@
                 plugins: {
                     legend: {
                         display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            afterTitle: function(context) {
+                                const index = context[0].dataIndex;
+                                const ge = empLeastGes && empLeastGes[index] ? empLeastGes[index] : '';
+                                const total = empLeastTotalData && empLeastTotalData[index] !== undefined ? empLeastTotalData[index] : 0;
+                                let lines = [];
+                                if (ge) lines.push('GE: ' + ge);
+                                if (total === 0) lines.push('🚩 Red Flag: 0 Complaints Assigned');
+                                return lines;
+                            }
+                        }
                     },
                     datalabels: {
                         anchor: 'end',
@@ -2201,21 +2225,22 @@
         });
 
 
-        // Complaints by Status Chart (Donut Chart) - Using same colors as admin side
+        // Complaints by Status Chart (Donut Chart) - Using centralized colors from Complaint model
+        const solidColorMap = @json(\App\Models\Complaint::getStatusSolidColorMap());
         const statusMap = {
-            'assigned': { label: 'Assigned', color: '#16a34a' }, // Green
-            'in_progress': { label: 'In Progress', color: '#ec5454' }, // Red
-            'resolved': { label: 'Addressed', color: '#64748b' }, // Grey
-            'work_performa': { label: 'Work Performa', color: '#60a5fa' }, // Light Blue
-            'maint_performa': { label: 'Maintenance Performa', color: '#eab308' }, // Yellow
-            'work_priced_performa': { label: 'Work Priced', color: '#9333ea' }, // Purple
-            'maint_priced_performa': { label: 'Maint Priced', color: '#ea580c' }, // Dark Orange
-            'product_na': { label: 'Product N/A', color: '#0deb7c' }, // Green
-            'un_authorized': { label: 'Un-Authorized', color: '#ec4899' }, // Pink
-            'barrack_damages': { label: 'Barrack Damages', color: '#808000' }, // Olive
-            'door_lock': { label: 'Door Lock', color: '#000000' }, // Black
-            'unassigned': { label: 'Unassigned', color: '#000000' }, // Black
-            'new': { label: 'Unassigned', color: '#000000' } // Black
+            'assigned': { label: 'Assigned', color: solidColorMap['assigned'] },
+            'in_progress': { label: 'In Progress', color: solidColorMap['in_progress'] },
+            'resolved': { label: 'Addressed', color: solidColorMap['resolved'] },
+            'work_performa': { label: 'Work Performa', color: solidColorMap['work_performa'] },
+            'maint_performa': { label: 'Maintenance Performa', color: solidColorMap['maint_performa'] },
+            'work_priced_performa': { label: 'Work Priced', color: solidColorMap['work_priced_performa'] },
+            'maint_priced_performa': { label: 'Maint Priced', color: solidColorMap['maint_priced_performa'] },
+            'product_na': { label: 'Product N/A', color: solidColorMap['product_na'] },
+            'un_authorized': { label: 'Un-Authorized', color: solidColorMap['un_authorized'] },
+            'barrack_damages': { label: 'Barrack Damages', color: solidColorMap['barrack_damages'] },
+            'door_lock': { label: 'Door Lock', color: solidColorMap['door_lock'] },
+            'unassigned': { label: 'Unassigned', color: solidColorMap['unassigned'] },
+            'new': { label: 'Unassigned', color: solidColorMap['new'] }
         };
 
         const statusKeys = Object.keys(complaintsByStatus);
@@ -2971,9 +2996,13 @@
 
             // Update Employee Performance Chart
             if (data.empGraphTotal && employeePerformanceChart) {
+                if (data.empGraphGes) {
+                    empGes = data.empGraphGes;
+                }
                 employeePerformanceChart.data.datasets[0].data = data.empGraphTotal;
                 employeePerformanceChart.data.datasets[1].data = data.empGraphResolved;
                 if (data.empGraphLabels) {
+                    empLabels = data.empGraphLabels;
                     employeePerformanceChart.data.labels = data.empGraphLabels;
                 }
                 employeePerformanceChart.update();
@@ -2981,12 +3010,16 @@
 
             // Update Least Assigned Employees Chart
             if (data.empLeastGraphTotal && employeeLeastAssignedChart) {
+                if (data.empLeastGraphGes) {
+                    empLeastGes = data.empLeastGraphGes;
+                }
                 // Update global reference for redFlagPlugin
                 empLeastTotalData = data.empLeastGraphTotal;
 
                 employeeLeastAssignedChart.data.datasets[0].data = data.empLeastGraphTotal;
                 employeeLeastAssignedChart.data.datasets[1].data = data.empLeastGraphResolved;
                 if (data.empLeastGraphLabels) {
+                    empLeastLabels = data.empLeastGraphLabels;
                     employeeLeastAssignedChart.data.labels = data.empLeastGraphLabels;
                 }
                 employeeLeastAssignedChart.update();

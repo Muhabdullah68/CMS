@@ -242,21 +242,7 @@
                                     <td>
                                         @php
                                             $status = $complaint->status ?? 'unassigned';
-                                            $statusColorMap = [
-                                                'unassigned' => ['bg' => '#000000', 'border' => '#333333'],
-                                                'assigned' => ['bg' => '#16a34a', 'border' => '#15803d'],
-                                                'in_progress' => ['bg' => '#dd4040', 'border' => '#b13030'],
-                                                'resolved' => ['bg' => '#475569', 'border' => '#334155'],
-                                                'work_performa' => ['bg' => '#3b82f6', 'border' => '#2563eb'],
-                                                'maint_performa' => ['bg' => '#eab308', 'border' => '#ca8a04'],
-                                                'work_priced_performa' => ['bg' => '#9333ea', 'border' => '#7e22ce'],
-                                                'maint_priced_performa' => ['bg' => '#ea580c', 'border' => '#c2410c'],
-                                                'product_na' => ['bg' => '#f97316', 'border' => '#ea580c'],
-                                                'un_authorized' => ['bg' => '#ec4899', 'border' => '#db2777'],
-                                                'barrack_damages' => ['bg' => '#808000', 'border' => '#6b6b00'],
-                                                'door_lock' => ['bg' => '#000000', 'border' => '#000000'],
-                                            ];
-                                            $c = $statusColorMap[$status] ?? ['bg' => '#64748b', 'border' => '#475569'];
+                                            $c = $complaint->status_color;
                                             
                                             $statusLabelMap = [
                                                 'unassigned' => 'Unassigned',

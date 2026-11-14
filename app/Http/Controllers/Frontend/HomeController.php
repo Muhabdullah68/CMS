@@ -1188,6 +1188,7 @@ class HomeController extends Controller
             });
         }
         $employeePerformance = $employeePerformanceQuery
+            ->with(['city', 'sector.city'])
             ->withCount([
                 'assignedComplaints' => function ($query) use ($applyGlobalFilters) {
                     $applyGlobalFilters($query);
@@ -1205,6 +1206,9 @@ class HomeController extends Controller
         $empGraphLabels = $employeePerformance->pluck('name')->toArray();
         $empGraphTotal = $employeePerformance->pluck('assigned_complaints_count')->toArray();
         $empGraphResolved = $employeePerformance->pluck('resolved_complaints_count')->toArray();
+        $empGraphGes = $employeePerformance->map(function ($emp) {
+            return $emp->city?->name ?? $emp->sector?->city?->name ?? '';
+        })->toArray();
 
         // Get Employees with Least Assigned Complaints (Bottom 10)
         $employeeLeastAssignedQuery = Employee::query();
@@ -1224,6 +1228,7 @@ class HomeController extends Controller
             });
         }
         $employeeLeastAssigned = $employeeLeastAssignedQuery
+            ->with(['city', 'sector.city'])
             ->withCount([
                 'assignedComplaints' => function ($query) use ($applyGlobalFilters) {
                     $applyGlobalFilters($query);
@@ -1241,6 +1246,9 @@ class HomeController extends Controller
         $empLeastGraphLabels = $employeeLeastAssigned->pluck('name')->toArray();
         $empLeastGraphTotal = $employeeLeastAssigned->pluck('assigned_complaints_count')->toArray();
         $empLeastGraphResolved = $employeeLeastAssigned->pluck('resolved_complaints_count')->toArray();
+        $empLeastGraphGes = $employeeLeastAssigned->map(function ($emp) {
+            return $emp->city?->name ?? $emp->sector?->city?->name ?? '';
+        })->toArray();
 
         $slaPerformance = [
             'total' => 0,
@@ -1815,9 +1823,11 @@ class HomeController extends Controller
                 'empGraphLabels' => $empGraphLabels,
                 'empGraphTotal' => $empGraphTotal,
                 'empGraphResolved' => $empGraphResolved,
+                'empGraphGes' => $empGraphGes,
                 'empLeastGraphLabels' => $empLeastGraphLabels,
                 'empLeastGraphTotal' => $empLeastGraphTotal,
                 'empLeastGraphResolved' => $empLeastGraphResolved,
+                'empLeastGraphGes' => $empLeastGraphGes,
                 'stockConsumptionData' => $stockConsumptionData,
                 'stockMonthLabels' => $stockMonthLabels,
                 'serverStats' => $stats,
@@ -1867,9 +1877,11 @@ class HomeController extends Controller
             'empGraphLabels',
             'empGraphTotal',
             'empGraphResolved',
+            'empGraphGes',
             'empLeastGraphLabels',
             'empLeastGraphTotal',
             'empLeastGraphResolved',
+            'empLeastGraphGes',
             'monthlyTableData',
             'tableEntities',
             'stockConsumptionData',

@@ -206,6 +206,152 @@ class Complaint extends Model
     }
 
     /**
+     * Centralized Status Colors Configuration (Single Source of Truth)
+     */
+    public static function getStatusColors(): array
+    {
+        return [
+            'unassigned' => [
+                'bg' => '#000000',
+                'border' => '#333333',
+                'text' => '#ffffff',
+                'solid' => '#000000',
+                'gradient' => 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
+            ],
+            'assigned' => [
+                'bg' => '#16a34a',
+                'border' => '#15803d',
+                'text' => '#ffffff',
+                'solid' => '#16a34a',
+                'gradient' => 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)',
+            ],
+            'in_progress' => [
+                'bg' => '#dd4040',
+                'border' => '#b13030',
+                'text' => '#ffffff',
+                'solid' => '#dd4040',
+                'gradient' => 'linear-gradient(135deg, #dd4040ff 0%, #b13030 100%)',
+            ],
+            'resolved' => [
+                'bg' => '#475569',
+                'border' => '#334155',
+                'text' => '#ffffff',
+                'solid' => '#475569',
+                'gradient' => 'linear-gradient(135deg, #475569 0%, #334155 100%)',
+            ],
+            'work_performa' => [
+                'bg' => '#3b82f6',
+                'border' => '#2563eb',
+                'text' => '#ffffff',
+                'solid' => '#3b82f6',
+                'gradient' => 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+            ],
+            'maint_performa' => [
+                'bg' => '#eab308',
+                'border' => '#ca8a04',
+                'text' => '#ffffff',
+                'solid' => '#eab308',
+                'gradient' => 'linear-gradient(135deg, #eab308 0%, #fcbd2bff 100%)',
+            ],
+            'work_priced_performa' => [
+                'bg' => '#9333ea',
+                'border' => '#7e22ce',
+                'text' => '#ffffff',
+                'solid' => '#9333ea',
+                'gradient' => 'linear-gradient(135deg, #9333ea 0%, #7e22ce 100%)',
+            ],
+            'maint_priced_performa' => [
+                'bg' => '#ea580c',
+                'border' => '#c2410c',
+                'text' => '#ffffff',
+                'solid' => '#ea580c',
+                'gradient' => 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)',
+            ],
+            'product_na' => [
+                'bg' => '#f97316',
+                'border' => '#ea580c',
+                'text' => '#ffffff',
+                'solid' => '#f97316',
+                'gradient' => 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
+            ],
+            'un_authorized' => [
+                'bg' => '#ec4899',
+                'border' => '#db2777',
+                'text' => '#ffffff',
+                'solid' => '#ec4899',
+                'gradient' => 'linear-gradient(135deg, #ec4899 0%, #db2777 100%)',
+            ],
+            'barrack_damages' => [
+                'bg' => '#808000',
+                'border' => '#666600',
+                'text' => '#ffffff',
+                'solid' => '#808000',
+                'gradient' => 'linear-gradient(135deg, #808000 0%, #808000 100%)',
+            ],
+            'door_lock' => [
+                'bg' => '#000000',
+                'border' => '#000000',
+                'text' => '#ffffff',
+                'solid' => '#000000',
+                'gradient' => '#000000',
+            ],
+            'overdue' => [
+                'bg' => '#dc2626',
+                'border' => '#b91c1c',
+                'text' => '#ffffff',
+                'solid' => '#dc2626',
+                'gradient' => 'linear-gradient(135deg, #e00d0dff 0%, #b91c1c 100%)',
+            ],
+            'all' => [
+                'bg' => '#0ea5e9',
+                'border' => '#0284c7',
+                'text' => '#ffffff',
+                'solid' => '#0ea5e9',
+                'gradient' => 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
+            ],
+        ];
+    }
+
+    /**
+     * Get a simple key => solid color hex map (e.g. for Chart.js / Donut charts)
+     */
+    public static function getStatusSolidColorMap(): array
+    {
+        $colors = self::getStatusColors();
+        $map = [];
+        foreach ($colors as $key => $val) {
+            $map[$key] = $val['solid'] ?? $val['bg'];
+        }
+        $map['new'] = $map['unassigned'];
+        $map['closed'] = $map['resolved'];
+        return $map;
+    }
+
+    /**
+     * Get single status color configuration by status key or integer ID
+     */
+    public static function getStatusColor(string|int|null $status): array
+    {
+        $colors = self::getStatusColors();
+        if (is_numeric($status)) {
+            $idMap = self::getStatusIdMap();
+            $status = $idMap[(int)$status] ?? 'unassigned';
+        }
+        if ($status === 'new') $status = 'unassigned';
+        if ($status === 'closed') $status = 'resolved';
+
+        return $colors[$status] ?? $colors['unassigned'];
+    }
+
+    /**
+     * Accessor: Get color config for current complaint model instance ($complaint->status_color)
+     */
+    public function getStatusColorAttribute(): array
+    {
+        return self::getStatusColor($this->status);
+    }
+
+    /**
      * Accessor: Convert raw DB integer status to string key
      */
     public function getStatusAttribute($value): string

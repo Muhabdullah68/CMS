@@ -924,7 +924,7 @@
 <!-- STATISTICS CARDS -->
 <div class="row mb-5 g-3 justify-content-center">
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('all')" style="cursor: pointer; background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%) !important;">
+    <div class="stat-card" onclick="showComplaintsModal('all')" style="cursor: pointer; background: {{ $statusColors['all']['gradient'] }} !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['total_complaints'] ?? 0 }}</div>
@@ -938,7 +938,7 @@
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('in_progress')" style="cursor: pointer; background: linear-gradient(135deg, #dd4040ff 0%, #b13030 100%) !important;">
+    <div class="stat-card" onclick="showComplaintsModal('in_progress')" style="cursor: pointer; background: {{ $statusColors['in_progress']['gradient'] }} !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['in_progress_complaints'] ?? 0 }}</div>
@@ -952,7 +952,7 @@
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('resolved')" style="cursor: pointer; background: linear-gradient(135deg, #475569 0%, #334155 100%) !important;">
+    <div class="stat-card" onclick="showComplaintsModal('resolved')" style="cursor: pointer; background: {{ $statusColors['resolved']['gradient'] }} !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['addressed_complaints'] ?? 0 }}</div>
@@ -966,7 +966,7 @@
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('work_performa')" style="cursor: pointer; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;">
+    <div class="stat-card" onclick="showComplaintsModal('work_performa')" style="cursor: pointer; background: {{ $statusColors['work_performa']['gradient'] }} !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['work_performa'] ?? 0 }}</div>
@@ -980,7 +980,7 @@
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('maint_performa')" style="cursor: pointer; background: linear-gradient(135deg, #eab308 0%, #fcbd2bff 100%) !important;">
+    <div class="stat-card" onclick="showComplaintsModal('maint_performa')" style="cursor: pointer; background: {{ $statusColors['maint_performa']['gradient'] }} !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['maint_performa'] ?? 0 }}</div>
@@ -994,7 +994,7 @@
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('un_authorized')" style="cursor: pointer; background: linear-gradient(135deg, #ec4899 0%, #db2777 100%) !important;">
+    <div class="stat-card" onclick="showComplaintsModal('un_authorized')" style="cursor: pointer; background: {{ $statusColors['un_authorized']['gradient'] }} !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['un_authorized'] ?? 0 }}</div>
@@ -1008,7 +1008,7 @@
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('product_na')" style="cursor: pointer; background: linear-gradient(135deg, #f97316 0%, #ea580c 100%) !important;">
+    <div class="stat-card" onclick="showComplaintsModal('product_na')" style="cursor: pointer; background: {{ $statusColors['product_na']['gradient'] }} !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['product_na'] ?? 0 }}</div>
@@ -1022,7 +1022,7 @@
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('door_lock')" style="cursor: pointer; background: #000000 !important;">
+    <div class="stat-card" onclick="showComplaintsModal('door_lock')" style="cursor: pointer; background: {{ $statusColors['door_lock']['gradient'] }} !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['door_lock'] ?? 0 }}</div>
@@ -1036,7 +1036,7 @@
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('barrack_damages')" style="cursor: pointer; background: linear-gradient(135deg, #808000 0%, #808000 100%) !important;">
+    <div class="stat-card" onclick="showComplaintsModal('barrack_damages')" style="cursor: pointer; background: {{ $statusColors['barrack_damages']['gradient'] }} !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['barrack_damages'] ?? 0 }}</div>
@@ -1050,7 +1050,7 @@
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('overdue')" style="cursor: pointer; background: linear-gradient(135deg, #e00d0dff 0%, #b91c1c 100%) !important;">
+    <div class="stat-card" onclick="showComplaintsModal('overdue')" style="cursor: pointer; background: {{ $statusColors['overdue']['gradient'] }} !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['overdue_complaints'] ?? 0 }}</div>
@@ -1402,47 +1402,11 @@
               </td>
               <td>
                 @php
-                  // Map 'new' status to 'assigned' for display
-                  $displayStatus = ($complaint->status === 'new') ? 'assigned' : $complaint->status;
+                  $color = $complaint->status_color;
                   $fullStatusText = $complaint->getStatusDisplayAttribute();
-                  $shortStatusText = $fullStatusText;
-                  $hoverText = $fullStatusText;                  // Set short text and hover text for specific statuses
-                  if($displayStatus === 'maint_priced_performa') {
-                    $shortStatusText = 'Maint Priced';
-                    $hoverText = $fullStatusText;
-                  }
+                  $shortStatusText = ($complaint->status === 'maint_priced_performa') ? 'Maint Priced' : $fullStatusText;
                 @endphp
-                  @if($displayStatus === 'resolved')
-                   <span class="status-badge status-{{ $displayStatus }}" style="background-color: #64748b !important; color: #ffffff !important; border-color: #475569 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">Addressed</span>
-                  @elseif($displayStatus === 'in_progress')
-                   <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec5454 !important; color: #ffffff !important; border-color: #b13030 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">In Progress</span>
-                @elseif($displayStatus === 'assigned')
-                  @if($fullStatusText === 'Unassigned')
-                    <span class="status-badge status-{{ $displayStatus }}" style="background-color: #000000 !important; color: #ffffff !important; border-color: #000000 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">Unassigned</span>
-                  @else
-                    <span class="status-badge status-{{ $displayStatus }}" style="background-color: #16a34a !important; color: #ffffff !important; border-color: #15803d !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
-                  @endif
-                @elseif($displayStatus === 'unassigned')
-                   <span class="status-badge status-unassigned" style="background-color: #000000 !important; color: #ffffff !important; border-color: #000000 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">Unassigned</span>
-                @elseif($displayStatus === 'work_performa')
-                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec5454 !important; color: #ffffff !important; border-color: #b13030 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
-                @elseif($displayStatus === 'maint_performa')
-                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec5454 !important; color: #ffffff !important; border-color: #b13030 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
-                @elseif($displayStatus === 'work_priced_performa')
-                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec5454 !important; color: #ffffff !important; border-color: #b13030 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
-                @elseif($displayStatus === 'maint_priced_performa')
-                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec5454 !important; color: #ffffff !important; border-color: #b13030 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $hoverText }}">{{ $shortStatusText }}</span>
-                @elseif($displayStatus === 'un_authorized')
-                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec4899 !important; color: #ffffff !important; border-color: #db2777 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
-                @elseif($displayStatus === 'product_na')
-                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec5454 !important; color: #ffffff !important; border-color: #b13030 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
-                @elseif($displayStatus === 'barrack_damages')
-                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #808000 !important; color: #ffffff !important; border-color: #6b6b00 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
-                @elseif($displayStatus === 'door_lock')
-                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #000000 !important; color: #ffffff !important; border-color: #333333 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">Door Lock</span>
-                @else
-                  <span class="status-badge status-{{ $displayStatus }}" style="color: #ffffff !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
-                @endif
+                <span class="status-badge status-{{ $complaint->status }}" style="background-color: {{ $color['bg'] }} !important; color: {{ $color['text'] ?? '#ffffff' }} !important; border: 1px solid {{ $color['border'] }} !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $shortStatusText }}</span>
               </td>
               <td>
                 @if(strtolower($complaint->priority ?? 'normal') === 'emergency')
@@ -1618,37 +1582,9 @@
 
     // Complaints by Status Chart
   @php
-    // Status colors mapping (same as in approvals view)
-    $statusColorMap = [
-      'unassigned' => '#000000', // Black
-      'assigned' => '#16a34a', // Green (swapped from grey)
-      'in_progress' => '#ec5454', // Red-ish
-      'resolved' => '#64748b', // Grey (swapped from green)
-      'work_performa' => '#60a5fa', // Light Blue
-      'maint_performa' => '#eab308', // Yellow
-      'work_priced_performa' => '#9333ea', // Purple
-      'maint_priced_performa' => '#ea580c', // Orange Red
-      'product_na' => '#f97316', // Orange
-      'un_authorized' => '#ec4899', // Pink
-      'barrack_damages' => '#808000', // Olive
-      'door_lock' => '#000000', // Black
-    ];
-
-    // All possible statuses from approvals page (in order)
-    $allPossibleStatuses = [
-      'unassigned',
-      'assigned',
-      'in_progress',
-      'resolved',
-      'work_performa',
-      'maint_performa',
-      'work_priced_performa',
-      'maint_priced_performa',
-      'product_na',
-      'un_authorized',
-      'barrack_damages',
-      'door_lock',
-    ];
+    // Status colors and list from Complaint model (Single Source of Truth)
+    $statusColorMap = \App\Models\Complaint::getStatusSolidColorMap();
+    $allPossibleStatuses = array_keys(\App\Models\Complaint::getStatuses());
 
     // Ensure we preserve the order of statuses and include all possible statuses
     $statusKeys = isset($complaintsByStatus) ? array_keys($complaintsByStatus) : [];
@@ -2552,6 +2488,8 @@
 
             const modalTitle = document.getElementById('complaintsListModalLabel').textContent.trim() || 'Complaints';
             const totalCount = data.complaints.length;
+            const totalAvailable = data.total_available || totalCount;
+            const isCapped = data.is_capped || false;
             const printedDate = new Date().toLocaleString();
 
             let rowsHtml = '';
@@ -2701,9 +2639,11 @@
                         </div>
                         <div class="report-meta">
                             <div><strong>Printed:</strong> ${printedDate}</div>
-                            <div><strong>Total Records:</strong> ${totalCount}</div>
+                            <div><strong>Records:</strong> ${totalCount}${isCapped ? ' (of ' + totalAvailable + ' total)' : ''}</div>
                         </div>
                     </div>
+
+                    ${isCapped ? `<div style="background-color: #fff1f2; border: 1px solid #fecdd3; color: #9f1239; padding: 4px 8px; margin-bottom: 8px; border-radius: 3px; font-size: 8.5px; font-weight: 600;">⚠️ Showing first ${totalCount} records for PDF print performance. For the complete dataset (${totalAvailable} records), please use <strong>Export to Excel</strong>.</div>` : ''}
 
                     <table>
                         <thead>
@@ -2731,17 +2671,42 @@
                 </html>
             `;
 
-            const printWindow = window.open('', '_blank');
-            if (printWindow) {
-                printWindow.document.open();
-                printWindow.document.write(htmlContent);
-                printWindow.document.close();
-                printWindow.focus();
+            // Print to PDF via hidden iframe (avoids browser pop-up blockers completely)
+            try {
+                let printFrame = document.getElementById('modalPdfPrintFrame');
+                if (!printFrame) {
+                    printFrame = document.createElement('iframe');
+                    printFrame.id = 'modalPdfPrintFrame';
+                    printFrame.style.position = 'fixed';
+                    printFrame.style.right = '0';
+                    printFrame.style.bottom = '0';
+                    printFrame.style.width = '0';
+                    printFrame.style.height = '0';
+                    printFrame.style.border = '0';
+                    document.body.appendChild(printFrame);
+                }
+                const frameDoc = printFrame.contentWindow.document;
+                frameDoc.open();
+                frameDoc.write(htmlContent);
+                frameDoc.close();
                 setTimeout(() => {
-                    printWindow.print();
-                }, 300);
-            } else {
-                alert('Pop-up blocked! Please allow pop-ups for this site to export PDF.');
+                    printFrame.contentWindow.focus();
+                    printFrame.contentWindow.print();
+                }, 350);
+            } catch (frameErr) {
+                // Fallback to window.open if iframe is somehow restricted
+                const printWindow = window.open('', '_blank');
+                if (printWindow) {
+                    printWindow.document.open();
+                    printWindow.document.write(htmlContent);
+                    printWindow.document.close();
+                    printWindow.focus();
+                    setTimeout(() => {
+                        printWindow.print();
+                    }, 300);
+                } else {
+                    alert('Pop-up blocked! Please allow pop-ups for this site to export PDF.');
+                }
             }
         })
         .catch(err => {
