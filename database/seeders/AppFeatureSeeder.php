@@ -58,7 +58,7 @@ class AppFeatureSeeder extends Seeder
     {
         $cmes = [
             'CMES ISLD/LHR' => 75,
-            'CMES COMPAK' => 75,
+            'CMES COMPAK' => 90,
             'CMES COMKAR' => 75,
             'CMES COMLOG' => 90,
             'CMES COMCOAST' => 90,

@@ -175,6 +175,7 @@ Route::middleware(['auth', 'verified', AdminAccessMiddleware::class])
     // ===============================
     Route::middleware(['permission:houses.view'])->group(function () {
         Route::get('houses/search', [App\Http\Controllers\Admin\HouseController::class, 'search'])->name('houses.search');
+        Route::get('houses/{house}/complaints', [App\Http\Controllers\Admin\HouseController::class, 'complaints'])->name('houses.complaints');
         Route::get('houses/sectors', [App\Http\Controllers\Admin\HouseController::class, 'getSectorsByCity'])->name('houses.sectors');
         Route::get('houses/export', [App\Http\Controllers\Admin\HouseController::class, 'export'])->name('houses.export');
         Route::post('houses/import', [App\Http\Controllers\Admin\HouseController::class, 'import'])->name('houses.import');

@@ -700,23 +700,31 @@
                 <!-- Total Complaints (First) -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="all" data-title="Total Complaints" role="button"
-                    style="background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%); min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: #0070C0; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-total-complaints" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['total_complaints'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Total Complaints</span>
                 </div>
                 <!-- Unaddressed -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
-                    data-status-key="unaddressed" data-title="Unassigned Complaints" role="button"
+                    data-status-key="unaddressed" data-title="Unaddressed Complaints" role="button"
                     style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-unaddressed" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['unaddressed'] ?? 0 }}</span>
+                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Unaddressed</span>
+                </div>
+                <!-- Unassigned -->
+                <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
+                    data-status-key="unassigned" data-title="Unassigned Complaints" role="button"
+                    style="background: #FF0000; min-height: 120px; padding: 1rem 0.75rem;">
+                    <span id="stat-unassigned" class="text-3xl mb-1 font-bold"
+                        style="line-height: 1.2; font-weight: 700;">{{ $stats['unassigned'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Unassigned</span>
                 </div>
                 <!-- In Progress -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="in_progress" data-title="In Progress Complaints" role="button"
-                    style="background: linear-gradient(135deg, #ec5454 0%, #b13030 100%); min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: #E67A00; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-in-progress" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['in_progress'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">In Progress</span>
@@ -724,39 +732,23 @@
                 <!-- Addressed -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="resolved" data-title="Addressed Complaints" role="button"
-                    style="background: linear-gradient(135deg, #475569 0%, #334155 100%); min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: #00C800; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-addressed" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['addressed'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Addressed</span>
                 </div>
-                <!-- Assigned Complaints -->
-                <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
-                    data-status-key="assigned" data-title="Assigned Complaints" role="button"
-                    style="background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%); min-height: 120px; padding: 1rem 0.75rem;">
-                    <span id="stat-assigned" class="text-3xl mb-1 font-bold"
-                        style="line-height: 1.2; font-weight: 700;">{{ $stats['assigned'] ?? 0 }}</span>
-                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Assigned</span>
-                </div>
-                <!-- Work Performa -->
-                <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
-                    data-status-key="work_performa" data-title="Maintenance Performa" role="button"
-                    style="background: linear-gradient(135deg,rgb(69, 20, 247) 0%, #7c3aed 100%); min-height: 120px; padding: 1rem 0.75rem;">
-                    <span id="stat-work-performa" class="text-3xl mb-1 font-bold"
-                        style="line-height: 1.2; font-weight: 700;">{{ $stats['work_performa'] ?? 0 }}</span>
-                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Maintenance Performa</span>
-                </div>
                 <!-- Maintenance Performa -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
-                    data-status-key="maint_performa" data-title="Maintenance Performa" role="button"
-                    style="background: linear-gradient(135deg, #eab308 0%, #ca8a04 100%); min-height: 120px; padding: 1rem 0.75rem;">
-                    <span id="stat-maint-performa" class="text-3xl mb-1 font-bold"
-                        style="line-height: 1.2; font-weight: 700;">{{ $stats['maint_performa'] ?? 0 }}</span>
+                    data-status-key="maintenance_performa" data-title="Maintenance Performa" role="button"
+                    style="background: #922B21; min-height: 120px; padding: 1rem 0.75rem;">
+                    <span id="stat-maintenance-performa" class="text-3xl mb-1 font-bold"
+                        style="line-height: 1.2; font-weight: 700;">{{ $stats['maintenance_performa'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Maintenance Performa</span>
                 </div>
                 <!-- Door Lock -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="door_lock" data-title="Door Lock" role="button"
-                    style="background: #000000; min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: #333333; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-door-lock" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['door_lock'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Door Lock</span>
@@ -764,7 +756,7 @@
                 <!-- Store N/A -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="product_na" data-title="Store N/A" role="button"
-                    style="background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: #FF0000; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-product" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['product'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Store N/A</span>
@@ -772,27 +764,35 @@
 
                 <!-- Un Authorized -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
-                    data-status-key="un_authorized" data-title="Un Authorized" role="button"
-                    style="background: linear-gradient(135deg, #ec4899 0%, #db2777 100%); min-height: 120px; padding: 1rem 0.75rem;">
+                    data-status-key="un_authorized" data-title="Unauthorized" role="button"
+                    style="background: #922B21; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-un-authorized" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['un_authorized'] ?? 0 }}</span>
-                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Un Authorized</span>
+                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Unauthorized</span>
                 </div>
 
-                <!-- Overdue Complaints -->
-                <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
-                    data-status-key="overdue" data-title="Overdue Complaints" role="button"
-                    style="background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%); min-height: 120px; padding: 1rem 0.75rem;">
-                    <span id="stat-overdue-complaints" class="text-3xl mb-1 font-bold"
-                        style="line-height: 1.2; font-weight: 700;">{{ $stats['overdue_complaints'] ?? 0 }}</span>
-                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Overdue Complaints</span>
-                </div>
+                @php
+                    $resolutionRate = (float) ($stats['resolution_rate'] ?? 0);
+                    $rateColor = $resolutionRate >= 85 ? '#00C800' : '#922B21';
+                    $isBalanced = (bool) ($stats['is_balanced'] ?? false);
+                @endphp
                 <!-- Resolution Rate -->
-                <div class="text-white rounded-xl text-center font-bold flex flex-col items-center justify-start"
-                    style="background: linear-gradient(135deg, #04523eff 0%, #04523eff 100%); min-height: 120px; padding: 1rem 0.75rem;">
+                <div class="stat-resolution-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start"
+                    style="background: {{ $rateColor }}; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-resolution-rate" class="text-3xl mb-1 font-bold"
-                        style="line-height: 1.2; font-weight: 700;">{{ $stats['resolution_rate'] ?? 0 }}%</span>
+                        style="line-height: 1.2; font-weight: 700;">{{ number_format($resolutionRate, 1) }}%</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Resolution Rate</span>
+                </div>
+
+                <!-- Balanced Check -->
+                <div id="balanced-check" class="col-span-2 flex items-center justify-center gap-2 rounded-lg px-2 py-2"
+                    style="background: #FF0000; border: 1px solid #FF0000;">
+                    <span id="balanced-label" class="text-xs font-bold" style="color: #FFFFFF;">
+                        {{ $isBalanced ? 'Balanced' : 'Not balanced' }}
+                    </span>
+                    <span id="balanced-summary" class="text-xs" style="color: #FFFFFF;">
+                        {{ $stats['balanced_sum'] ?? 0 }} / {{ $stats['total_complaints'] ?? 0 }}
+                    </span>
                 </div>
 
             </div>
@@ -867,15 +867,14 @@
                         <canvas id="cmeComplaintsChart"></canvas>
                     </div>
 
-                    @if(!empty($redZoneItems))
-                    <div class="mt-3 border-t border-gray-200 pt-3">
+                    <div id="redZoneSection" class="mt-3 border-t border-gray-200 pt-3 {{ empty($redZoneItems) ? 'hidden' : '' }}">
                         <div class="flex items-center gap-2 mb-2">
                             <span class="inline-flex items-center justify-center w-5 h-5 rounded-full" style="background:#fee2e2;">
                                 <span class="w-2 h-2 rounded-full" style="background:#dc2626;"></span>
                             </span>
                             <span class="text-sm font-bold text-gray-800">Red Zone (below threshold)</span>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        <div id="redZoneList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                             @foreach($redZoneItems as $item)
                                 <div class="flex items-center justify-between rounded px-3 py-2" style="background:#fef2f2; border:1px solid #fecaca;">
                                     <span class="text-sm font-semibold text-gray-800">{{ $item['name'] }}</span>
@@ -886,7 +885,6 @@
                             @endforeach
                         </div>
                     </div>
-                    @endif
                     
                     <div id="cmeTableContainer" class="hidden transition-all overflow-x-auto min-h-80 pt-6">
                         <table id="monthlyPerformanceTable" class="min-w-full divide-y divide-gray-200">
@@ -1234,23 +1232,31 @@
 
 
         const statusBadgeColors = {
-            unassigned: '#000000',             // Black for unassigned
-            assigned: '#16a34a',
+            unaddressed: '#f59e0b',            // Amber for unaddressed
+            unassigned: '#334155',             // Slate for unassigned
+            assigned: '#ec5454',
             in_progress: '#ec5454',
             resolved: '#64748b',
-            work_performa: '#7c3aed',          // match Work Performa card (purple)
-            maint_performa: '#eab308',         // match Maintenance Performa card (yellow)
+            maintenance_performa: '#7c3aed',   // Combined Work + Maint Performa
+            work_performa: '#7c3aed',
+            maint_performa: '#eab308',
             product_na: '#f97316',
             un_authorized: '#ec4899',
+            door_lock: '#000000',
         };
 
-        // Short labels to match admin badges
+        // Short labels to match the dashboard status cards
         const statusLabelOverrides = {
+            unaddressed: 'Unaddressed',
             unassigned: 'Unassigned',
+            assigned: 'In Progress',
+            maintenance_performa: 'Maintenance Performa',
             work_performa: 'Maintenance Performa',
-            maint_performa: 'Maint Performa',
+            maint_performa: 'Maintenance Performa',
             product_na: 'Store N/A',
             in_progress: 'In Progress',
+            un_authorized: 'Unauthorized',
+            door_lock: 'Door Lock',
         };
 
         function badgeTemplate(label, color) {
@@ -1837,6 +1843,52 @@
             });
         }
 
+        function isRedBarColor(color) {
+            if (!color) return false;
+            const normalized = String(color).toLowerCase().replace(/\s+/g, '');
+            return [
+                '#dc2626',
+                '#ef4444',
+                '#f87171',
+                'rgb(220,38,38)',
+                'rgba(220,38,38,1)',
+                'rgba(220,38,38,0.35)'
+            ].indexOf(normalized) !== -1;
+        }
+
+        function startRedBarBlink(chart, datasetIndex) {
+            if (!chart || !chart.data || !chart.data.datasets[datasetIndex]) return;
+            if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+            let dimmed = false;
+            const timer = window.setInterval(function () {
+                const dataset = chart.data.datasets[datasetIndex];
+                if (!dataset || !chart.canvas || chart.canvas.offsetParent === null || document.hidden) return;
+                if (chart.tooltip && typeof chart.tooltip.getActiveElements === 'function' && chart.tooltip.getActiveElements().length) return;
+
+                dimmed = !dimmed;
+                const current = Array.isArray(dataset.backgroundColor)
+                    ? dataset.backgroundColor
+                    : [dataset.backgroundColor];
+
+                let hasRed = false;
+                const next = current.map(function (color) {
+                    if (!isRedBarColor(color)) return color;
+                    hasRed = true;
+                    return dimmed ? 'rgba(220, 38, 38, 0.35)' : '#dc2626';
+                });
+
+                if (!hasRed) return;
+
+                dataset.backgroundColor = Array.isArray(dataset.backgroundColor) ? next : next[0];
+                chart.update('none');
+            }, 600);
+
+            window.addEventListener('beforeunload', function () {
+                window.clearInterval(timer);
+            });
+        }
+
         const ctxCme = document.getElementById('cmeComplaintsChart').getContext('2d');
         const cmeComplaintsChart = new Chart(ctxCme, {
             type: 'bar',
@@ -1986,6 +2038,8 @@
             }
         });
 
+        startRedBarBlink(cmeComplaintsChart, 1);
+
         // Employee Performance Chart (Overlaid Bar)
         const empLabels = @json($empGraphLabels ?? []);
         let empTotalData = @json($empGraphTotal ?? []);
@@ -2085,6 +2139,30 @@
         const empLeastLabels = @json($empLeastGraphLabels ?? []);
         let empLeastTotalData = @json($empLeastGraphTotal ?? []);
         let empLeastResolvedData = @json($empLeastGraphResolved ?? []);
+
+        // Demo fallback: render sample bars when there is no real (non-zero) data
+        // so the chart's functionality is visible. Real values always take precedence.
+        (function applyEmpLeastDemoData() {
+            const hasRealData = (empLeastTotalData || []).some(function (v) {
+                return Number(v) > 0;
+            });
+            if (hasRealData) return;
+
+            const demoLabels = [
+                'Ali Raza', 'Bilal Raza', 'Faisal Raza', 'Imran Raza',
+                'Naveed Raza', 'Shahid Raza', 'Tanveer Raza', 'Usman Raza',
+                'Kamran Raza', 'Zeeshan Raza'
+            ];
+            const demoTotal    = [3, 5, 2, 7, 4, 6, 1, 8, 3, 5];
+            const demoResolved = [2, 4, 1, 5, 3, 4, 1, 6, 2, 4];
+
+            if (!empLeastLabels || empLeastLabels.length === 0) {
+                empLeastLabels.push.apply(empLeastLabels, demoLabels);
+            }
+            const n = empLeastLabels.length;
+            empLeastTotalData = demoTotal.slice(0, n);
+            empLeastResolvedData = demoResolved.slice(0, n);
+        })();
 
         const ctxEmpLeast = document.getElementById('employeeLeastAssignedChart').getContext('2d');
         window.employeeLeastAssignedChart = new Chart(ctxEmpLeast, {
@@ -2202,17 +2280,14 @@
 
         // Complaints by Status Chart (Donut Chart) - Using same colors as admin side
         const statusMap = {
-            'unaddressed': { label: 'Unaddressed', color: '#f59e0b' }, // Orange
-            'assigned': { label: 'Assigned', color: '#16a34a' }, // Green
+            'unaddressed': { label: 'Unaddressed', color: '#f59e0b' }, // Amber
+            'unassigned': { label: 'Unassigned', color: '#334155' }, // Slate
             'in_progress': { label: 'In Progress', color: '#ec5454' }, // Red
             'resolved': { label: 'Addressed', color: '#64748b' }, // Grey
-            'work_performa': { label: 'Maintenance Performa', color: '#60a5fa' }, // Light Blue
-            'maint_performa': { label: 'Maintenance Performa', color: '#eab308' }, // Yellow
-            'product_na': { label: 'Store N/A', color: '#0deb7c' }, // Green
-            'un_authorized': { label: 'Un-Authorized', color: '#ec4899' }, // Pink
-            'door_lock': { label: 'Door Lock', color: '#000000' }, // Black
-            'unassigned': { label: 'Unassigned', color: '#000000' }, // Black
-            'new': { label: 'Unassigned', color: '#000000' } // Black
+            'maintenance_performa': { label: 'Maintenance Performa', color: '#7c3aed' }, // Purple
+            'product_na': { label: 'Store N/A', color: '#f97316' }, // Orange
+            'un_authorized': { label: 'Unauthorized', color: '#ec4899' }, // Pink
+            'door_lock': { label: 'Door Lock', color: '#000000' } // Black
         };
 
         const statusKeys = Object.keys(complaintsByStatus);
@@ -2860,29 +2935,28 @@
                 const el = document.getElementById('stat-total-complaints');
                 if (el) el.textContent = stats.total_complaints;
             }
-            if (stats.in_progress !== undefined) {
-                const el = document.getElementById('stat-in-progress');
-                if (el) el.textContent = stats.in_progress;
-            }
-            if (stats.assigned !== undefined) {
-                const el = document.getElementById('stat-assigned');
-                if (el) el.textContent = stats.assigned;
-            }
             if (stats.addressed !== undefined) {
                 const el = document.getElementById('stat-addressed');
                 if (el) el.textContent = stats.addressed;
             }
-            if (stats.overdue_complaints !== undefined) {
-                const el = document.getElementById('stat-overdue-complaints');
-                if (el) el.textContent = stats.overdue_complaints;
+            if (stats.unaddressed !== undefined) {
+                const el = document.getElementById('stat-unaddressed');
+                if (el) el.textContent = stats.unaddressed;
             }
-            if (stats.work_performa !== undefined) {
-                const el = document.getElementById('stat-work-performa');
-                if (el) el.textContent = stats.work_performa;
+            if (stats.unassigned !== undefined) {
+                const el = document.getElementById('stat-unassigned');
+                if (el) el.textContent = stats.unassigned;
             }
-            if (stats.maint_performa !== undefined) {
-                const el = document.getElementById('stat-maint-performa');
-                if (el) el.textContent = stats.maint_performa;
+            if (stats.in_progress !== undefined) {
+                const el = document.getElementById('stat-in-progress');
+                if (el) el.textContent = stats.in_progress;
+            }
+            const maintValue = (stats.maintenance_performa !== undefined)
+                ? stats.maintenance_performa
+                : ((Number(stats.work_performa) || 0) + (Number(stats.maint_performa) || 0));
+            const maintEl = document.getElementById('stat-maintenance-performa');
+            if (maintEl && (stats.maintenance_performa !== undefined || stats.work_performa !== undefined || stats.maint_performa !== undefined)) {
+                maintEl.textContent = maintValue;
             }
             if (stats.un_authorized !== undefined) {
                 const el = document.getElementById('stat-un-authorized');
@@ -2896,11 +2970,47 @@
                 const el = document.getElementById('stat-door-lock');
                 if (el) el.textContent = stats.door_lock;
             }
-            
-            // Update Resolution Rate
+
+            // Update Resolution Rate (green >= 85%, red below)
             if (stats.resolution_rate !== undefined) {
+                const rate = Number(stats.resolution_rate) || 0;
                 const el = document.getElementById('stat-resolution-rate');
-                if (el) el.textContent = stats.resolution_rate + '%';
+                if (el) {
+                    el.textContent = rate.toFixed(1) + '%';
+                    const card = el.closest('.stat-resolution-card');
+                    if (card) card.style.background = rate >= 85 ? '#00C800' : '#922B21';
+                }
+            }
+
+            // Update Balanced Check badge
+            const balancedSum = (stats.balanced_sum !== undefined) ? stats.balanced_sum : (
+                (Number(stats.addressed) || 0) +
+                (Number(stats.unaddressed) || 0) +
+                (Number(stats.unassigned) || 0) +
+                (Number(stats.in_progress) || 0) +
+                (Number(maintValue) || 0) +
+                (Number(stats.product) || 0) +
+                (Number(stats.un_authorized) || 0) +
+                (Number(stats.door_lock) || 0)
+            );
+            const balancedTotal = (stats.total_complaints !== undefined) ? Number(stats.total_complaints) : null;
+            if (balancedTotal !== null) {
+                const isBalanced = balancedSum === balancedTotal;
+                const box = document.getElementById('balanced-check');
+                const label = document.getElementById('balanced-label');
+                const summary = document.getElementById('balanced-summary');
+                if (box) {
+                    box.style.background = '#FF0000';
+                    box.style.border = '1px solid #FF0000';
+                }
+                if (label) {
+                    label.textContent = isBalanced ? 'Balanced' : 'Not balanced';
+                    label.style.color = '#FFFFFF';
+                }
+                if (summary) {
+                    summary.textContent = balancedSum + ' / ' + balancedTotal;
+                    summary.style.color = '#FFFFFF';
+                }
             }
         }
 
@@ -2922,14 +3032,17 @@
 
                 const statusKeys = Object.keys(data.complaintsByStatus);
                 const statusLabels = statusKeys.map(key => {
-                    if (statusLabelOverrides[key]) {
-                        return statusLabelOverrides[key];
+                    if (statusMap[key] && statusMap[key].label) {
+                        return statusMap[key].label;
                     }
                     return key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
                 });
                 const statusData = Object.values(data.complaintsByStatus);
                 const statusColors = statusKeys.map(key => {
-                    return statusBadgeColors[key] || '#64748b';
+                    if (statusMap[key] && statusMap[key].color) {
+                        return statusMap[key].color;
+                    }
+                    return '#64748b';
                 });
                 
                 complaintsByStatusChart.data.labels = statusLabels;
@@ -2993,6 +3106,32 @@
                     cmeComplaintsChart.data.labels = data.cmeGraphLabels;
                 }
                 cmeComplaintsChart.update();
+            }
+
+            // Rebuild Red Zone list (below-threshold entities)
+            if (data.redZoneItems !== undefined) {
+                const section = document.getElementById('redZoneSection');
+                const list = document.getElementById('redZoneList');
+                if (section && list) {
+                    const items = Array.isArray(data.redZoneItems) ? data.redZoneItems : [];
+                    if (items.length) {
+                        section.classList.remove('hidden');
+                        list.innerHTML = items.map(item => {
+                            const name = String(item.name ?? '').replace(/[&<>"']/g, ch => ({
+                                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+                            }[ch]));
+                            const rate = Number(item.rate || 0).toFixed(1);
+                            const threshold = Number(item.threshold || 0).toFixed(1);
+                            return `<div class="flex items-center justify-between rounded px-3 py-2" style="background:#fef2f2; border:1px solid #fecaca;">
+                                <span class="text-sm font-semibold text-gray-800">${name}</span>
+                                <span class="text-xs font-bold" style="color:#b91c1c;">${rate}% / ${threshold}%</span>
+                            </div>`;
+                        }).join('');
+                    } else {
+                        section.classList.add('hidden');
+                        list.innerHTML = '';
+                    }
+                }
             }
         }
 

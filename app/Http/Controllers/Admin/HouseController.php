@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\House;
+use App\Models\Complaint;
 use App\Models\City;
 use App\Models\Sector;
 use App\Models\Office;
@@ -970,6 +971,39 @@ class HouseController extends Controller
         }
 
         return $sectors->first()->id ?? null;
+    }
+
+    /**
+     * Return previous complaints linked to a house (read-only).
+     */
+    public function complaints(Request $request, House $house)
+    {
+        $accessible = House::where('id', $house->id)->where('status', 1);
+        $this->filterHousesByLocation($accessible, Auth::user());
+
+        if (! $accessible->exists()) {
+            abort(403, 'This house is outside your access scope.');
+        }
+
+        $complaints = Complaint::with(['category', 'complaintTitle', 'assignedEmployee'])
+            ->where('house_id', $house->id)
+            ->orderByDesc('created_at')
+            ->limit(20)
+            ->get()
+            ->map(function (Complaint $complaint) {
+                return [
+                    'id' => $complaint->id,
+                    'ticket' => $complaint->ticket_number,
+                    'title' => $complaint->complaintTitle->title ?? $complaint->category->name ?? 'Complaint',
+                    'category' => $complaint->category->name ?? '',
+                    'status' => $complaint->status_display,
+                    'employee' => $complaint->assignedEmployee->name ?? '',
+                    'date' => $complaint->created_at?->format('d M Y'),
+                    'url' => route('admin.complaints.show', $complaint->id),
+                ];
+            });
+
+        return response()->json(['complaints' => $complaints]);
     }
 
     /**

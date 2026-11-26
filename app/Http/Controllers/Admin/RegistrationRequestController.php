@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Cme;
 use App\Models\FrontendUser;
+use App\Models\House;
 use App\Models\RegistrationRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -100,8 +101,17 @@ class RegistrationRequestController extends Controller
             ->orderBy('name')
             ->get();
 
+        $approvalHouseId = null;
+        if ($registration_request->house_no) {
+            $approvalHouseId = House::where('house_no', $registration_request->house_no)
+                ->when($registration_request->city_id, fn ($q) => $q->where('city_id', $registration_request->city_id))
+                ->when($registration_request->sector_id, fn ($q) => $q->where('sector_id', $registration_request->sector_id))
+                ->value('id');
+        }
+
         return view('admin.registration-requests.show', [
             'registration' => $registration_request,
+            'approvalHouseId' => $approvalHouseId,
             'cmes' => $cmes,
             'offices' => \App\Models\Office::where('status', 1)->orderBy('office_name')->get(),
             'units' => \App\Models\HouseUnit::withTrashed()
@@ -167,7 +177,7 @@ class RegistrationRequestController extends Controller
             'p_no' => $validated['p_no'] ?? null,
             'rank' => $validated['rank'] ?? null,
             'unit_name' => $validated['unit_name'] ?? null,
-            'house_no' => $validated['house_no'] ?? null,
+            'house_no' => $validated['house_no'] ?? $registration_request->house_no,
             'city_id' => $validated['city_id'] ?? null,
             'sector_id' => $validated['sector_id'] ?? null,
             'office_id' => $validated['office_id'] ?? null,
@@ -207,12 +217,23 @@ class RegistrationRequestController extends Controller
             'p_no' => ['nullable', 'string', 'max:30'],
             'rank' => ['nullable', 'string', 'max:50'],
             'unit_name' => ['nullable', 'string', 'max:100'],
+            'house_id' => ['nullable', 'exists:houses,id'],
             'house_no' => ['nullable', 'string', 'max:150'],
             'city_id' => ['nullable', 'exists:cities,id'],
             'sector_id' => ['nullable', 'exists:sectors,id'],
             'office_id' => ['nullable', 'exists:offices,id'],
             'unit_id' => ['nullable', 'exists:house_units,id'],
         ]);
+
+        if (! empty($assignment['house_id'])) {
+            $house = House::find($assignment['house_id']);
+            if ($house) {
+                $assignment['house_no'] = $house->house_no;
+                $assignment['city_id'] = $assignment['city_id'] ?: $house->city_id;
+                $assignment['sector_id'] = $assignment['sector_id'] ?: $house->sector_id;
+                $assignment['office_id'] = $assignment['office_id'] ?? $house->office_id;
+            }
+        }
 
         $unit = null;
         if (! empty($assignment['unit_id'])) {

@@ -154,9 +154,24 @@
                 @endforeach
               </select>
             </div>
+            @php($selectedApprovalHouse = old('house_id', $approvalHouseId))
             <div class="mb-2">
               <label class="form-label text-light small">House No</label>
-              <input type="text" name="house_no" class="form-control" value="{{ old('house_no', $registration->house_no) }}">
+              <select id="approvalHouseId" name="house_id" class="form-select">
+                <option value="">Select existing house</option>
+                @if($selectedApprovalHouse)
+                  <option value="{{ $selectedApprovalHouse }}" selected>
+                    {{ $registration->house_no ?: ('House #' . $selectedApprovalHouse) }}
+                  </option>
+                @endif
+              </select>
+            </div>
+            <div id="pastComplaintsPanel" class="mb-3" style="display:none;">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="text-light small fw-semibold">Past complaints for this house</span>
+                <span id="pastComplaintsCount" class="badge bg-secondary">0</span>
+              </div>
+              <div id="pastComplaintsList" class="small"></div>
             </div>
             <div class="mb-3">
               <label class="form-label text-light small">Existing Unit (optional)</label>
@@ -239,10 +254,6 @@
             <div class="col-md-6">
               <label class="form-label text-light small">Unit Name</label>
               <input type="text" name="unit_name" class="form-control" value="{{ old('unit_name', $registration->unit_name) }}">
-            </div>
-            <div class="col-md-6">
-              <label class="form-label text-light small">House No</label>
-              <input type="text" name="house_no" class="form-control" value="{{ old('house_no', $registration->house_no) }}">
             </div>
             <div class="col-md-6">
               <label class="form-label text-light small">Complaint Office</label>
@@ -347,7 +358,122 @@
   </div>
 @endsection
 
+@push('styles')
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" integrity="sha384-OXVF05DQEe311p6ohU11NwlnX08FzMCsyoXzGOaL+83dKAb3qS17yZJxESl8YrJQ" crossorigin="anonymous" />
+<style>
+  .select2-container--default .select2-selection--single {
+    background-color: #ffffff;
+    border: 1px solid #ced4da;
+    border-radius: 0.375rem;
+    height: 38px;
+  }
+  .select2-container--default .select2-selection--single .select2-selection__rendered {
+    color: #495057;
+    line-height: 36px;
+    padding-left: 12px;
+  }
+  .select2-container--default .select2-selection--single .select2-selection__arrow { height: 36px; }
+  .select2-dropdown { background-color: #ffffff; color: #495057; z-index: 9999; }
+  .select2-search--dropdown .select2-search__field {
+    background-color: #ffffff;
+    border: 1px solid #ced4da;
+    color: #495057;
+    border-radius: 4px;
+  }
+  #pastComplaintsList .list-group-item { border-color: rgba(255,255,255,0.08); }
+</style>
+@endpush
+
 @push('scripts')
+<script src="{{ asset('js/jquery.min.js') }}"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js" integrity="sha384-d3UHjPdzJkZuk5H3qKYMLRyWLAQBJbby2yr2Q58hXXtAGF8RSNO9jpLDlKKPv5v3" crossorigin="anonymous"></script>
+<script>
+  $(function () {
+    const $house = $('#approvalHouseId');
+    if (!$house.length || !$.fn.select2) return;
+
+    const approvalForm = document.querySelector('form[action*="/approve"]');
+    const citySelect = approvalForm ? approvalForm.querySelector('select[name="city_id"]') : null;
+    const sectorSelect = approvalForm ? approvalForm.querySelector('select[name="sector_id"]') : null;
+    const panel = document.getElementById('pastComplaintsPanel');
+    const list = document.getElementById('pastComplaintsList');
+    const count = document.getElementById('pastComplaintsCount');
+    const complaintsUrl = '{{ route('admin.houses.complaints', '__HOUSE_ID__') }}';
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, function (c) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[c];
+      });
+    }
+
+    function renderComplaints(items) {
+      if (!items.length) {
+        list.innerHTML = '<div class="text-muted">No previous complaints found.</div>';
+        return;
+      }
+      list.innerHTML = '<div class="list-group list-group-flush">' + items.map(function (item) {
+        return '<a href="' + escapeHtml(item.url) + '" class="list-group-item list-group-item-action bg-transparent text-light py-1 px-0 d-flex justify-content-between gap-2">' +
+          '<span>' + escapeHtml(item.title) + '<small class="d-block text-muted">' + escapeHtml(item.ticket) + ' &middot; ' + escapeHtml(item.category) + '</small></span>' +
+          '<span class="text-muted small text-end">' + escapeHtml(item.date) + '<br>' + escapeHtml(item.status) + '</span>' +
+        '</a>';
+      }).join('') + '</div>';
+    }
+
+    function loadPastComplaints(houseId) {
+      if (!houseId) {
+        panel.style.display = 'none';
+        list.innerHTML = '';
+        count.textContent = '0';
+        return;
+      }
+      fetch(complaintsUrl.replace('__HOUSE_ID__', encodeURIComponent(houseId)), {
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+      })
+      .then(function (res) { return res.ok ? res.json() : Promise.reject(res); })
+      .then(function (data) {
+        const items = (data && data.complaints) ? data.complaints : [];
+        panel.style.display = '';
+        count.textContent = items.length;
+        renderComplaints(items);
+      })
+      .catch(function () {
+        panel.style.display = '';
+        count.textContent = '0';
+        list.innerHTML = '<div class="text-danger">Could not load past complaints.</div>';
+      });
+    }
+
+    $house.select2({
+      placeholder: 'Type House No. or Search...',
+      allowClear: true,
+      width: '100%',
+      ajax: {
+        url: '{{ route('admin.houses.search') }}',
+        dataType: 'json',
+        delay: 250,
+        data: function (params) {
+          return {
+            q: params.term,
+            city_id: citySelect ? citySelect.value : '',
+            sector_id: sectorSelect ? sectorSelect.value : ''
+          };
+        },
+        processResults: function (data) { return { results: data.results || [] }; },
+        cache: true
+      },
+      minimumInputLength: 0
+    });
+
+    $house.on('select2:select select2:change', function () {
+      loadPastComplaints($house.val());
+    });
+    $house.on('select2:clear', function () {
+      loadPastComplaints('');
+    });
+
+    loadPastComplaints($house.val());
+  });
+</script>
 <script>
   document.addEventListener('DOMContentLoaded', function () {
     const cmeSelect = document.getElementById('editCme');
