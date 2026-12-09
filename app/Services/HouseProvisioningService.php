@@ -54,17 +54,14 @@ class HouseProvisioningService
         }
 
         if (! $unit && $registration->house_no && $registration->city_id && $registration->sector_id) {
-            $unit = HouseUnit::firstOrCreate(
-                [
-                    'house_no' => $registration->house_no,
-                    'city_id' => $registration->city_id,
-                    'sector_id' => $registration->sector_id,
-                ],
-                [
-                    'office_id' => $registration->office_id,
-                    'is_occupied' => true,
-                ]
-            );
+            // Never invent master data: a unit must already exist in House
+            // Management. If it is missing the resident is still provisioned,
+            // but without a physical unit until the office allocates one.
+            $unit = HouseUnit::withTrashed()
+                ->where('house_no', $registration->house_no)
+                ->where('city_id', $registration->city_id)
+                ->where('sector_id', $registration->sector_id)
+                ->first();
         }
 
         if (! $house) {

@@ -267,11 +267,6 @@
           </div>
 
           <div class="reg-field">
-            <label for="email">Email Address</label>
-            <input type="email" id="email" name="email" value="{{ old('email') }}" maxlength="150" required>
-          </div>
-
-          <div class="reg-field span-2">
             <label for="phone">Phone Number</label>
             <input type="tel" id="phone" name="phone" value="{{ old('phone') }}" minlength="11" maxlength="20" required>
           </div>

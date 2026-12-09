@@ -947,6 +947,7 @@ class ComplaintController extends Controller
         }
 
         // Log status changes
+        $statusNotified = false;
         if ($oldStatus !== $request->status) {
             $currentEmployee = Employee::first();
             if ($currentEmployee) {
@@ -962,7 +963,9 @@ class ComplaintController extends Controller
             // Send Notification to the House (User) for status change
             if ($complaint->house) {
                 try {
-                    $complaint->house->notify(new \App\Notifications\ComplaintStatusUpdated($complaint, $request->status));
+                    $changeRemarks = $request->input('remarks') ?: $request->input('notes');
+                    $complaint->house->notify(new \App\Notifications\ComplaintStatusUpdated($complaint, $request->status, $changeRemarks));
+                    $statusNotified = true;
                 } catch (\Exception $e) {
                     Log::error('Notification Failed in update(): ' . $e->getMessage());
                 }
@@ -987,10 +990,16 @@ class ComplaintController extends Controller
             }
 
             // Send Notification to the House (User) for assignment
-            if ($complaint->house) {
+            if ($complaint->house && ! $statusNotified) {
                 try {
-                    $status = $request->assigned_employee_id ? 'in_progress' : 'unassigned';
-                    $complaint->house->notify(new \App\Notifications\ComplaintStatusUpdated($complaint, $status));
+                    $assignmentStatus = $request->assigned_employee_id ? 'in_progress' : 'unassigned';
+                    $assignmentEvent = $request->assigned_employee_id ? 'assigned' : 'status';
+                    $complaint->house->notify(new \App\Notifications\ComplaintStatusUpdated(
+                        $complaint,
+                        $assignmentStatus,
+                        $assignmentNote,
+                        $assignmentEvent
+                    ));
                 } catch (\Exception $e) {
                     Log::error('Notification Failed in update() assignment: ' . $e->getMessage());
                 }
@@ -1077,7 +1086,7 @@ class ComplaintController extends Controller
         // Send Notification to the House (User)
         if ($complaint->house) {
             try {
-                $complaint->house->notify(new \App\Notifications\ComplaintStatusUpdated($complaint, 'in_progress'));
+                $complaint->house->notify(new \App\Notifications\ComplaintStatusUpdated($complaint, 'in_progress', $request->notes ?? null, 'assigned'));
             } catch (\Exception $e) {
                 Log::error('Notification Failed in assign(): ' . $e->getMessage());
             }
@@ -1187,7 +1196,7 @@ class ComplaintController extends Controller
         $house = $complaint->house;
         if ($house) {
             try {
-                $house->notify(new \App\Notifications\ComplaintStatusUpdated($complaint, $request->status));
+                $house->notify(new \App\Notifications\ComplaintStatusUpdated($complaint, $request->status, $remarks));
             } catch (\Exception $e) {
                 // Log error but don't fail the written request
                 \Illuminate\Support\Facades\Log::error('Notification Failed: ' . $e->getMessage());

@@ -37,7 +37,6 @@ class AuthController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'username' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:150'],
             'phone' => ['required', 'string', 'min:11', 'max:20'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'cme_id' => ['nullable', 'exists:cmes,id'],
@@ -53,17 +52,10 @@ class AuthController extends Controller
             return back()->withErrors(['username' => 'This username is already in use.'])->withInput();
         }
 
-        $emailTaken = FrontendUser::where('email', $validated['email'])->exists()
-            || User::where('email', $validated['email'])->exists();
-
-        if ($emailTaken) {
-            return back()->withErrors(['email' => 'This email is already registered.'])->withInput();
-        }
-
         $pendingExists = RegistrationRequest::where('status', 'pending')
             ->where(function ($q) use ($validated) {
                 $q->where('username', $validated['username'])
-                    ->orWhere('email', $validated['email']);
+                    ->orWhere('phone', $validated['phone']);
             })->exists();
 
         if ($pendingExists) {
@@ -73,7 +65,6 @@ class AuthController extends Controller
         $registration = RegistrationRequest::create([
             'name' => $validated['name'],
             'username' => $validated['username'],
-            'email' => $validated['email'],
             'phone' => $validated['phone'],
             'password' => $validated['password'],
             'preferred_cme_ids' => !empty($validated['cme_id']) ? [(int) $validated['cme_id']] : [],
@@ -106,7 +97,7 @@ class AuthController extends Controller
 
         if ($lookup !== '') {
             $registration = RegistrationRequest::where('username', $lookup)
-                ->orWhere('email', $lookup)
+                ->orWhere('phone', $lookup)
                 ->latest()
                 ->first();
 

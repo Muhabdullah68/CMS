@@ -35,7 +35,7 @@ class ManualTokenAuth
         }
         
         // Load house with only required columns (including password for verification)
-        $house = House::select('id', 'username', 'password', 'house_no', 'name', 'phone', 'city_id', 'sector_id', 'address', 'status', 'password_updated_at')
+        $house = House::select('id', 'username', 'password', 'house_no', 'name', 'phone', 'city_id', 'sector_id', 'current_unit_id', 'address', 'status', 'password_updated_at')
             ->find($personalAccessToken->tokenable_id);
         
         if (!$house) {

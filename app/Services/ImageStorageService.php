@@ -5,13 +5,16 @@ namespace App\Services;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 class ImageStorageService
 {
-    public const DISK_PRIMARY = 's3';
+    public const DISK_PRIMARY = 'local';
 
-    public const DISK_FALLBACK = 'public';
+    public const DISK_LEGACY_PUBLIC = 'public';
+
+    public const TEMPORARY_URL_MINUTES = 10;
 
     public const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -29,8 +32,8 @@ class ImageStorageService
     /**
      * Store an uploaded file and return its metadata.
      *
-     * Never throws: on any failure it falls back to local disk, and if even
-     * that fails it returns a null path so the caller can continue.
+     * Never throws. Failed writes return a null path so the caller can report
+     * that the attachment was not stored.
      *
      * @return array{url: ?string, path: ?string, provider: string, original_name: string, mime: ?string, size: int, error: ?string}
      */
@@ -57,23 +60,19 @@ class ImageStorageService
 
         $path = $this->buildPath($directory, $extension);
 
-        // Try the primary (self-hosted S3) disk first.
+        // The local disk is rooted at storage/app/private and is not web-served.
         try {
             $stream = fopen($file->getRealPath(), 'r');
             $ok = Storage::disk(self::DISK_PRIMARY)->writeStream($path, $stream, [
-                'ContentType' => $mime,
-                'ACL' => 'public-read',
+                'visibility' => 'private',
             ]);
-            if (is_resource($stream)) {
-                fclose($stream);
-            }
 
             if ($ok === false) {
-                throw new \RuntimeException('Primary disk writeStream() returned false');
+                throw new \RuntimeException('Private disk writeStream() returned false');
             }
 
             return [
-                'url' => Storage::disk(self::DISK_PRIMARY)->url($path),
+                'url' => null,
                 'path' => $path,
                 'provider' => self::DISK_PRIMARY,
                 'original_name' => $originalName,
@@ -82,40 +81,61 @@ class ImageStorageService
                 'error' => null,
             ];
         } catch (\Throwable $e) {
-            Log::warning('Primary storage failed, using fallback disk', [
+            Log::error('Private attachment storage failed', [
                 'disk' => self::DISK_PRIMARY,
                 'error' => $e->getMessage(),
             ]);
+        } finally {
+            if (isset($stream) && is_resource($stream)) {
+                fclose($stream);
+            }
         }
 
-        // Fallback to local public disk.
-        try {
-            Storage::disk(self::DISK_FALLBACK)->put($path, file_get_contents($file->getRealPath()));
+        return [
+            'url' => null,
+            'path' => null,
+            'provider' => 'none',
+            'original_name' => $originalName,
+            'mime' => $mime,
+            'size' => $size,
+            'error' => 'storage_failed',
+        ];
+    }
 
-            return [
-                'url' => Storage::disk(self::DISK_FALLBACK)->url($path),
-                'path' => $path,
-                'provider' => self::DISK_FALLBACK,
-                'original_name' => $originalName,
-                'mime' => $mime,
-                'size' => $size,
-                'error' => null,
-            ];
-        } catch (\Throwable $e) {
-            Log::error('Fallback storage also failed; attachment dropped', [
-                'error' => $e->getMessage(),
-            ]);
+    /**
+     * Create a short-lived bearer URL after the caller has authorized access.
+     */
+    public function temporaryUrl(int $attachmentId): string
+    {
+        return URL::temporarySignedRoute(
+            'attachments.download',
+            now()->addMinutes(self::TEMPORARY_URL_MINUTES),
+            ['attachment' => $attachmentId],
+        );
+    }
 
-            return [
-                'url' => null,
-                'path' => null,
-                'provider' => 'none',
-                'original_name' => $originalName,
-                'mime' => $mime,
-                'size' => $size,
-                'error' => 'storage_failed',
-            ];
+    /**
+     * Check for a stored file without creating a public storage URL.
+     */
+    public function exists(?string $path, ?string $provider = null): bool
+    {
+        if (empty($path)) {
+            return false;
         }
+
+        $disks = $provider ? [$provider] : [self::DISK_PRIMARY, self::DISK_LEGACY_PUBLIC, 's3'];
+
+        foreach ($disks as $disk) {
+            try {
+                if (Storage::disk($disk)->exists($path)) {
+                    return true;
+                }
+            } catch (\Throwable $e) {
+                // Continue probing legacy disks when no provider was recorded.
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -127,7 +147,7 @@ class ImageStorageService
             return false;
         }
 
-        $providers = $provider ? [$provider] : [self::DISK_PRIMARY, self::DISK_FALLBACK];
+        $providers = $provider ? [$provider] : [self::DISK_PRIMARY, self::DISK_LEGACY_PUBLIC, 's3'];
 
         foreach ($providers as $disk) {
             try {
@@ -142,42 +162,6 @@ class ImageStorageService
         }
 
         return false;
-    }
-
-    /**
-     * Resolve a URL for a stored path.
-     *
-     * When a provider is supplied (the value persisted with the attachment) we
-     * trust it and build the URL directly, because some S3-compatible backends
-     * (e.g. RustFS) do not reliably answer HeadObject/exists().
-     */
-    public function url(?string $path, ?string $provider = null): ?string
-    {
-        if (empty($path)) {
-            return null;
-        }
-
-        if ($provider) {
-            try {
-                return Storage::disk($provider)->url($path);
-            } catch (\Throwable $e) {
-                // fall through to probing both disks
-            }
-        }
-
-        $providers = [self::DISK_PRIMARY, self::DISK_FALLBACK];
-
-        foreach ($providers as $disk) {
-            try {
-                if (Storage::disk($disk)->exists($path)) {
-                    return Storage::disk($disk)->url($path);
-                }
-            } catch (\Throwable $e) {
-                // ignore and try next
-            }
-        }
-
-        return null;
     }
 
     protected function validate(?string $mime, string $extension, int $size): ?string

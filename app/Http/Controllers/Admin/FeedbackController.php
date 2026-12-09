@@ -67,6 +67,15 @@ class FeedbackController extends Controller
      */
     public function create(Complaint $complaint)
     {
+        // The office must never overwrite feedback that a resident submitted.
+        if ($this->hasResidentFeedback($complaint)) {
+            $message = 'The resident already submitted feedback for this complaint; it cannot be changed by the office.';
+            if (request()->ajax() || request()->wantsJson() || request()->has('modal')) {
+                return response()->json(['error' => $message], 403)->header('Vary', 'X-Requested-With');
+            }
+            return redirect()->back()->with('error', $message);
+        }
+
         // Check if feedback already exists
         if ($complaint->feedback) {
             if (request()->ajax() || request()->wantsJson() || request()->has('modal')) {
@@ -101,6 +110,12 @@ class FeedbackController extends Controller
      */
     public function store(Request $request, Complaint $complaint)
     {
+        // The office must never overwrite feedback that a resident submitted.
+        if ($this->hasResidentFeedback($complaint)) {
+            return redirect()->back()
+                ->with('error', 'The resident already submitted feedback for this complaint; it cannot be changed by the office.');
+        }
+
         // Check if feedback already exists
         if ($complaint->feedback) {
             return redirect()->back()
@@ -253,7 +268,19 @@ class FeedbackController extends Controller
             return redirect()->back()
                 ->with('error', 'Only Garrison Engineer (GE) can update feedback.');
         }
-        
+
+        // Resident feedback is final and cannot be edited by the office.
+        if ($feedback->submitted_via === 'app') {
+            $message = 'Resident feedback is final and cannot be edited by the office.';
+            if (request()->ajax() || request()->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $message
+                ], 403)->header('Vary', 'X-Requested-With');
+            }
+            return redirect()->back()->with('error', $message);
+        }
+
         $validator = Validator::make($request->all(), [
             'overall_rating' => 'required|in:excellent,good,satisfied,fair,poor',
             'rating_score' => 'nullable|integer|min:1|max:5',
@@ -340,6 +367,17 @@ class FeedbackController extends Controller
             return redirect()->back()
                 ->with('error', 'Failed to delete feedback: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Whether the resident already submitted feedback for this complaint.
+     */
+    private function hasResidentFeedback(Complaint $complaint): bool
+    {
+        return ComplaintFeedback::where('complaint_id', $complaint->id)
+            ->where('submitted_via', 'app')
+            ->whereNull('deleted_at')
+            ->exists();
     }
 
     /**

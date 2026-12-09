@@ -8,6 +8,8 @@ use App\Models\FrontendUser;
 use App\Models\House;
 use App\Services\HouseProvisioningService;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Log;
 use App\Models\LoginHistory;
@@ -29,8 +31,23 @@ class HouseAuthController extends Controller
         if ($login === '') {
             return response()->json([
                 'success' => false,
-                'message' => 'A mobile number is required.',
+                'message' => 'Your official mobile number is required.',
             ], 422);
+        }
+
+        // Five incorrect attempts for the same official number from the same
+        // network are followed by a 15 second cooldown. Successful sign-ins
+        // clear the counter so a resident is never locked out for using the
+        // app normally. Failures are remembered for 15 minutes so a slow
+        // connection cannot make the counter lapse before the fifth attempt.
+        $throttleKey = 'house-login:' . Str::lower($login) . '|' . $request->ip();
+
+        if ($this->cooldownActive($throttleKey)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Too many incorrect attempts. For your security, please wait 15 seconds and try again.',
+                'retry_after' => $this->cooldownRemaining($throttleKey),
+            ], 429);
         }
 
         // Mobile number is the primary login. Username/phone/cnic are kept for
@@ -80,17 +97,11 @@ class HouseAuthController extends Controller
         }
 
         if (! $house || ! HouseProvisioningService::hasUsablePassword($house->password)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Invalid credentials',
-            ], 401);
+            return $this->failedLoginResponse($throttleKey);
         }
 
         if (! Hash::check($request->password, $house->password)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Invalid credentials',
-            ], 401);
+            return $this->failedLoginResponse($throttleKey);
         }
 
         if ($house->deleted_at !== null) {
@@ -115,6 +126,10 @@ class HouseAuthController extends Controller
                 'registration_no' => $house->registration_no,
             ], 403);
         }
+
+        // Credentials are valid: forget this number's failed attempts.
+        RateLimiter::clear($this->failureKey($throttleKey));
+        RateLimiter::clear($this->lockKey($throttleKey));
 
         if ($request->filled('fcm_token')) {
             $house->fcm_token = $request->fcm_token;
@@ -232,44 +247,18 @@ class HouseAuthController extends Controller
     }
 
     /**
-     * POST /house/profile — update the editable parts of the profile.
+     * POST /house/profile — profile details are read-only in the app.
+     *
+     * The complaint office owns the master record (name, official numbers and
+     * unit allocation), so the app must never change it. Residents can still
+     * change their password through /house/change-password.
      */
     public function updateProfile(Request $request)
     {
-        $house = $this->resolveHouse($request);
-
-        if (! $house) {
-            return response()->json(['success' => false, 'message' => 'Unauthorized'], 401);
-        }
-
-        $validated = $request->validate([
-            'name' => 'nullable|string|max:150',
-            'phone' => ['nullable', 'string', 'regex:/^[0-9]{11}$/'],
-            'address' => 'nullable|string|max:500',
-        ]);
-
-        // Only apply the fields that were actually provided so a partial
-        // payload never wipes existing values.
-        foreach (['name', 'phone', 'address'] as $field) {
-            if ($request->has($field)) {
-                $house->{$field} = $validated[$field] ?? null;
-            }
-        }
-
-        $house->save();
-
         return response()->json([
-            'success' => true,
-            'message' => 'Profile updated successfully',
-            'user' => [
-                'id' => $house->id,
-                'username' => $house->username,
-                'house_no' => $house->house_no,
-                'name' => $house->name,
-                'phone' => $house->phone,
-                'address' => $house->address,
-            ],
-        ]);
+            'success' => false,
+            'message' => 'Profile details can only be changed by the complaint office.',
+        ], 403);
     }
 
     /**
@@ -288,7 +277,7 @@ class HouseAuthController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 401);
         }
 
-        $base = \App\Models\Complaint::where('house_id', $house->id);
+        $base = $this->complaintHistoryQuery($house);
 
         $total = (clone $base)->count();
         $open = (clone $base)->whereNotIn('status', [\App\Models\Complaint::STATUS_RESOLVED])->count();
@@ -341,31 +330,43 @@ class HouseAuthController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 401);
         }
 
-        $house->loadMissing(['city:id,name,cme_id', 'sector:id,name']);
+        $house->loadMissing([
+            'city:id,name,cme_id',
+            'sector:id,name',
+            'office:id,office_name,cme_id',
+            'currentUnit:id,house_no,office_id',
+            'currentUnit.office:id,office_name,cme_id',
+        ]);
 
-        $cmeName = null;
-        if ($house->city && $house->city->cme_id) {
-            $cmeName = \Illuminate\Support\Facades\DB::table('cmes')
-                ->where('id', $house->city->cme_id)
-                ->value('name');
-        }
+        $office = $house->office ?: $house->currentUnit?->office;
+        $cmeId = $house->city?->cme_id ?: $office?->cme_id;
+        $cmeName = $cmeId
+            ? \Illuminate\Support\Facades\DB::table('cmes')->where('id', $cmeId)->value('name')
+            : null;
 
         return response()->json([
             'success' => true,
             'data' => [
                 'id' => $house->id,
                 'house_no' => $house->house_no,
+                'unit_no' => $house->currentUnit?->house_no ?: $house->house_no,
+                'unit_id' => $house->current_unit_id,
                 'name' => $house->name,
-                'phone' => $house->phone,
+                'phone' => $house->mobile_primary ?: $house->phone,
                 'address' => $house->address,
                 'type' => $house->type,
                 'status' => (int) $house->status,
                 'city_id' => $house->city_id,
                 'city_name' => $house->city->name ?? null,
+                'ge_name' => $house->city->name ?? null,
                 'sector_id' => $house->sector_id,
                 'sector_name' => $house->sector->name ?? null,
+                'office_id' => $office?->id,
+                'office_name' => $office?->office_name,
                 'cme_name' => $cmeName,
-                'complaints_total' => \App\Models\Complaint::where('house_id', $house->id)->count(),
+                // Complaint history follows the physical unit, so a new
+                // resident sees what happened in the same house before.
+                'complaints_total' => $this->complaintHistoryQuery($house)->count(),
             ],
         ]);
     }
@@ -417,6 +418,95 @@ class HouseAuthController extends Controller
             'success' => true,
             'message' => 'Push token cleared',
         ]);
+    }
+
+    /**
+     * Count one failed sign-in and return the matching response.
+     *
+     * The fifth consecutive failure immediately starts a full 15 second
+     * cooldown so the resident sees a clear reason instead of a generic error,
+     * regardless of how slowly the attempts arrived. The failure counter is
+     * then reset so another five tries are available after the cooldown.
+     */
+    private function failedLoginResponse(string $key): \Illuminate\Http\JsonResponse
+    {
+        $attempts = RateLimiter::hit($this->failureKey($key), 900);
+
+        if ($attempts >= 5) {
+            $this->startCooldown($key);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Too many incorrect attempts. For your security, please wait 15 seconds and try again.',
+                'retry_after' => $this->cooldownRemaining($key),
+            ], 429);
+        }
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Invalid credentials',
+            'attempts_remaining' => max(0, 5 - $attempts),
+        ], 401);
+    }
+
+    /** Key that remembers consecutive failures for this number and network. */
+    private function failureKey(string $key): string
+    {
+        return $key . ':failures';
+    }
+
+    /** Key that blocks sign-in while the short cooldown is running. */
+    private function lockKey(string $key): string
+    {
+        return $key . ':lock';
+    }
+
+    private function cooldownActive(string $key): bool
+    {
+        return RateLimiter::tooManyAttempts($this->lockKey($key), 1);
+    }
+
+    private function cooldownRemaining(string $key): int
+    {
+        return max(1, RateLimiter::availableIn($this->lockKey($key)));
+    }
+
+    /**
+     * Start the full 15 second cooldown and reset the failure count, so the
+     * resident gets five fresh attempts once the cooldown expires.
+     */
+    private function startCooldown(string $key): void
+    {
+        RateLimiter::clear($this->failureKey($key));
+        RateLimiter::hit($this->lockKey($key), 15);
+    }
+
+    /**
+     * Complaints that belong to this physical house/unit.
+     *
+     * Mirrors the scope used by the complaint list so the property card and
+     * the dashboard always agree, including previous residents' complaints.
+     */
+    private function complaintHistoryQuery(House $house): \Illuminate\Database\Eloquent\Builder
+    {
+        $unitId = $house->current_unit_id;
+
+        return \App\Models\Complaint::query()->where(function ($q) use ($house, $unitId) {
+            $q->where('house_id', $house->id);
+
+            if ($unitId) {
+                $q->orWhere('unit_id', $unitId);
+            }
+
+            $q->orWhere(function ($legacy) use ($house) {
+                $legacy->whereNull('unit_id')
+                    ->whereHas('house', function ($h) use ($house) {
+                        $h->where('house_no', $house->house_no)
+                          ->where('city_id', $house->city_id)
+                          ->where('sector_id', $house->sector_id);
+                    });
+            });
+        });
     }
 
     /**

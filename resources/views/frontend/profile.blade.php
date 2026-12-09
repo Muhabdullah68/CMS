@@ -277,49 +277,34 @@
                 </div>
                 <div>
                   <h6 class="mb-0 text-navy-primary font-weight-bold" style="font-weight: 700;">Account Information</h6>
-                  <p class="mb-0 text-muted small">Update your basic profile details</p>
+                  <p class="mb-0 text-muted small">Maintained by the complaint office</p>
                 </div>
               </div>
 
-              <form method="POST" action="{{ route('frontend.profile.update') }}">
-                @csrf
                 <div class="mb-3">
                   <label for="username" class="form-label">User Name</label>
-                  <input type="text" class="form-control @error('username') is-invalid @enderror" id="username"
-                    name="username" value="{{ old('username', $user->username) }}" required
-                    placeholder="Enter your username">
-                  @error('username')
-                    <span class="invalid-feedback" role="alert">
-                      <strong>{{ $message }}</strong>
-                    </span>
-                  @enderror
-                </div>
-                
-                <div class="mb-3">
-                  <label for="name" class="form-label">Full Name</label>
-                  <input type="text" class="form-control @error('name') is-invalid @enderror" id="name" name="name"
-                    value="{{ old('name', $user->name) }}" required placeholder="Enter your full name">
-                  @error('name')
-                    <span class="invalid-feedback" role="alert">
-                      <strong>{{ $message }}</strong>
-                    </span>
-                  @enderror
+                  <input type="text" class="form-control" id="username"
+                    value="{{ $user->username }}" readonly disabled>
                 </div>
 
+                <div class="mb-3">
+                  <label for="name" class="form-label">Full Name</label>
+                  <input type="text" class="form-control" id="name"
+                    value="{{ $user->name }}" readonly disabled>
+                </div>
 
                 <div class="mb-4">
                   <label for="phone" class="form-label">Phone Number</label>
-                  <input type="text" class="form-control @error('phone') is-invalid @enderror" id="phone" name="phone"
-                    value="{{ old('phone', $user->phone) }}" placeholder="Enter your phone number">
+                  <input type="text" class="form-control" id="phone"
+                    value="{{ $user->phone }}" readonly disabled>
                 </div>
 
-                <div class="d-grid mt-4">
-                  <button type="submit" class="btn btn-update">
-                    <i class="fas fa-save"></i> Update Profile
-                  </button>
+                <div class="alert alert-info mb-0" role="alert">
+                  <i class="fas fa-info-circle me-2"></i>
+                  Your name, username and phone number are maintained by the complaint office.
+                  Please contact the office if any detail needs to be corrected.
                 </div>
-              </form>
-            </div>
+              </div>
 
             <!-- Right Side: Security Settings -->
             <div class="col-lg-6">
@@ -377,30 +362,6 @@
 @push('scripts')
 <script>
   document.addEventListener('DOMContentLoaded', function() {
-    // Basic profile form validation
-    const profileForm = document.querySelector('form[action*="profile/update"]');
-    if (profileForm) {
-      profileForm.setAttribute('novalidate', '');
-      profileForm.addEventListener('submit', function(e) {
-        const errors = [];
-        const username = document.getElementById('username').value.trim();
-        const name = document.getElementById('name').value.trim();
-
-        if (!username) {
-          errors.push('User Name is required.');
-        }
-        if (!name) {
-          errors.push('Full Name is required.');
-        }
-
-        if (errors.length > 0) {
-          e.preventDefault();
-          alert("Validation Errors:\n\n- " + errors.join("\n- "));
-          return false;
-        }
-      });
-    }
-
     // Password form validation
     const passwordForm = document.querySelector('form[action*="change-password"]');
     if (passwordForm) {

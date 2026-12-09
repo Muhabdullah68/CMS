@@ -409,21 +409,16 @@ class HouseController extends Controller
         if (! empty($validated['to_unit_id'])) {
             $target = HouseUnit::withTrashed()->find($validated['to_unit_id']);
         } elseif (! empty($validated['to_house_no']) && ! empty($validated['to_city_id']) && ! empty($validated['to_sector_id'])) {
-            $target = HouseUnit::firstOrCreate(
-                [
-                    'house_no' => $validated['to_house_no'],
-                    'city_id' => $validated['to_city_id'],
-                    'sector_id' => $validated['to_sector_id'],
-                ],
-                [
-                    'office_id' => $validated['to_office_id'] ?? null,
-                    'is_occupied' => true,
-                ]
-            );
+            // Only units that already exist in House Management can be used.
+            $target = HouseUnit::withTrashed()
+                ->where('house_no', $validated['to_house_no'])
+                ->where('city_id', $validated['to_city_id'])
+                ->where('sector_id', $validated['to_sector_id'])
+                ->first();
         }
 
         if (! $target) {
-            return back()->with('error', 'Select an existing unit or provide city, node and house number.');
+            return back()->with('error', 'Select an existing unit from House Management.');
         }
 
         DB::transaction(function () use ($house, $target, $validated) {

@@ -1907,24 +1907,16 @@ class HomeController extends Controller
 
     /**
      * Update the user profile.
+     *
+     * Personal details (name, username, phone) are owned by the complaint
+     * office, so the profile page is read-only. Residents can still change
+     * their password through the separate password form.
      */
     public function updateProfile(Request $request)
     {
-        $user = Auth::guard('frontend')->user();
-
-        $request->validate([
-            'username' => 'required|string|max:255|unique:frontend_users,username,' . $user->id,
-            'name' => 'required|string|max:255',
-            'phone' => 'nullable|string|max:20',
-        ]);
-
-        $user->update([
-            'username' => $request->username,
-            'name' => $request->name,
-            'phone' => $request->phone,
-        ]);
-
-        return redirect()->route('frontend.profile')->with('success', 'Profile updated successfully.');
+        return redirect()
+            ->route('frontend.profile')
+            ->with('warning', 'Profile details can only be changed by the complaint office.');
     }
 
 

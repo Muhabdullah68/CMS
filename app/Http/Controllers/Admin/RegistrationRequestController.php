@@ -229,9 +229,10 @@ class RegistrationRequestController extends Controller
             $house = House::find($assignment['house_id']);
             if ($house) {
                 $assignment['house_no'] = $house->house_no;
-                $assignment['city_id'] = $assignment['city_id'] ?: $house->city_id;
-                $assignment['sector_id'] = $assignment['sector_id'] ?: $house->sector_id;
-                $assignment['office_id'] = $assignment['office_id'] ?? $house->office_id;
+                $assignment['city_id'] = $house->city_id;
+                $assignment['sector_id'] = $house->sector_id;
+                $assignment['office_id'] = $assignment['office_id'] ?: $house->office_id;
+                $assignment['unit_id'] = $house->current_unit_id;
             }
         }
 
@@ -239,26 +240,25 @@ class RegistrationRequestController extends Controller
         if (! empty($assignment['unit_id'])) {
             $unit = \App\Models\HouseUnit::find($assignment['unit_id']);
         } elseif (! empty($assignment['house_no']) && ! empty($assignment['city_id']) && ! empty($assignment['sector_id'])) {
-            $unit = \App\Models\HouseUnit::firstOrCreate(
-                [
-                    'house_no' => $assignment['house_no'],
-                    'city_id' => $assignment['city_id'],
-                    'sector_id' => $assignment['sector_id'],
-                ],
-                [
-                    'office_id' => $assignment['office_id'] ?? null,
-                    'is_occupied' => true,
-                ]
-            );
+            // House/unit master data is owned by House Management; approval only
+            // identifies an existing unit and never creates one on the fly.
+            $unit = \App\Models\HouseUnit::where('house_no', $assignment['house_no'])
+                ->where('city_id', $assignment['city_id'])
+                ->where('sector_id', $assignment['sector_id'])
+                ->first();
         }
 
-        if ($unit) {
-            $assignment['unit_id'] = $unit->id;
-            $assignment['house_no'] = $unit->house_no;
-            $assignment['city_id'] = $unit->city_id;
-            $assignment['sector_id'] = $unit->sector_id;
-            $assignment['office_id'] = $assignment['office_id'] ?? $unit->office_id;
+        if (! $unit) {
+            return back()
+                ->with('error', 'Select an existing house/unit from House Management before approving this request.')
+                ->withInput();
         }
+
+        $assignment['unit_id'] = $unit->id;
+        $assignment['house_no'] = $unit->house_no;
+        $assignment['city_id'] = $unit->city_id;
+        $assignment['sector_id'] = $unit->sector_id;
+        $assignment['office_id'] = $assignment['office_id'] ?: $unit->office_id;
 
         $existingUser = FrontendUser::where('username', $registration_request->username)->first();
 

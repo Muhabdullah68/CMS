@@ -115,7 +115,11 @@ class ComplaintAttachment extends Model
      */
     public function getFileUrlAttribute(): string
     {
-        return app(\App\Services\ImageStorageService::class)->url($this->file_path, $this->provider) ?? '';
+        if (! $this->exists || $this->trashed()) {
+            return '';
+        }
+
+        return app(\App\Services\ImageStorageService::class)->temporaryUrl((int) $this->id);
     }
 
     /**
@@ -123,7 +127,7 @@ class ComplaintAttachment extends Model
      */
     public function fileExists(): bool
     {
-        return app(\App\Services\ImageStorageService::class)->url($this->file_path, $this->provider) !== null;
+        return app(\App\Services\ImageStorageService::class)->exists($this->file_path, $this->provider);
     }
 
     /**

@@ -36,8 +36,39 @@ class ComplaintApiController extends Controller
         }
         
         // Load House directly with only required columns to prevent memory leak
-        return \App\Models\House::select('id', 'username', 'house_no', 'name', 'phone', 'city_id', 'sector_id', 'address', 'status', 'password_updated_at')
+        return \App\Models\House::select('id', 'username', 'house_no', 'name', 'phone', 'city_id', 'sector_id', 'current_unit_id', 'address', 'status', 'password_updated_at')
             ->find($personalAccessToken->tokenable_id);
+    }
+
+    /**
+     * Scope complaints to the allocated physical house/unit.
+     *
+     * A resident login row can be recreated when a house is reallocated, so
+     * history must follow the HouseUnit instead of only the current login row.
+     */
+    private function applyHouseHistoryScope($query, $house): void
+    {
+        $unitId = $house->current_unit_id;
+
+        $query->where(function ($q) use ($house, $unitId) {
+            // Complaints created by this resident login row.
+            $q->where('house_id', $house->id);
+
+            // Complaints for the same physical house/unit, including previous residents.
+            if ($unitId) {
+                $q->orWhere('unit_id', $unitId);
+            }
+
+            // Legacy complaints without unit_id: match by house identity.
+            $q->orWhere(function ($legacy) use ($house) {
+                $legacy->whereNull('unit_id')
+                    ->whereHas('house', function ($h) use ($house) {
+                        $h->where('house_no', $house->house_no)
+                          ->where('city_id', $house->city_id)
+                          ->where('sector_id', $house->sector_id);
+                    });
+            });
+        });
     }
 
     /**
@@ -55,15 +86,19 @@ class ComplaintApiController extends Controller
             ], 401);
         }
         
-        $complaints = Complaint::where('house_id', $house->id)
+        $query = Complaint::query();
+        $this->applyHouseHistoryScope($query, $house);
+
+        $complaints = $query
             ->with(['assignedEmployee:id,name', 'category', 'complaintTitle']) // Load relations
             ->orderBy('created_at', 'desc')
             ->get()
-            ->map(function ($complaint) {
+            ->map(function ($complaint) use ($house) {
                 return [
                     'id' => $complaint->id,
                     'cmp' => $complaint->ticket_number, // Fixed: provide ticket_number for cmp field
                     'ticket_number' => $complaint->ticket_number,
+                    'can_cancel' => $this->canCancel($complaint, $house),
                     'category' => $complaint->category ? $complaint->category->name : 'Unknown',
                     'category_id' => $complaint->category_id,
                     'title' => $complaint->title ?? ($complaint->complaintTitle ? $complaint->complaintTitle->title : 'Other'),
@@ -98,8 +133,10 @@ class ComplaintApiController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthorized. Please login again.'], 401);
         }
 
-        $complaint = Complaint::where('id', $id)
-            ->where('house_id', $house->id)
+        $query = Complaint::where('id', $id);
+        $this->applyHouseHistoryScope($query, $house);
+
+        $complaint = $query
             ->with(['category', 'complaintTitle', 'attachments', 'assignedEmployee', 'city', 'sector'])
             ->first();
 
@@ -117,6 +154,7 @@ class ComplaintApiController extends Controller
                 'status' => $complaint->mapped_status,
                 'status_id' => $complaint->status_id,
                 'status_label' => $complaint->status_display,
+                'can_cancel' => $this->canCancel($complaint, $house),
                 'priority' => strtolower($complaint->priority ?? 'normal') === 'emergency' ? 'emergency' : 'normal',
                 'priority_label' => $complaint->priority_display,
                 'description' => $complaint->description,
@@ -134,13 +172,7 @@ class ComplaintApiController extends Controller
                     'phone' => $complaint->assignedEmployee->phone,
                 ] : null,
                 'attachments' => $this->serializeAttachments($complaint),
-                'feedback' => $complaint->feedback ? [
-                    'rating' => $complaint->feedback->rating_score,
-                    'stars' => $complaint->feedback->rating_score . ' Stars',
-                    'comments' => $complaint->feedback->comments,
-                    'status' => $complaint->feedback->overall_rating_display,
-                    'date' => $complaint->feedback->created_at->timezone('Asia/Karachi')->format('d M Y, h:i A')
-                ] : null,
+                'feedback' => $this->serializeFeedback($complaint),
                 'logs' => $complaint->logs()->with('actionBy:id,name,designation_id')->orderBy('created_at', 'desc')->get()->map(function($log) {
                     return [
                         'status' => $log->action,
@@ -418,7 +450,14 @@ class ComplaintApiController extends Controller
     }
 
     /**
-     * Submit Feedback
+     * Submit resident feedback.
+     *
+     * Rules:
+     *  - Feedback is accepted only while the complaint is resolved/closed and
+     *    within 24 hours of it being addressed.
+     *  - A resident can submit feedback once per complaint.
+     *  - Resident feedback in that window replaces any feedback the office
+     *    entered; otherwise the office feedback remains final.
      */
     public function feedback(Request $request, $id = null)
     {
@@ -442,32 +481,177 @@ class ComplaintApiController extends Controller
 
         $complaint = Complaint::where('id', $complaintId)
             ->where('house_id', $house->id)
-            ->first(); 
+            ->first();
 
         if (!$complaint) {
             return response()->json(['success' => false, 'message' => 'Complaint not found or unauthorized'], 403);
         }
 
-        if ($complaint->status !== 'resolved' && $complaint->status !== 'closed') {
-             // Optional: Allow feedback only on resolved complaints
+        if (!in_array($complaint->status, ['resolved', 'closed'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Feedback can only be submitted for a complaint that has been addressed.',
+            ], 422);
         }
 
-        $feedback = ComplaintFeedback::create([
-            'complaint_id' => $complaint->id,
-            'house_id' => $house->id,
-            'overall_rating' => $request->overall_rating,
-            'rating_score' => $this->getRatingScore($request->overall_rating),
-            'comments' => $request->comments,
-            'feedback_date' => now(),
-            'submitted_by' => $house->house_no ?? $house->name ?? 'User',
-            'submitted_via' => 'app',
-        ]);
+        // The 24 hour window starts when the complaint was addressed.
+        $closedAt = $complaint->closed_at ?: $complaint->updated_at;
+        if (!$closedAt || $closedAt->copy()->addHours(24)->isPast()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Feedback can only be submitted within 24 hours of the complaint being addressed.',
+            ], 422);
+        }
+
+        $alreadySubmitted = ComplaintFeedback::where('complaint_id', $complaint->id)
+            ->where('submitted_via', 'app')
+            ->exists();
+
+        if ($alreadySubmitted) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You have already submitted feedback for this complaint.',
+            ], 409);
+        }
+
+        DB::beginTransaction();
+        try {
+            // Resident feedback replaces any office-entered feedback in this window.
+            ComplaintFeedback::where('complaint_id', $complaint->id)
+                ->where('submitted_via', '!=', 'app')
+                ->delete();
+
+            $feedback = ComplaintFeedback::create([
+                'complaint_id' => $complaint->id,
+                'house_id' => $house->id,
+                'overall_rating' => $request->overall_rating,
+                'rating_score' => $this->getRatingScore($request->overall_rating),
+                'comments' => $request->comments,
+                'feedback_date' => now(),
+                'entered_at' => now(),
+                'submitted_by' => $house->house_no ?? $house->name ?? 'User',
+                'submitted_via' => 'app',
+            ]);
+
+            DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error('API Complaint Feedback Error', [
+                'complaint_id' => $complaint->id,
+                'message' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to submit feedback. Please try again.',
+            ], 500);
+        }
 
         return response()->json([
             'success' => true,
             'message' => 'Feedback submitted successfully',
             'data' => $feedback
         ]);
+    }
+
+    /**
+     * Withdraw a complaint that has not been assigned to a technician yet.
+     *
+     * The complaint row is soft deleted so it disappears from the resident app
+     * entirely; its attachments are removed from storage.
+     */
+    public function cancel(Request $request, $id)
+    {
+        $house = $request->input('authenticated_house') ?: $request->user();
+
+        if (!$house) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized. Please login again.'], 401);
+        }
+
+        $query = Complaint::where('id', $id);
+        $this->applyHouseHistoryScope($query, $house);
+        $complaint = $query->first();
+
+        if (!$complaint) {
+            return response()->json(['success' => false, 'message' => 'Complaint not found'], 404);
+        }
+
+        if ((int) $complaint->house_id !== (int) $house->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only the resident who registered this complaint can cancel it.',
+            ], 403);
+        }
+
+        if (!$this->canCancel($complaint, $house)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This complaint can no longer be cancelled because it is already being handled.',
+            ], 409);
+        }
+
+        DB::beginTransaction();
+        try {
+            $this->deleteComplaintAttachments($complaint);
+
+            ComplaintLog::create([
+                'complaint_id' => $complaint->id,
+                'action' => 'cancelled',
+                'remarks' => 'Complaint cancelled by resident via app',
+            ]);
+
+            $complaint->delete();
+
+            DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            Log::error('API Complaint Cancel Error', [
+                'complaint_id' => $complaint->id,
+                'message' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to cancel complaint.',
+            ], 500);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Complaint cancelled successfully.',
+        ]);
+    }
+
+    /**
+     * A complaint can be withdrawn only by the resident who filed it, while it
+     * is still unassigned and no technician is working on it.
+     */
+    private function canCancel(Complaint $complaint, $house): bool
+    {
+        if ((int) $complaint->house_id !== (int) $house->id) {
+            return false;
+        }
+
+        if (!empty($complaint->assigned_employee_id)) {
+            return false;
+        }
+
+        return in_array($complaint->status, ['unassigned', 'new'], true);
+    }
+
+    /**
+     * Remove all stored files and rows for a complaint's attachments.
+     */
+    private function deleteComplaintAttachments(Complaint $complaint): void
+    {
+        $service = app(ImageStorageService::class);
+
+        foreach ($complaint->attachments()->get() as $attachment) {
+            $service->delete($attachment->file_path, $attachment->provider);
+            $attachment->delete();
+        }
     }
 
     /**
@@ -649,7 +833,7 @@ class ComplaintApiController extends Controller
 
             $stored[] = [
                 'id' => $attachment->id,
-                'url' => $result['url'],
+                'url' => $attachment->file_url,
                 'path' => $result['path'],
                 'original_name' => $result['original_name'],
                 'mime' => $result['mime'],
@@ -658,6 +842,34 @@ class ComplaintApiController extends Controller
         }
 
         return $stored;
+    }
+
+    /**
+     * Serialize the feedback that should be shown for a complaint.
+     *
+     * Resident feedback takes priority over office-entered feedback, and
+     * soft-deleted rows are ignored.
+     */
+    private function serializeFeedback(Complaint $complaint): ?array
+    {
+        $feedback = $complaint->feedback()
+            ->whereNull('deleted_at')
+            ->orderByRaw("CASE WHEN submitted_via = 'app' THEN 0 ELSE 1 END")
+            ->orderByDesc('id')
+            ->first();
+
+        if (!$feedback) {
+            return null;
+        }
+
+        return [
+            'rating' => $feedback->rating_score,
+            'stars' => $feedback->rating_score . ' Stars',
+            'comments' => $feedback->comments,
+            'status' => $feedback->overall_rating_display,
+            'submitted_via' => $feedback->submitted_via,
+            'date' => $feedback->created_at->timezone('Asia/Karachi')->format('d M Y, h:i A'),
+        ];
     }
 
     /**

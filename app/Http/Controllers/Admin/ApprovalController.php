@@ -774,7 +774,7 @@ class ApprovalController extends Controller
                     // Send Notification to the House (User)
                     if ($complaint->house) {
                         try {
-                            $complaint->house->notify(new \App\Notifications\ComplaintStatusUpdated($complaint, $newStatus));
+                            $complaint->house->notify(new \App\Notifications\ComplaintStatusUpdated($complaint, $newStatus, $request->input('remarks')));
                         }
                         catch (\Exception $e) {
                             \Log::error('Notification Failed in saveWithPerforma(): ' . $e->getMessage());
@@ -849,7 +849,7 @@ class ApprovalController extends Controller
                     // Send Notification to the House (User)
                     if ($complaint->house) {
                         try {
-                            $complaint->house->notify(new \App\Notifications\ComplaintStatusUpdated($complaint, $newStatus));
+                            $complaint->house->notify(new \App\Notifications\ComplaintStatusUpdated($complaint, $newStatus, $request->input('remarks')));
                         }
                         catch (\Exception $e) {
                             \Log::error('Notification Failed in updatePerformaType(): ' . $e->getMessage());
@@ -1403,7 +1403,7 @@ class ApprovalController extends Controller
         // Send Notification to the House (User)
         if ($complaint->house) {
             try {
-                $complaint->house->notify(new \App\Notifications\ComplaintStatusUpdated($complaint, $statusToUse));
+                $complaint->house->notify(new \App\Notifications\ComplaintStatusUpdated($complaint, $statusToUse, $remarks));
             }
             catch (\Exception $e) {
                 \Log::error('Notification Failed in updateComplaintStatus(): ' . $e->getMessage());

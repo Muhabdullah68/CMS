@@ -128,10 +128,10 @@
 <div class="st-page">
   <div class="st-card">
     <h1 class="st-title">Registration Status</h1>
-    <p class="st-subtitle">Enter the username or email you used when registering.</p>
+    <p class="st-subtitle">Enter the username or phone number you used when registering.</p>
 
     <form method="GET" action="{{ route('frontend.registration-status') }}" class="st-form">
-      <input type="text" name="lookup" value="{{ $lookup }}" placeholder="Username or email" required>
+      <input type="text" name="lookup" value="{{ $lookup }}" placeholder="Username or phone number" required>
       <button type="submit">Check</button>
     </form>
 

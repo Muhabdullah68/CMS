@@ -50,6 +50,7 @@ class ComplaintLog extends Model
             'spare_used' => 'Spare Part Used',
             'resolved' => 'Complaint Resolved',
             'closed' => 'Complaint Closed',
+            'cancelled' => 'Complaint Cancelled',
             'reopened' => 'Complaint Reopened',
         ];
     }

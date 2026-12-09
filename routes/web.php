@@ -44,6 +44,10 @@ Route::get('/admin', function () {
     return redirect()->route('admin.dashboard');
 });
 
+Route::get('/attachments/{attachment}/download', App\Http\Controllers\AttachmentDownloadController::class)
+    ->middleware('signed')
+    ->name('attachments.download');
+
 // Public auth pages (distinct names to avoid clashing with Laravel auth)
 // Auth pages for frontend are in routes/frontend.php
 
@@ -348,5 +352,4 @@ Route::middleware(['auth', 'verified', AdminAccessMiddleware::class])
     Route::get('help/contact', [App\Http\Controllers\Admin\HelpController::class, 'contact'])->name('help.contact');
     Route::post('help/contact', [App\Http\Controllers\Admin\HelpController::class, 'submitTicket'])->name('help.submit-ticket');
 });
-
 

@@ -57,6 +57,7 @@ class FcmChannel
                     'priority' => 'high',
                     'notification' => [
                         'sound' => $fcmData['sound'] ?? 'default',
+                        'channel_id' => 'cms_complaints',
                     ],
                 ],
                 'apns' => [

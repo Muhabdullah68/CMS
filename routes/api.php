@@ -17,8 +17,10 @@ use App\Http\Controllers\Api\AppVersionController;
 |
 */
 
-// Public Authentication Routes (Strict rate limiting: max 5 login attempts per minute)
-Route::middleware('throttle:5,1')->post('/house/login', [HouseAuthController::class, 'login']);
+// Public authentication. Failed-attempt limiting is enforced inside the
+// controller (5 failures -> 15 second cooldown, keyed by official number + IP)
+// so successful logins never consume the resident's attempt budget.
+Route::post('/house/login', [HouseAuthController::class, 'login']);
 
 // Public registration routes (mobile self-service sign-up reuses the portal queue).
 Route::middleware('throttle:10,1')->group(function () {
@@ -77,6 +79,7 @@ Route::middleware(['manual.auth', 'throttle:60,1'])->group(function () {
     Route::post('/complaints/{id}/feedback', [ComplaintApiController::class, 'feedback']); // Dynamic ID in URL
     Route::post('/complaints/{id}/complete', [ComplaintApiController::class, 'markCompleted']);
     Route::post('/complaints/{id}/mark-completed', [ComplaintApiController::class, 'markCompleted']);
+    Route::delete('/complaints/{id}', [ComplaintApiController::class, 'cancel']); // Withdraw until assigned
     Route::get('/complaints/{id}', [ComplaintApiController::class, 'show']); // Details
 
     // Attachments
