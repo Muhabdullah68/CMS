@@ -62,7 +62,7 @@ class HouseAuthController extends Controller
             ->first();
 
         if (! $house) {
-            $registration = \App\Models\RegistrationRequest::where('status', 'approved')
+            $registration = \App\Models\RegistrationRequest::whereIn('status', ['pending', 'approved'])
                 ->where(function ($query) use ($login) {
                     $query->where('mobile_primary', $login)
                         ->orWhere('mobile_secondary', $login)
@@ -74,7 +74,22 @@ class HouseAuthController extends Controller
                 ->first();
 
             if ($registration) {
-                $house = app(HouseProvisioningService::class)->provisionFromRegistration($registration);
+                if ($registration->status === 'approved') {
+                    $house = app(HouseProvisioningService::class)->provisionFromRegistration($registration);
+                } elseif ($registration->password
+                    && Hash::check($request->password, $registration->password)) {
+                    // The credentials are correct, but the request has not been
+                    // approved yet. Tell the resident instead of "Invalid
+                    // credentials" so they know to wait / contact the office.
+                    RateLimiter::clear($this->failureKey($throttleKey));
+
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Registration is still pending approval. Please send the official letter to HQ DWCE.',
+                        'status' => 'pending',
+                        'registration_no' => $registration->registration_no,
+                    ], 403);
+                }
             }
         }
 

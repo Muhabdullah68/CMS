@@ -946,9 +946,15 @@ class ComplaintController extends Controller
             }
         }
 
-        // Log status changes
+        // Log status changes only when the stored status actually changed.
+        // Reading it back from the model (instead of the raw request) avoids
+        // the empty "Status changed from x to  by Admin" rows that appeared
+        // when the edit form did not submit a status field.
+        $newStatusKey = $complaint->status;
         $statusNotified = false;
-        if ($oldStatus !== $request->status) {
+        if ($oldStatus !== $newStatusKey) {
+            $statusDisplay = $newStatusKey === 'resolved' ? 'addressed' : $newStatusKey;
+            $oldStatusDisplay = $oldStatus === 'resolved' ? 'addressed' : $oldStatus;
             $currentEmployee = Employee::first();
             if ($currentEmployee) {
                 $updaterName = auth()->user()->name ?? auth()->user()->username ?? 'Staff';
@@ -956,7 +962,7 @@ class ComplaintController extends Controller
                     'complaint_id' => $complaint->id,
                     'action_by' => $currentEmployee->id,
                     'action' => 'status_changed',
-                    'remarks' => "Status changed from {$oldStatus} to {$request->status} by {$updaterName}",
+                    'remarks' => "Status changed from {$oldStatusDisplay} to {$statusDisplay} by {$updaterName}",
                 ]);
             }
 
@@ -964,7 +970,7 @@ class ComplaintController extends Controller
             if ($complaint->house) {
                 try {
                     $changeRemarks = $request->input('remarks') ?: $request->input('notes');
-                    $complaint->house->notify(new \App\Notifications\ComplaintStatusUpdated($complaint, $request->status, $changeRemarks));
+                    $complaint->house->notify(new \App\Notifications\ComplaintStatusUpdated($complaint, $newStatusKey, $changeRemarks));
                     $statusNotified = true;
                 } catch (\Exception $e) {
                     Log::error('Notification Failed in update(): ' . $e->getMessage());
@@ -972,15 +978,25 @@ class ComplaintController extends Controller
             }
         }
 
-        // Log assignment changes
-        if ($oldAssignedTo !== $request->assigned_employee_id) {
-            $assignedEmployee = $request->assigned_employee_id ? Employee::find($request->assigned_employee_id) : null;
+        // Log assignment changes once per real change. The edit form can be
+        // submitted twice (or re-saved by the browser); skip a log identical
+        // to one written in the last few seconds so the timeline is not
+        // duplicated.
+        $newAssignedTo = $complaint->assigned_employee_id;
+        if ((string) $oldAssignedTo !== (string) $newAssignedTo) {
+            $assignedEmployee = $newAssignedTo ? Employee::find($newAssignedTo) : null;
             $assignmentNote = $assignedEmployee
                 ? "Assigned to {$assignedEmployee->name}"
                 : "Unassigned";
 
             $currentEmployee = Employee::first();
-            if ($currentEmployee) {
+            $alreadyLogged = $complaint->logs()
+                ->where('action', 'assignment_changed')
+                ->where('remarks', $assignmentNote)
+                ->where('created_at', '>=', now()->subSeconds(15))
+                ->exists();
+
+            if ($currentEmployee && ! $alreadyLogged) {
                 ComplaintLog::create([
                     'complaint_id' => $complaint->id,
                     'action_by' => $currentEmployee->id,
@@ -992,8 +1008,8 @@ class ComplaintController extends Controller
             // Send Notification to the House (User) for assignment
             if ($complaint->house && ! $statusNotified) {
                 try {
-                    $assignmentStatus = $request->assigned_employee_id ? 'in_progress' : 'unassigned';
-                    $assignmentEvent = $request->assigned_employee_id ? 'assigned' : 'status';
+                    $assignmentStatus = $newAssignedTo ? 'in_progress' : 'unassigned';
+                    $assignmentEvent = $newAssignedTo ? 'assigned' : 'status';
                     $complaint->house->notify(new \App\Notifications\ComplaintStatusUpdated(
                         $complaint,
                         $assignmentStatus,
@@ -1136,30 +1152,25 @@ class ComplaintController extends Controller
         // Get remarks - prefer remarks field, fallback to notes
         $remarks = $request->input('remarks') ?: $request->input('notes') ?: '';
 
-        // Set closed_at when status becomes 'addressed', but only if it's not already set
-        // Convert string status from request to integer ID for DB
-        $keyMap = Complaint::getStatusKeyToIdMap();
-        $statusIdToSave = $keyMap[$request->status] ?? $request->status;
+        // 'new' is a legacy label for an unassigned complaint. The status
+        // column is a TINYINT, so map the requested key before saving.
+        $newStatusKey = $request->status === 'new' ? 'unassigned' : $request->status;
 
-        $updateData = [
-            'status' => $statusIdToSave,
-        ];
-
-        if ($request->status === 'resolved' && !$complaint->closed_at) {
-            // Get current time in Asia/Karachi timezone
-            $nowKarachi = \Carbon\Carbon::now('Asia/Karachi');
-            // Convert to UTC for database storage (Asia/Karachi is UTC+5)
-            // The time value should represent the same moment, just in UTC
-            $updateData['closed_at'] = $nowKarachi->copy()->utc();
-        } elseif ($request->status !== 'resolved') {
+        // Keep closed_at in step with the new status. Save through the model so
+        // the `updating` hook and the status mutator both run (a raw
+        // DB::table() update bypasses them and can write a string into the
+        // TINYINT column).
+        $complaint->status = $newStatusKey;
+        if ($newStatusKey === 'resolved') {
+            if (! $complaint->closed_at) {
+                // Store the same moment in UTC (Asia/Karachi is UTC+5).
+                $complaint->closed_at = \Carbon\Carbon::now('Asia/Karachi')->utc();
+            }
+        } else {
             // If status is changed from addressed to something else, clear closed_at
-            $updateData['closed_at'] = null;
+            $complaint->closed_at = null;
         }
-
-        // Use direct DB update to ensure status is saved correctly
-        DB::table('complaints')
-            ->where('id', $complaint->id)
-            ->update($updateData);
+        $complaint->save();
 
         // Also sync spare_approval_performa performa_type to match new status if applicable
         $performaTypesList = ['work_performa', 'maint_performa', 'product_na', 'door_lock'];
@@ -1173,10 +1184,11 @@ class ComplaintController extends Controller
 
 
         $currentEmployee = Employee::first();
-        if ($currentEmployee) {
+        $statusChanged = $oldStatus !== $newStatusKey;
+        if ($currentEmployee && $statusChanged) {
             $updaterName = auth()->user()->name ?? auth()->user()->username ?? 'Staff';
             // Initialize log remarks with status change message
-            $statusDisplay = $request->status === 'resolved' ? 'addressed' : $request->status;
+            $statusDisplay = $newStatusKey === 'resolved' ? 'addressed' : $newStatusKey;
             $oldStatusDisplay = $oldStatus === 'resolved' ? 'addressed' : $oldStatus;
             $logRemarks = "Status changed from {$oldStatusDisplay} to {$statusDisplay} by {$updaterName}";
 
@@ -1194,9 +1206,9 @@ class ComplaintController extends Controller
         // Send Notification to the House (User)
         // Ensure we load the house relationship
         $house = $complaint->house;
-        if ($house) {
+        if ($house && $statusChanged) {
             try {
-                $house->notify(new \App\Notifications\ComplaintStatusUpdated($complaint, $request->status, $remarks));
+                $house->notify(new \App\Notifications\ComplaintStatusUpdated($complaint, $newStatusKey, $remarks));
             } catch (\Exception $e) {
                 // Log error but don't fail the written request
                 \Illuminate\Support\Facades\Log::error('Notification Failed: ' . $e->getMessage());
@@ -1429,9 +1441,11 @@ class ComplaintController extends Controller
                         ]);
                 } else {
                     // If status is changed from addressed to something else, clear closed_at
-                    // Convert string status to integer for DB
+                    // Convert string status to integer for DB ('new' is a legacy
+                    // label for an unassigned complaint).
                     $keyMap = Complaint::getStatusKeyToIdMap();
-                    $bulkStatusId = $keyMap[$request->status] ?? $request->status;
+                    $requestedBulkStatus = $request->status === 'new' ? 'unassigned' : $request->status;
+                    $bulkStatusId = $keyMap[$requestedBulkStatus] ?? Complaint::STATUS_UNASSIGNED;
                     Complaint::whereIn('id', $complaintIds)->update([
                         'status' => $bulkStatusId,
                         'closed_at' => null,

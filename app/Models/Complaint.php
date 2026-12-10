@@ -575,15 +575,22 @@ class Complaint extends Model
         // Auto-set closed_at when status becomes 'resolved' or 'closed'
         static::updating(function ($complaint) {
             if ($complaint->isDirty('status')) {
+                // `status` is stored as a TINYINT, so read the previous value
+                // through the accessor instead of comparing the raw integer
+                // against string labels.
                 $newStatus = $complaint->status;
-                $oldStatus = $complaint->getOriginal('status');
+                $oldRaw = $complaint->getOriginal('status');
+                $idMap = self::getStatusIdMap();
+                $oldStatus = is_numeric($oldRaw)
+                    ? ($idMap[(int) $oldRaw] ?? 'unassigned')
+                    : ($oldRaw ?: 'unassigned');
 
                 // Set closed_at when status becomes 'resolved' or 'closed', but only if not already set
-                if (in_array($newStatus, ['resolved', 'closed']) && !$complaint->closed_at) {
+                if (in_array($newStatus, ['resolved', 'closed'], true) && !$complaint->closed_at) {
                     // Get current time in Asia/Karachi and convert to UTC for storage
                     $nowKarachi = \Carbon\Carbon::now('Asia/Karachi');
                     $complaint->closed_at = $nowKarachi->copy()->utc();
-                } elseif (!in_array($newStatus, ['resolved', 'closed']) && in_array($oldStatus, ['resolved', 'closed'])) {
+                } elseif (!in_array($newStatus, ['resolved', 'closed'], true) && in_array($oldStatus, ['resolved', 'closed'], true)) {
                     // If status is changed from resolved/closed to something else, clear closed_at
                     $complaint->closed_at = null;
                 }

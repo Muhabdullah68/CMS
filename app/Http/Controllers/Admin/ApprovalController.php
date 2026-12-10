@@ -1290,30 +1290,22 @@ class ApprovalController extends Controller
         }
         // If performa_type is null/empty, use status from request (status dropdown value - already in ID format)
 
-        // Convert string status to integer status ID for database
-        $keyMap = Complaint::getStatusKeyToIdMap();
-        $statusIdToSave = $keyMap[$statusToUse] ?? $statusToUse;
-
-        // Set closed_at when status becomes 'addressed', but only if it's not already set
-        $updateData = [
-            'status' => $statusIdToSave,
-        ];
-
-        if ($statusToUse === 'resolved' && !$complaint->closed_at) {
-            // Get current time in Asia/Karachi timezone and convert to UTC for database storage
-            $nowKarachi = \Carbon\Carbon::now('Asia/Karachi');
-            $updateData['closed_at'] = $nowKarachi->copy()->utc();
-        }
-        elseif ($statusToUse !== 'resolved') {
-            // If status is changed from addressed to something else, clear closed_at
-            $updateData['closed_at'] = null;
-        }
+        // 'new' is a legacy label for an unassigned complaint; map it so the
+        // TINYINT status column never receives a string value.
+        $newStatusKey = $statusToUse === 'new' ? 'unassigned' : $statusToUse;
 
         // Normalize old status for comparison (handle null/empty)
-        $normalizedOldStatus = $oldStatus ?: 'new';
+        $normalizedOldStatus = $oldStatus ?: 'unassigned';
 
-        // Check if status is actually changing
-        if ($normalizedOldStatus === $statusToUse && $complaint->closed_at === ($updateData['closed_at'] ?? null)) {
+        // Check if anything actually needs saving. Compare the resolved state by
+        // whether closed_at is present instead of comparing Carbon instances
+        // with === (which is never true for two separate instances).
+        $isResolved = $newStatusKey === 'resolved';
+        $closedAtMatches = $isResolved
+            ? $complaint->closed_at !== null
+            : $complaint->closed_at === null;
+
+        if ($normalizedOldStatus === $newStatusKey && $closedAtMatches) {
             // Status is already set to the requested value, consider it success
             $updated = true;
         }
@@ -1323,44 +1315,32 @@ class ApprovalController extends Controller
                 DB::beginTransaction();
 
                 // Check if complaint exists first
-                $complaintExists = DB::table('complaints')
-                    ->where('id', $complaint->id)
-                    ->exists();
+                $complaintExists = Complaint::whereKey($complaint->id)->exists();
 
                 if (!$complaintExists) {
                     throw new \Exception('Complaint not found with ID: ' . $complaint->id);
                 }
 
-                // Get current status from DB before update
-                $currentDbStatus = DB::table('complaints')
-                    ->where('id', $complaint->id)
-                    ->value('status');
+                // Save through the model so the status mutator writes the TINYINT
+                // value and the `updating` hook maintains closed_at.
+                $complaint->status = $newStatusKey;
 
-                // Convert requested status string key to integer ID for DB TINYINT column
-                $keyMap = \App\Models\Complaint::getStatusKeyToIdMap();
-                $statusIdToSave = is_numeric($statusToUse) ? (int)$statusToUse : ($keyMap[$statusToUse] ?? \App\Models\Complaint::STATUS_UNASSIGNED);
+                if ($isResolved) {
+                    if (! $complaint->closed_at) {
+                        $complaint->closed_at = \Carbon\Carbon::now('Asia/Karachi')->utc();
+                    }
+                }
+                else {
+                    // If status is changed from addressed to something else, clear closed_at
+                    $complaint->closed_at = null;
+                }
 
-                // Use raw SQL update to ensure status is saved correctly as TINYINT
-                $updated = DB::affectingStatement(
-                    "UPDATE complaints SET status = ?, closed_at = ? WHERE id = ?",
-                    [
-                        $statusIdToSave,
-                        $updateData['closed_at'] ?? null,
-                        $complaint->id
-                    ]
-                );
+                $complaint->save();
 
-                // Verify the update was successful by checking the actual status in DB
-                $actualStatusRaw = DB::table('complaints')
-                    ->where('id', $complaint->id)
-                    ->value('status');
-
-                $statusIdMap = \App\Models\Complaint::getStatusIdMap();
-                $actualStatusKey = is_numeric($actualStatusRaw) ? ($statusIdMap[(int)$actualStatusRaw] ?? 'unassigned') : $actualStatusRaw;
-
-                // Check if the update was successful (compare both numeric ID and string key)
-                if ($actualStatusKey !== $statusToUse && (int)$actualStatusRaw !== $statusIdToSave) {
-                    throw new \Exception('Status update failed. Current status: ' . ($currentDbStatus ?: 'null') . ', Requested: ' . $statusToUse . ', Actual in DB: ' . ($actualStatusRaw ?: 'null') . ', Rows updated: ' . $updated);
+                // Verify the update was successful by reading the saved status
+                $complaint->refresh();
+                if ($complaint->status !== $newStatusKey) {
+                    throw new \Exception('Status update failed. Requested: ' . $newStatusKey . ', Actual in DB: ' . $complaint->status);
                 }
 
                 DB::commit();
@@ -1382,10 +1362,11 @@ class ApprovalController extends Controller
         // Refresh the complaint model to get updated data
         $complaint->refresh();
 
-        if ($currentEmployee) {
+        $statusChanged = $normalizedOldStatus !== $newStatusKey;
+        if ($currentEmployee && $statusChanged) {
             // Initialize log remarks with status change message
             $updaterName = auth()->user()->name ?? auth()->user()->username ?? 'Staff';
-            $statusDisplay = $statusToUse === 'resolved' ? 'addressed' : $statusToUse;
+            $statusDisplay = $newStatusKey === 'resolved' ? 'addressed' : $newStatusKey;
             $oldStatusDisplay = $oldStatus === 'resolved' ? 'addressed' : $oldStatus;
             $logRemarks = "Status changed from {$oldStatusDisplay} to {$statusDisplay} by {$updaterName}";
 
@@ -1401,9 +1382,9 @@ class ApprovalController extends Controller
         }
 
         // Send Notification to the House (User)
-        if ($complaint->house) {
+        if ($complaint->house && $statusChanged) {
             try {
-                $complaint->house->notify(new \App\Notifications\ComplaintStatusUpdated($complaint, $statusToUse, $remarks));
+                $complaint->house->notify(new \App\Notifications\ComplaintStatusUpdated($complaint, $newStatusKey, $remarks));
             }
             catch (\Exception $e) {
                 \Log::error('Notification Failed in updateComplaintStatus(): ' . $e->getMessage());
