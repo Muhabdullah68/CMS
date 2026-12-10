@@ -101,17 +101,24 @@ class RegistrationRequestController extends Controller
             ->orderBy('name')
             ->get();
 
-        $approvalHouseId = null;
-        if ($registration_request->house_no) {
-            $approvalHouseId = House::where('house_no', $registration_request->house_no)
+        // Resolve the house that is actually stored in the CMS. The approval
+        // form must show the CMS house number, never the free text typed at
+        // registration time.
+        $selectedHouse = old('house_id') ? House::find(old('house_id')) : null;
+        if (! $selectedHouse && $registration_request->house_no) {
+            $selectedHouse = House::where('house_no', $registration_request->house_no)
                 ->when($registration_request->city_id, fn ($q) => $q->where('city_id', $registration_request->city_id))
                 ->when($registration_request->sector_id, fn ($q) => $q->where('sector_id', $registration_request->sector_id))
-                ->value('id');
+                ->first();
         }
+
+        $approvalHouseId = $selectedHouse?->id;
+        $approvalHouseNo = $selectedHouse?->house_no;
 
         return view('admin.registration-requests.show', [
             'registration' => $registration_request,
             'approvalHouseId' => $approvalHouseId,
+            'approvalHouseNo' => $approvalHouseNo,
             'cmes' => $cmes,
             'offices' => \App\Models\Office::where('status', 1)->orderBy('office_name')->get(),
             'units' => \App\Models\HouseUnit::withTrashed()
@@ -217,7 +224,7 @@ class RegistrationRequestController extends Controller
             'p_no' => ['nullable', 'string', 'max:30'],
             'rank' => ['nullable', 'string', 'max:50'],
             'unit_name' => ['nullable', 'string', 'max:100'],
-            'house_id' => ['nullable', 'exists:houses,id'],
+            'house_id' => ['required', 'exists:houses,id'],
             'house_no' => ['nullable', 'string', 'max:150'],
             'city_id' => ['nullable', 'exists:cities,id'],
             'sector_id' => ['nullable', 'exists:sectors,id'],
@@ -228,17 +235,45 @@ class RegistrationRequestController extends Controller
         if (! empty($assignment['house_id'])) {
             $house = House::find($assignment['house_id']);
             if ($house) {
+                // The approval must use the CMS house exactly as stored. If the
+                // admin picked a different city/node than the house belongs to,
+                // stop instead of silently saving a mismatched location.
+                if (! empty($assignment['city_id']) && (int) $assignment['city_id'] !== (int) $house->city_id) {
+                    return back()
+                        ->with('error', 'The selected house does not belong to the chosen CMES / GE. Select the matching location.')
+                        ->withInput();
+                }
+                if (! empty($assignment['sector_id']) && (int) $assignment['sector_id'] !== (int) $house->sector_id) {
+                    return back()
+                        ->with('error', 'The selected house does not belong to the chosen GE node. Select the matching node.')
+                        ->withInput();
+                }
+
                 $assignment['house_no'] = $house->house_no;
                 $assignment['city_id'] = $house->city_id;
                 $assignment['sector_id'] = $house->sector_id;
                 $assignment['office_id'] = $assignment['office_id'] ?: $house->office_id;
-                $assignment['unit_id'] = $house->current_unit_id;
+                if (empty($assignment['unit_id'])) {
+                    $assignment['unit_id'] = $house->current_unit_id;
+                }
             }
         }
 
         $unit = null;
         if (! empty($assignment['unit_id'])) {
             $unit = \App\Models\HouseUnit::find($assignment['unit_id']);
+            if ($unit && ! empty($assignment['house_id'])) {
+                $house = House::find($assignment['house_id']);
+                if ($house && (
+                    (int) $unit->city_id !== (int) $house->city_id
+                    || (int) $unit->sector_id !== (int) $house->sector_id
+                    || (string) $unit->house_no !== (string) $house->house_no
+                )) {
+                    return back()
+                        ->with('error', 'The selected unit does not belong to the selected house.')
+                        ->withInput();
+                }
+            }
         } elseif (! empty($assignment['house_no']) && ! empty($assignment['city_id']) && ! empty($assignment['sector_id'])) {
             // House/unit master data is owned by House Management; approval only
             // identifies an existing unit and never creates one on the fly.

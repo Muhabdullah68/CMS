@@ -951,8 +951,21 @@ class ComplaintController extends Controller
         // the empty "Status changed from x to  by Admin" rows that appeared
         // when the edit form did not submit a status field.
         $newStatusKey = $complaint->status;
+        $newAssignedTo = $complaint->assigned_employee_id;
+        $assignmentChanged = (string) $oldAssignedTo !== (string) $newAssignedTo;
+        $statusChanged = (string) $oldStatus !== (string) $newStatusKey;
+
+        // Assigning a technician also moves an unassigned complaint to
+        // in_progress. That is one event, so write one assignment entry
+        // instead of a status entry plus an assignment entry.
+        $statusOnlyFromAssignment = $statusChanged
+            && $assignmentChanged
+            && $newAssignedTo
+            && in_array((string) $oldStatus, ['unassigned', 'new', 'assigned', '2', '3'], true)
+            && (string) $newStatusKey === 'in_progress';
+
         $statusNotified = false;
-        if ($oldStatus !== $newStatusKey) {
+        if ($statusChanged && ! $statusOnlyFromAssignment) {
             $statusDisplay = $newStatusKey === 'resolved' ? 'addressed' : $newStatusKey;
             $oldStatusDisplay = $oldStatus === 'resolved' ? 'addressed' : $oldStatus;
             $currentEmployee = Employee::first();
@@ -978,29 +991,28 @@ class ComplaintController extends Controller
             }
         }
 
-        // Log assignment changes once per real change. The edit form can be
-        // submitted twice (or re-saved by the browser); skip a log identical
-        // to one written in the last few seconds so the timeline is not
-        // duplicated.
-        $newAssignedTo = $complaint->assigned_employee_id;
-        if ((string) $oldAssignedTo !== (string) $newAssignedTo) {
+        // Log assignment changes once per real change. Repeated saves for the
+        // same technician are ignored even outside the old 15 second window.
+        if ($assignmentChanged) {
             $assignedEmployee = $newAssignedTo ? Employee::find($newAssignedTo) : null;
             $assignmentNote = $assignedEmployee
                 ? "Assigned to {$assignedEmployee->name}"
                 : "Unassigned";
 
             $currentEmployee = Employee::first();
-            $alreadyLogged = $complaint->logs()
-                ->where('action', 'assignment_changed')
-                ->where('remarks', $assignmentNote)
-                ->where('created_at', '>=', now()->subSeconds(15))
-                ->exists();
+            $lastAssignmentLog = $complaint->logs()
+                ->whereIn('action', ['assigned', 'assignment_changed'])
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->first();
+            $alreadyLogged = $lastAssignmentLog
+                && trim((string) $lastAssignmentLog->remarks) === trim($assignmentNote);
 
             if ($currentEmployee && ! $alreadyLogged) {
                 ComplaintLog::create([
                     'complaint_id' => $complaint->id,
                     'action_by' => $currentEmployee->id,
-                    'action' => 'assignment_changed',
+                    'action' => $oldAssignedTo ? 'assignment_changed' : 'assigned',
                     'remarks' => $assignmentNote,
                 ]);
             }
@@ -1083,6 +1095,7 @@ class ComplaintController extends Controller
         }
 
         $employee = Employee::find($request->assigned_employee_id);
+        $previousAssignee = $complaint->assigned_employee_id;
 
         $complaint->update([
             'assigned_employee_id' => $request->assigned_employee_id,
@@ -1091,12 +1104,22 @@ class ComplaintController extends Controller
 
         $currentEmployee = Employee::first();
         if ($currentEmployee) {
-            ComplaintLog::create([
-                'complaint_id' => $complaint->id,
-                'action_by' => $currentEmployee->id,
-                'action' => 'assigned',
-                'remarks' => "Assigned to {$employee->name}. " . ($request->notes ?? ''),
-            ]);
+            $assignmentNote = trim("Assigned to {$employee->name}. " . ($request->notes ?? ''));
+            $lastAssignmentLog = $complaint->logs()
+                ->whereIn('action', ['assigned', 'assignment_changed'])
+                ->orderByDesc('id')
+                ->first();
+            $alreadyLogged = $lastAssignmentLog
+                && str_contains((string) $lastAssignmentLog->remarks, "Assigned to {$employee->name}");
+
+            if (! $alreadyLogged) {
+                ComplaintLog::create([
+                    'complaint_id' => $complaint->id,
+                    'action_by' => $currentEmployee->id,
+                    'action' => $previousAssignee ? 'assignment_changed' : 'assigned',
+                    'remarks' => $assignmentNote,
+                ]);
+            }
         }
 
         // Send Notification to the House (User)

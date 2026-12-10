@@ -155,16 +155,18 @@
               </select>
             </div>
             @php($selectedApprovalHouse = old('house_id', $approvalHouseId))
+            @php($selectedApprovalHouseNo = old('house_no', $approvalHouseNo))
             <div class="mb-2">
               <label class="form-label text-light small">House No</label>
               <select id="approvalHouseId" name="house_id" class="form-select">
                 <option value="">Select existing house</option>
                 @if($selectedApprovalHouse)
                   <option value="{{ $selectedApprovalHouse }}" selected>
-                    {{ $registration->house_no ?: ('House #' . $selectedApprovalHouse) }}
+                    {{ $selectedApprovalHouseNo ?: ('House #' . $selectedApprovalHouse) }}
                   </option>
                 @endif
               </select>
+              <small class="text-muted">Select the official house stored in the CMS. Changing the CMES / GE or node clears this selection.</small>
             </div>
             <div id="pastComplaintsPanel" class="mb-3" style="display:none;">
               <div class="d-flex justify-content-between align-items-center mb-1">
@@ -470,6 +472,16 @@
     $house.on('select2:clear', function () {
       loadPastComplaints('');
     });
+
+    // The house list is filtered by CMES / GE and node. When either changes the
+    // previously chosen house may no longer belong to that location, so clear
+    // it and let the admin search again.
+    function resetHouseSelection() {
+      $house.val(null).trigger('change');
+      loadPastComplaints('');
+    }
+    if (citySelect) citySelect.addEventListener('change', resetHouseSelection);
+    if (sectorSelect) sectorSelect.addEventListener('change', resetHouseSelection);
 
     loadPastComplaints($house.val());
   });

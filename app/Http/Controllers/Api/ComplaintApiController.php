@@ -137,12 +137,30 @@ class ComplaintApiController extends Controller
         $this->applyHouseHistoryScope($query, $house);
 
         $complaint = $query
-            ->with(['category', 'complaintTitle', 'attachments', 'assignedEmployee', 'city', 'sector'])
+            ->with([
+                'category',
+                'complaintTitle',
+                'attachments',
+                'assignedEmployee',
+                'city:id,name,cme_id',
+                'sector:id,name',
+                'house:id,house_no,office_id',
+                'house.office:id,office_name,cme_id',
+                'unit:id,house_no,office_id',
+                'unit.office:id,office_name,cme_id',
+            ])
             ->first();
 
         if (!$complaint) {
             return response()->json(['success' => false, 'message' => 'Complaint not found'], 404);
         }
+
+        // Filing location exactly as the CMS complaint page shows it.
+        $office = $complaint->unit?->office ?: $complaint->house?->office;
+        $cmeId = $complaint->city?->cme_id ?: $office?->cme_id;
+        $cmeName = $cmeId
+            ? DB::table('cmes')->where('id', $cmeId)->value('name')
+            : null;
 
         return response()->json([
             'success' => true,
@@ -151,6 +169,13 @@ class ComplaintApiController extends Controller
                 'ticket_number' => $complaint->ticket_number,
                 'title' => $complaint->title ?? ($complaint->complaintTitle ? $complaint->complaintTitle->title : 'Unknown'),
                 'category' => $complaint->category ? $complaint->category->name : 'Unknown',
+                'category_display' => $complaint->getCategoryDisplayAttribute(),
+                'sub_category' => $complaint->complaintTitle?->title,
+                'house_no' => $complaint->unit?->house_no ?: $complaint->house?->house_no,
+                'office_name' => $office?->office_name,
+                'ge_name' => $complaint->city?->name,
+                'sector_name' => $complaint->sector?->name,
+                'cme_name' => $cmeName,
                 'status' => $complaint->mapped_status,
                 'status_id' => $complaint->status_id,
                 'status_label' => $complaint->status_display,
@@ -350,11 +375,14 @@ class ComplaintApiController extends Controller
 
     $data = $rows->groupBy('cat_id')->map(function ($items) {
         $firstItem = $items->first();
-        // Use app_name if available, otherwise fallback to name
-        $displayName = $firstItem->cat_app_name ?: $firstItem->cat_name;
+        // The app shows the same category names as the CMS admin
+        // (B&R / E&M / F&S). `app_name` stays available for reference only.
+        $displayName = $firstItem->cat_name ?: ($firstItem->cat_app_name ?: 'Category');
 
         return [
             "cat_title" => $displayName,
+            "cat_name" => $firstItem->cat_name,
+            "app_name" => $firstItem->cat_app_name,
             "description" => $firstItem->cat_description,
             "subcats" => $items->whereNotNull('subcat_id')->map(function ($row) {
                 return [
@@ -681,15 +709,25 @@ class ComplaintApiController extends Controller
         $complaint->save();
 
         try {
-            \App\Models\ComplaintLog::create([
-                'complaint_id' => $complaint->id,
-                'action' => 'resolved',
-                'remarks' => 'Marked as completed by resident via app',
-                'action_by' => null,
-                'log_date' => now(),
-            ]);
+            // `complaint_logs.action_by` is NOT NULL and there is no
+            // `log_date` column, so the previous payload threw and the
+            // completion entry was silently lost. Write a valid row instead.
+            $logEmployeeId = $complaint->assigned_employee_id
+                ?: \App\Models\Employee::query()->value('id');
+
+            if ($logEmployeeId) {
+                \App\Models\ComplaintLog::create([
+                    'complaint_id' => $complaint->id,
+                    'action' => 'resolved',
+                    'remarks' => 'Marked as completed by resident via app',
+                    'action_by' => $logEmployeeId,
+                ]);
+            }
         } catch (\Throwable $e) {
-            // ignore logging errors
+            \Illuminate\Support\Facades\Log::error('API markCompleted log failed', [
+                'complaint_id' => $complaint->id,
+                'message' => $e->getMessage(),
+            ]);
         }
 
         return response()->json([
