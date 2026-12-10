@@ -19,6 +19,17 @@ use Illuminate\Support\Facades\Log;
 class ComplaintApiController extends Controller
 {
     /**
+     * Maximum number of complaints returned to the resident app.
+     *
+     * Some physical units carry tens of thousands of historical complaints.
+     * Loading the full unit history with its relations exhausted PHP's memory
+     * limit and returned 500, so the app list is bounded to recent items.
+     * Dashboard counters do not use this list; they come from
+     * GET /house/summary which aggregates in SQL.
+     */
+    private const APP_COMPLAINT_LIST_LIMIT = 200;
+
+    /**
      * Helper to get authenticated house from token or request
      * CRITICAL FIX: Never use $request->user() as it triggers session middleware
      */
@@ -92,6 +103,7 @@ class ComplaintApiController extends Controller
         $complaints = $query
             ->with(['assignedEmployee:id,name', 'category', 'complaintTitle']) // Load relations
             ->orderBy('created_at', 'desc')
+            ->limit(self::APP_COMPLAINT_LIST_LIMIT)
             ->get()
             ->map(function ($complaint) use ($house) {
                 return [
