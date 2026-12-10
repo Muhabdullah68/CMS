@@ -672,17 +672,16 @@ class HomeController extends Controller
         $resolvedComplaints = $stats['resolved_complaints'];
         $stats['resolution_rate'] = $totalComplaints > 0 ? round(($resolvedComplaints / $totalComplaints) * 100, 1) : 0.0;
 
-        // Balanced check: Addressed + Unaddressed + Unassigned + In Progress + Maintenance Performa
-        // + Store N/A + Unauthorized + Door Lock must equal Total.
-        $stats['balanced_sum'] = (int) ($stats['addressed'] ?? 0)
-            + (int) ($stats['unaddressed'] ?? 0)
-            + (int) ($stats['unassigned'] ?? 0)
+        // Balanced (client rule): Unassigned + In Progress + Maintenance Performa
+        // + Store N/A + UnAuthorized + Door Lock. Must equal Total - Addressed.
+        $stats['balanced_sum'] = (int) ($stats['unassigned'] ?? 0)
             + (int) ($stats['in_progress'] ?? 0)
             + (int) ($stats['maintenance_performa'] ?? 0)
             + (int) ($stats['product'] ?? 0)
             + (int) ($stats['un_authorized'] ?? 0)
             + (int) ($stats['door_lock'] ?? 0);
-        $stats['is_balanced'] = $stats['balanced_sum'] === (int) $totalComplaints;
+        $stats['balanced_count'] = max((int) $totalComplaints - (int) ($stats['addressed'] ?? 0), 0);
+        $stats['is_balanced'] = $stats['balanced_sum'] === $stats['balanced_count'];
 
         $stats['average_resolution_days'] = ($statsData->resolution_count > 0)
             ? round($statsData->resolution_total_days / $statsData->resolution_count)
@@ -1455,6 +1454,81 @@ class HomeController extends Controller
             }
         }
 
+        // GE graph (twin of CME graph): complaints grouped by GE/AGE groups (cities)
+        $geGraphLabels = [];
+        $geGraphData = [];
+        $geResolvedData = [];
+
+        $geGroupsForGraphQuery = \App\Models\City::where(function ($q) {
+            $q->where('name', 'LIKE', '%GE%')
+                ->orWhere('name', 'LIKE', '%AGE%');
+        })->where('status', 1);
+
+        if (!$hasUnrestrictedAccess && $user) {
+            if (!empty($user->group_ids)) {
+                $geGroupsForGraphQuery->whereIn('id', $user->group_ids);
+            } elseif (!empty($user->cme_ids)) {
+                $geGroupsForGraphQuery->whereIn('cme_id', $user->cme_ids);
+            } elseif (!empty($user->node_ids)) {
+                $nodeGroupIds = \App\Models\Sector::whereIn('id', $user->node_ids)
+                    ->pluck('city_id')
+                    ->filter()
+                    ->unique()
+                    ->toArray();
+                if (!empty($nodeGroupIds)) {
+                    $geGroupsForGraphQuery->whereIn('id', $nodeGroupIds);
+                } else {
+                    $geGroupsForGraphQuery->whereRaw('1 = 0');
+                }
+            } else {
+                $geGroupsForGraphQuery->whereRaw('1 = 0');
+            }
+        }
+
+        $geGroupsForGraph = $geGroupsForGraphQuery->orderBy('name')->get();
+        $geGroupCityIds = $geGroupsForGraph->pluck('id')->toArray();
+
+        if (!empty($geGroupCityIds)) {
+            $geStatsRaw = \App\Models\Complaint::leftJoin('houses', 'houses.id', '=', 'complaints.house_id')
+                ->where(function ($q) use ($geGroupCityIds) {
+                    $q->whereIn('houses.city_id', $geGroupCityIds)
+                        ->orWhere(function ($cq) use ($geGroupCityIds) {
+                            $cq->whereNull('complaints.house_id')->whereIn('complaints.city_id', $geGroupCityIds);
+                        });
+                })
+                ->selectRaw('COALESCE(houses.city_id, complaints.city_id) as city_id, COUNT(*) as total, SUM(CASE WHEN complaints.status = 1 THEN 1 ELSE 0 END) as resolved');
+
+            $this->applyCmeDateFilter($geStatsRaw, $cmeDateRange);
+            $applyGlobalFilters($geStatsRaw);
+            $geStats = $geStatsRaw->groupBy(\DB::raw('COALESCE(houses.city_id, complaints.city_id)'))->get()->keyBy('city_id');
+        } else {
+            $geStats = collect();
+        }
+
+        foreach ($geGroupsForGraph as $city) {
+            $geGraphLabels[] = $city->name;
+            $stat = $geStats->get($city->id);
+            $geGraphData[] = $stat ? (int) $stat->total : 0;
+            $geResolvedData[] = $stat ? (int) $stat->resolved : 0;
+        }
+
+        $geThresholds = [];
+        $geStatus = [];
+        $geRedZoneItems = [];
+        foreach ($geGraphLabels as $i => $label) {
+            $key = strtolower($label);
+            $threshold = $thresholdMap['ge|' . $key] ?? 85.0;
+            $total = (int) ($geGraphData[$i] ?? 0);
+            $resolved = (int) ($geResolvedData[$i] ?? 0);
+            $rate = $total > 0 ? round(($resolved / $total) * 100, 1) : 0.0;
+            $statusColor = $total === 0 ? 'neutral' : ($rate >= $threshold ? 'green' : 'red');
+            $geThresholds[] = $threshold;
+            $geStatus[] = $statusColor;
+            if ($statusColor === 'red') {
+                $geRedZoneItems[] = ['name' => $label, 'rate' => $rate, 'threshold' => $threshold];
+            }
+        }
+
 
         // Determine if we need time-filtered product data.
         // Priority: graph's own year filter (category_date_range) > main date_range > all_time
@@ -1814,6 +1888,12 @@ class HomeController extends Controller
                 'cmeThresholds' => $cmeThresholds,
                 'cmeStatus' => $cmeStatus,
                 'redZoneItems' => $redZoneItems,
+                'geGraphLabels' => $geGraphLabels,
+                'geGraphData' => $geGraphData,
+                'geResolvedData' => $geResolvedData,
+                'geThresholds' => $geThresholds,
+                'geStatus' => $geStatus,
+                'geRedZoneItems' => $geRedZoneItems,
                 'dashboardComplaints' => $dashboardComplaints,
                 'pagination' => $paginationData,
                 'categoryLabels' => $categoryLabels,
@@ -1870,6 +1950,12 @@ class HomeController extends Controller
             'cmeThresholds',
             'cmeStatus',
             'redZoneItems',
+            'geGraphLabels',
+            'geGraphData',
+            'geResolvedData',
+            'geThresholds',
+            'geStatus',
+            'geRedZoneItems',
             'isCmeUser',
             'isGeUser',
             'isNodeUser',

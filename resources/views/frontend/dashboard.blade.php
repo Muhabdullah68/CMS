@@ -697,86 +697,89 @@
             <!-- Right Stats Boxes Section -->
             <div class="flex-none w-full lg:w-72 grid grid-cols-2 gap-3 stats-boxes-section stats-grid"
                 style="background: white; padding: 2rem 1.5rem; border-radius: 12px; align-self: start;">
-                <!-- Total Complaints (First) -->
+                @php
+                    $resolutionRate = (float) ($stats['resolution_rate'] ?? 0);
+                    $rateColor = $resolutionRate >= 85 ? '#00DC00' : '#B80000';
+                    $balancedCount = (int) ($stats['balanced_count'] ?? max((int) ($stats['total_complaints'] ?? 0) - (int) ($stats['addressed'] ?? 0), 0));
+                    // §13 (D) frontend-only integrity check: the client's 6-status sum
+                    // excludes Unaddressed (status 0), but Total - Addressed contains it,
+                    // so the badge could never read "Balanced". Include Unaddressed here
+                    // only (the Balance card itself stays Total - Addressed).
+                    $balancedSum = (int) ($stats['balanced_sum'] ?? 0) + (int) ($stats['unaddressed'] ?? 0);
+                    $isBalanced = $balancedSum === $balancedCount;
+                @endphp
+                <!-- 1. Total Complaints -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="all" data-title="Total Complaints" role="button"
-                    style="background: #0070C0; min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: #0000FF; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-total-complaints" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['total_complaints'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Total Complaints</span>
                 </div>
-                <!-- Unaddressed -->
-                <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
-                    data-status-key="unaddressed" data-title="Unaddressed Complaints" role="button"
-                    style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); min-height: 120px; padding: 1rem 0.75rem;">
-                    <span id="stat-unaddressed" class="text-3xl mb-1 font-bold"
-                        style="line-height: 1.2; font-weight: 700;">{{ $stats['unaddressed'] ?? 0 }}</span>
-                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Unaddressed</span>
-                </div>
-                <!-- Unassigned -->
-                <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
-                    data-status-key="unassigned" data-title="Unassigned Complaints" role="button"
-                    style="background: #FF0000; min-height: 120px; padding: 1rem 0.75rem;">
-                    <span id="stat-unassigned" class="text-3xl mb-1 font-bold"
-                        style="line-height: 1.2; font-weight: 700;">{{ $stats['unassigned'] ?? 0 }}</span>
-                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Unassigned</span>
-                </div>
-                <!-- In Progress -->
-                <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
-                    data-status-key="in_progress" data-title="In Progress Complaints" role="button"
-                    style="background: #E67A00; min-height: 120px; padding: 1rem 0.75rem;">
-                    <span id="stat-in-progress" class="text-3xl mb-1 font-bold"
-                        style="line-height: 1.2; font-weight: 700;">{{ $stats['in_progress'] ?? 0 }}</span>
-                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">In Progress</span>
-                </div>
-                <!-- Addressed -->
+                <!-- 2. Addressed (right of Total) -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="resolved" data-title="Addressed Complaints" role="button"
-                    style="background: #00C800; min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: #00DC00; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-addressed" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['addressed'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Addressed</span>
                 </div>
-                <!-- Maintenance Performa -->
+                <!-- 3. Balance (below Total) = Total - Addressed -->
+                <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start"
+                    style="background: #FF0000; min-height: 120px; padding: 1rem 0.75rem;">
+                    <span id="stat-balanced-count" class="text-3xl mb-1 font-bold"
+                        style="line-height: 1.2; font-weight: 700;">{{ $balancedCount }}</span>
+                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Balance</span>
+                </div>
+                <!-- 4. Unassigned -->
+                <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
+                    data-status-key="unassigned" data-title="Unassigned Complaints" role="button"
+                    style="background: #8B7E4B; min-height: 120px; padding: 1rem 0.75rem;">
+                    <span id="stat-unassigned" class="text-3xl mb-1 font-bold"
+                        style="line-height: 1.2; font-weight: 700;">{{ $stats['unassigned'] ?? 0 }}</span>
+                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Unassigned</span>
+                </div>
+                <!-- 5. In Progress -->
+                <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
+                    data-status-key="in_progress" data-title="In Progress Complaints" role="button"
+                    style="background: #E06D06; min-height: 120px; padding: 1rem 0.75rem;">
+                    <span id="stat-in-progress" class="text-3xl mb-1 font-bold"
+                        style="line-height: 1.2; font-weight: 700;">{{ $stats['in_progress'] ?? 0 }}</span>
+                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">In Progress</span>
+                </div>
+                <!-- 6. Maintenance Performa -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="maintenance_performa" data-title="Maintenance Performa" role="button"
-                    style="background: #922B21; min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: #A32C11; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-maintenance-performa" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['maintenance_performa'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Maintenance Performa</span>
                 </div>
-                <!-- Door Lock -->
-                <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
-                    data-status-key="door_lock" data-title="Door Lock" role="button"
-                    style="background: #333333; min-height: 120px; padding: 1rem 0.75rem;">
-                    <span id="stat-door-lock" class="text-3xl mb-1 font-bold"
-                        style="line-height: 1.2; font-weight: 700;">{{ $stats['door_lock'] ?? 0 }}</span>
-                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Door Lock</span>
-                </div>
-                <!-- Store N/A -->
+                <!-- 7. Store N/A -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="product_na" data-title="Store N/A" role="button"
-                    style="background: #FF0000; min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: #CC0000; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-product" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['product'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Store N/A</span>
                 </div>
-
-                <!-- Un Authorized -->
+                <!-- 8. Unauthorized -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="un_authorized" data-title="Unauthorized" role="button"
-                    style="background: #922B21; min-height: 120px; padding: 1rem 0.75rem;">
+                    style="background: #7030A0; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-un-authorized" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['un_authorized'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Unauthorized</span>
                 </div>
-
-                @php
-                    $resolutionRate = (float) ($stats['resolution_rate'] ?? 0);
-                    $rateColor = $resolutionRate >= 85 ? '#00C800' : '#922B21';
-                    $isBalanced = (bool) ($stats['is_balanced'] ?? false);
-                @endphp
-                <!-- Resolution Rate -->
+                <!-- 9. Door Lock -->
+                <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
+                    data-status-key="door_lock" data-title="Door Lock" role="button"
+                    style="background: #262626; min-height: 120px; padding: 1rem 0.75rem;">
+                    <span id="stat-door-lock" class="text-3xl mb-1 font-bold"
+                        style="line-height: 1.2; font-weight: 700;">{{ $stats['door_lock'] ?? 0 }}</span>
+                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Door Lock</span>
+                </div>
+                <!-- 10. Resolution Rate -->
                 <div class="stat-resolution-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start"
                     style="background: {{ $rateColor }}; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-resolution-rate" class="text-3xl mb-1 font-bold"
@@ -786,12 +789,12 @@
 
                 <!-- Balanced Check -->
                 <div id="balanced-check" class="col-span-2 flex items-center justify-center gap-2 rounded-lg px-2 py-2"
-                    style="background: #FF0000; border: 1px solid #FF0000;">
+                    style="background: {{ $isBalanced ? '#00DC00' : '#FF0000' }}; border: 1px solid {{ $isBalanced ? '#00DC00' : '#FF0000' }};">
                     <span id="balanced-label" class="text-xs font-bold" style="color: #FFFFFF;">
                         {{ $isBalanced ? 'Balanced' : 'Not balanced' }}
                     </span>
                     <span id="balanced-summary" class="text-xs" style="color: #FFFFFF;">
-                        {{ $stats['balanced_sum'] ?? 0 }} / {{ $stats['total_complaints'] ?? 0 }}
+                        {{ $balancedSum }} / {{ $balancedCount }}
                     </span>
                 </div>
 
@@ -804,7 +807,7 @@
         <!-- CME/GE Graph and Products Graph - Side by Side -->
         <div class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
             <!-- CMES Graph Wrapper -->
-            <div id="cmeCardWrapper" class="transition-all duration-300">
+            <div id="cmeCardWrapper" class="transition-all duration-300 min-w-0">
                 <!-- CMES Graph (Left) -->
                 <div class="bg-white rounded-xl shadow monthly-complaints-chart" style="position: relative; padding: 1rem;">
                     <div class="flex justify-between items-center mb-4 flex-wrap gap-2 relative" style="z-index: 50;">
@@ -863,7 +866,7 @@
                         </div>
                     </div>
 
-                    <div id="cmeGraphContainer" class="h-72 w-full transition-all">
+                    <div id="cmeGraphContainer" class="h-64 sm:h-72 lg:h-80 w-full transition-all min-w-0">
                         <canvas id="cmeComplaintsChart"></canvas>
                     </div>
 
@@ -973,7 +976,140 @@
                 </div>
             </div>
 
-            <!-- Top Products Graph Wrapper -->
+            <!-- GE Graph Wrapper (twin of CMES) -->
+            <div id="geCardWrapper" class="transition-all duration-300 min-w-0">
+                <div class="bg-white rounded-xl shadow monthly-complaints-chart" style="position: relative; padding: 1rem;">
+                    <div class="flex justify-between items-center mb-4 flex-wrap gap-2 relative" style="z-index: 50;">
+                        <div class="flex items-center gap-4 flex-wrap">
+                            <h2 class="text-xl font-semibold">Report of GE</h2>
+                            <div class="flex bg-gray-100 p-1 rounded-lg">
+                                <button onclick="toggleView('ge', 'graph')" id="geGraphBtn" class="px-3 py-1 text-sm font-bold rounded-md bg-white shadow text-blue-600 transition-all">Graph</button>
+                                <button onclick="toggleView('ge', 'table')" id="geTableBtn" class="px-3 py-1 text-sm font-bold rounded-md text-gray-500 hover:text-gray-700 transition-all">Table</button>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <div id="geGraphFilterContainer">
+                                <select id="geGraphFilter"
+                                    class="p-1.5 border rounded text-sm font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="all_time" {{ ($cmeDateRange === 'all_time' || empty($cmeDateRange)) ? 'selected' : '' }}>All Time</option>
+                                    <option value="last_15_days" {{ $cmeDateRange === 'last_15_days' ? 'selected' : '' }}>Last 15 Days</option>
+                                    <option value="this_month" {{ $cmeDateRange === 'this_month' ? 'selected' : '' }}>This Month</option>
+                                    <option value="last_3_months" {{ $cmeDateRange === 'last_3_months' ? 'selected' : '' }}>Last 3 Months</option>
+                                    <option value="last_6_months" {{ $cmeDateRange === 'last_6_months' ? 'selected' : '' }}>Last 6 Months</option>
+                                    <option value="this_year" {{ ($cmeDateRange === 'this_year' || $cmeDateRange === 'current_year') ? 'selected' : '' }}>This Year</option>
+                                </select>
+                            </div>
+
+                            <!-- Download Button (Header) -->
+                            <div id="geDownloadContainer" class="hidden no-print relative" style="z-index: 9999;">
+                                <div class="relative inline-block text-left">
+                                    <button onclick="toggleDropdown('geReportDropdown')" type="button" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-1.5 px-3 rounded inline-flex items-center text-xs">
+                                        Download
+                                        <svg class="-mr-1 ml-2 h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                                            <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+                                        </svg>
+                                    </button>
+                                    <div id="geReportDropdown" class="origin-top-right absolute right-0 mt-2 w-48 rounded-md shadow-2xl bg-gray-200 ring-1 ring-black ring-opacity-20 focus:outline-none hidden" style="z-index: 9999;">
+                                        <div class="py-1">
+                                            <button onclick="exportTableToExcel('gePerformanceTable', 'ge_performance_report'); toggleDropdown('geReportDropdown')" class="text-gray-700 group flex items-center px-4 py-2 text-sm hover:bg-gray-300 w-full text-left">
+                                                <svg class="mr-3 h-5 w-5 text-gray-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                                                    <path d="M13 8V2H7v6H2l8 8 8-8h-5zM0 18h20v2H0v-2z" />
+                                                </svg>
+                                                Excel
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="geGraphContainer" class="h-64 sm:h-72 lg:h-80 w-full transition-all min-w-0">
+                        <canvas id="geComplaintsChart"></canvas>
+                    </div>
+
+                    <div id="geRedZoneSection" class="mt-3 border-t border-gray-200 pt-3 {{ empty($geRedZoneItems) ? 'hidden' : '' }}">
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="inline-flex items-center justify-center w-5 h-5 rounded-full" style="background:#fee2e2;">
+                                <span class="w-2 h-2 rounded-full" style="background:#dc2626;"></span>
+                            </span>
+                            <span class="text-sm font-bold text-gray-800">Red Zone (below threshold)</span>
+                        </div>
+                        <div id="geRedZoneList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                            @foreach(($geRedZoneItems ?? []) as $item)
+                                <div class="flex items-center justify-between rounded px-3 py-2" style="background:#fef2f2; border:1px solid #fecaca;">
+                                    <span class="text-sm font-semibold text-gray-800">{{ $item['name'] }}</span>
+                                    <span class="text-xs font-bold" style="color:#b91c1c;">
+                                        {{ number_format((float) $item['rate'], 1) }}% / {{ number_format((float) $item['threshold'], 1) }}%
+                                    </span>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <!-- §13 (C): GE summary table (frontend-only, built from the GE arrays).
+                         Rendered inline so the Excel export can read its outerHTML. -->
+                    <div id="geTableContainer" class="hidden transition-all overflow-x-auto min-h-80 pt-6">
+                        <table id="gePerformanceTable" class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-4 py-1 text-left text-xs font-extrabold text-gray-900 uppercase tracking-wider border-r border-gray-200 sticky left-0 bg-gray-50 z-10">GE / AGE</th>
+                                    <th class="px-2 py-1 text-center text-xs font-extrabold text-gray-900 uppercase tracking-wider border-r border-gray-200">Total</th>
+                                    <th class="px-2 py-1 text-center text-xs font-extrabold text-gray-900 uppercase tracking-wider border-r border-gray-200">Addressed</th>
+                                    <th class="px-2 py-1 text-center text-xs font-extrabold text-gray-900 uppercase tracking-wider border-r border-gray-200">%</th>
+                                    <th class="px-2 py-1 text-center text-xs font-extrabold text-gray-900 uppercase tracking-wider border-r border-gray-200">Threshold</th>
+                                    <th class="px-2 py-1 text-center text-xs font-extrabold text-gray-900 uppercase tracking-wider border-r border-gray-200">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                @php
+                                    $geTableTotalSum = 0;
+                                    $geTableResolvedSum = 0;
+                                @endphp
+                                @forelse(($geGraphLabels ?? []) as $gi => $geLabel)
+                                    @php
+                                        $geT = (int) ($geGraphData[$gi] ?? 0);
+                                        $geR = (int) ($geResolvedData[$gi] ?? 0);
+                                        $geThr = (float) ($geThresholds[$gi] ?? 85);
+                                        $geRate = $geT > 0 ? round(($geR / $geT) * 100, 1) : 0.0;
+                                        $geSt = $geStatus[$gi] ?? ($geT === 0 ? 'neutral' : ($geRate >= $geThr ? 'green' : 'red'));
+                                        $geTableTotalSum += $geT;
+                                        $geTableResolvedSum += $geR;
+                                    @endphp
+                                    <tr class="hover:bg-gray-50">
+                                        <td class="px-4 py-1 whitespace-nowrap text-sm font-medium text-gray-900 border-r border-gray-200 sticky left-0 bg-white z-10">{{ $geLabel }}</td>
+                                        <td class="px-2 py-1 whitespace-nowrap text-sm text-center text-gray-900 border-r border-gray-200">{{ $geT }}</td>
+                                        <td class="px-2 py-1 whitespace-nowrap text-sm text-center text-green-600 font-medium border-r border-gray-200">{{ $geR }}</td>
+                                        <td class="px-2 py-1 whitespace-nowrap text-sm text-center text-gray-900 border-r border-gray-200">{{ $geT > 0 ? number_format($geRate, 1) . '%' : '-' }}</td>
+                                        <td class="px-2 py-1 whitespace-nowrap text-sm text-center text-gray-900 border-r border-gray-200">{{ number_format($geThr, 1) }}%</td>
+                                        <td class="px-2 py-1 whitespace-nowrap text-sm text-center border-r border-gray-200" style="font-weight:700; color: {{ $geSt === 'green' ? '#15803d' : ($geSt === 'red' ? '#b91c1c' : '#6b7280') }};">
+                                            {{ $geSt === 'green' ? 'On Track' : ($geSt === 'red' ? 'Red Zone' : 'No Data') }}
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="6" class="px-4 py-3 text-sm text-center text-gray-500">No GE data available.</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                            <tfoot class="bg-gray-100 font-bold">
+                                <tr>
+                                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900 border-r border-gray-200 sticky left-0 bg-gray-100 z-10">Total</td>
+                                    <td class="px-2 py-3 whitespace-nowrap text-sm text-center text-gray-900 border-r border-gray-200">{{ $geTableTotalSum }}</td>
+                                    <td class="px-2 py-3 whitespace-nowrap text-sm text-center text-green-600 border-r border-gray-200">{{ $geTableResolvedSum }}</td>
+                                    <td class="px-2 py-3 whitespace-nowrap text-sm text-center text-gray-900 border-r border-gray-200">{{ $geTableTotalSum > 0 ? number_format(($geTableResolvedSum / $geTableTotalSum) * 100, 1) . '%' : '-' }}</td>
+                                    <td class="px-2 py-3 whitespace-nowrap text-sm text-center text-gray-900 border-r border-gray-200">-</td>
+                                    <td class="px-2 py-3 whitespace-nowrap text-sm text-center text-gray-900 border-r border-gray-200">-</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Products Graph - Full Width Row -->
+        <div class="mt-6">
             <div id="stockCardWrapper" class="transition-all duration-300">
                 <!-- Top Products Graph (Right) -->
                 <div class="bg-white rounded-xl shadow monthly-complaints-chart" style="position: relative; padding: 1rem;">
@@ -1115,9 +1251,14 @@
         const downloadContainer = document.getElementById(section + 'DownloadContainer');
         
         const activeWrapper = document.getElementById(section + 'CardWrapper');
-        const siblingWrapper = section === 'cme' 
-            ? document.getElementById('stockCardWrapper') 
-            : document.getElementById('cmeCardWrapper');
+        // CMES and GE share a row, so expanding one to a table hides the other.
+        // Products live in their own full-width row and toggle independently.
+        let siblingWrapper = null;
+        if (section === 'cme') {
+            siblingWrapper = document.getElementById('geCardWrapper');
+        } else if (section === 'ge') {
+            siblingWrapper = document.getElementById('cmeCardWrapper');
+        }
         
         if (viewType === 'graph') {
             graphContainer.classList.remove('hidden');
@@ -1127,7 +1268,7 @@
             
             // Restore original layout (side by side)
             activeWrapper.classList.remove('lg:col-span-2');
-            siblingWrapper.classList.remove('hidden');
+            if (siblingWrapper) siblingWrapper.classList.remove('hidden');
             
             // Update buttons
             graphBtn.classList.remove('text-gray-500');
@@ -1140,9 +1281,9 @@
             if(graphFilter) graphFilter.classList.add('hidden');
             if(downloadContainer) downloadContainer.classList.remove('hidden');
             
-            // Expand to full width and hide sibling
+            // Expand to full width and hide sibling (CMES table hides GE)
             activeWrapper.classList.add('lg:col-span-2');
-            siblingWrapper.classList.add('hidden');
+            if (siblingWrapper) siblingWrapper.classList.add('hidden');
             
              // Update buttons
             tableBtn.classList.remove('text-gray-500');
@@ -1858,7 +1999,6 @@
 
         function startRedBarBlink(chart, datasetIndex) {
             if (!chart || !chart.data || !chart.data.datasets[datasetIndex]) return;
-            if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
             let dimmed = false;
             const timer = window.setInterval(function () {
@@ -1914,6 +2054,10 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                // §13 (A): keep the top label from being clipped.
+                layout: {
+                    padding: { top: 12 }
+                },
                 plugins: {
                     legend: {
                         display: true,
@@ -1961,47 +2105,37 @@
                         }
                     },
                     datalabels: {
-                        labels: {
-                            value: {
-                                anchor: 'end',
-                                align: 'top',
-                                offset: 2,
-                                textAlign: 'center',
-                                color: function(context) {
-                                    return context.dataset.backgroundColor;
-                                },
-                                font: {
-                                    weight: 'bold',
-                                    size: 11
-                                },
-                                formatter: function(value) {
-                                    return value > 0 ? value : '';
-                                }
-                            },
-                            percentage: {
-                                anchor: 'end',
-                                align: 'top',
-                                offset: 19,
-                                textAlign: 'center',
-                                display: function(context) {
-                                    return context.datasetIndex === 1 && context.dataset.data[context.dataIndex] > 0;
-                                },
-                                color: function(context) {
-                                    return context.dataset.backgroundColor;
-                                },
-                                font: {
-                                    weight: 'bold',
-                                    size: 11
-                                },
-                                formatter: function(value, context) {
-                                    const total = context.chart.data.datasets[0]?.data?.[context.dataIndex] || 0;
-                                    if (total > 0 && value > 0) {
-                                        const pct = ((value / total) * 100).toFixed(1).replace(/\.0$/, '');
-                                        return '(' + pct + '%)';
-                                    }
-                                    return '';
+                        // §13 (A): one clean label per bar (no stacked value+percentage).
+                        // Hide labels entirely on dense charts (e.g. 14 GEs) so they
+                        // cannot collide; the tooltip still shows every value.
+                        display: function(context) {
+                            return (context.chart.data.labels || []).length <= 6;
+                        },
+                        clamp: true,
+                        anchor: 'end',
+                        align: 'top',
+                        offset: 2,
+                        textAlign: 'center',
+                        color: function(context) {
+                            return context.dataset.backgroundColor;
+                        },
+                        font: {
+                            weight: 'bold',
+                            size: 9
+                        },
+                        formatter: function(value, context) {
+                            if (!value) {
+                                return '';
+                            }
+                            // Show % only on the Addressed (second) bar.
+                            if (context.datasetIndex === 1) {
+                                const total = context.chart.data.datasets[0]?.data?.[context.dataIndex] || 0;
+                                if (total > 0) {
+                                    const pct = ((value / total) * 100).toFixed(1).replace(/\.0$/, '');
+                                    return value + ' (' + pct + '%)';
                                 }
                             }
+                            return value;
                         }
                     }
                 },
@@ -2011,10 +2145,12 @@
                             display: false
                         },
                         ticks: {
-                            maxRotation: 0,
+                            maxRotation: 45,
                             minRotation: 0,
+                            autoSkip: true,
+                            autoSkipPadding: 8,
                             font: {
-                                size: 11,
+                                size: 10,
                                 weight: 'bold',
                                 family: 'Arial, sans-serif'
                             },
@@ -2039,6 +2175,159 @@
         });
 
         startRedBarBlink(cmeComplaintsChart, 1);
+
+        // GE Complaints Chart (twin of the CMES bar chart)
+        const geLabels = @json($geGraphLabels ?? []);
+        const geData = @json($geGraphData ?? []);
+        const geResolvedData = @json($geResolvedData ?? []);
+        const geStatus = @json($geStatus ?? []);
+
+        const ctxGe = document.getElementById('geComplaintsChart').getContext('2d');
+        const geComplaintsChart = new Chart(ctxGe, {
+            type: 'bar',
+            data: {
+                labels: geLabels,
+                datasets: [
+                    {
+                        label: 'Total Complaints',
+                        data: geData,
+                        backgroundColor: '#8b5cf6', // Violet
+                        borderRadius: 4,
+                        borderSkipped: false
+                    },
+                    {
+                        label: 'Addressed Complaints',
+                        data: geResolvedData,
+                        backgroundColor: thresholdColors(geStatus),
+                        borderRadius: 4,
+                        borderSkipped: false
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                // §13 (A): keep the top label from being clipped.
+                layout: {
+                    padding: { top: 12 }
+                },
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'top',
+                        align: 'end',
+                        labels: {
+                            usePointStyle: true,
+                            boxWidth: 8,
+                            font: {
+                                size: 11,
+                                weight: 'bold',
+                                family: 'Arial, sans-serif'
+                            },
+                            padding: 15
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                        padding: 10,
+                        titleFont: {
+                            size: 14
+                        },
+                        bodyFont: {
+                            size: 12
+                        },
+                        mode: 'index',
+                        intersect: false,
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.dataset.label || '';
+                                if (label) {
+                                    label += ': ';
+                                }
+                                const val = context.parsed.y !== null ? context.parsed.y : context.raw;
+                                label += val;
+                                if (context.datasetIndex === 1) {
+                                    const total = context.chart.data.datasets[0]?.data?.[context.dataIndex] || 0;
+                                    if (total > 0 && val > 0) {
+                                        const pct = ((val / total) * 100).toFixed(1).replace(/\.0$/, '');
+                                        label += ' (' + pct + '%)';
+                                    }
+                                }
+                                return label;
+                            }
+                        }
+                    },
+                    datalabels: {
+                        // §13 (A): one clean label per bar (no stacked value+percentage).
+                        // Hide labels entirely on dense charts (e.g. 14 GEs) so they
+                        // cannot collide; the tooltip still shows every value.
+                        display: function(context) {
+                            return (context.chart.data.labels || []).length <= 6;
+                        },
+                        clamp: true,
+                        anchor: 'end',
+                        align: 'top',
+                        offset: 2,
+                        textAlign: 'center',
+                        color: function(context) {
+                            return context.dataset.backgroundColor;
+                        },
+                        font: {
+                            weight: 'bold',
+                            size: 9
+                        },
+                        formatter: function(value, context) {
+                            if (!value) {
+                                return '';
+                            }
+                            // Show % only on the Addressed (second) bar.
+                            if (context.datasetIndex === 1) {
+                                const total = context.chart.data.datasets[0]?.data?.[context.dataIndex] || 0;
+                                if (total > 0) {
+                                    const pct = ((value / total) * 100).toFixed(1).replace(/\.0$/, '');
+                                    return value + ' (' + pct + '%)';
+                                }
+                            }
+                            return value;
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            display: false
+                        },
+                        ticks: {
+                            maxRotation: 45,
+                            minRotation: 0,
+                            autoSkip: true,
+                            autoSkipPadding: 8,
+                            font: {
+                                size: 10,
+                                weight: 'bold',
+                                family: 'Arial, sans-serif'
+                            },
+                            color: '#1f2937'
+                        }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        grace: '18%',
+                        grid: {
+                            color: 'rgba(0, 0, 0, 0.05)'
+                        },
+                        ticks: {
+                            font: {
+                                size: 11
+                            },
+                            precision: 0
+                        }
+                    }
+                }
+            }
+        });
+
+        startRedBarBlink(geComplaintsChart, 1);
 
         // Employee Performance Chart (Overlaid Bar)
         const empLabels = @json($empGraphLabels ?? []);
@@ -2285,32 +2574,62 @@
             'in_progress': { label: 'In Progress', color: '#ec5454' }, // Red
             'resolved': { label: 'Addressed', color: '#64748b' }, // Grey
             'maintenance_performa': { label: 'Maintenance Performa', color: '#7c3aed' }, // Purple
+            'work_performa': { label: 'Maintenance Performa', color: '#7c3aed' }, // Purple (defensive)
+            'maint_performa': { label: 'Maintenance Performa', color: '#7c3aed' }, // Purple (defensive)
+            'assigned': { label: 'In Progress', color: '#ec5454' }, // Red (defensive)
             'product_na': { label: 'Store N/A', color: '#f97316' }, // Orange
             'un_authorized': { label: 'Unauthorized', color: '#ec4899' }, // Pink
             'door_lock': { label: 'Door Lock', color: '#000000' } // Black
         };
 
-        const statusKeys = Object.keys(complaintsByStatus);
-        const statusLabels = statusKeys.map(key => {
+        const STATUS_FALLBACK_COLOR = '#64748b';
+
+        function statusLabelForKey(key) {
             if (statusMap[key] && statusMap[key].label) {
                 return statusMap[key].label;
             }
             // Fallback: format the key nicely
-            return key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-        });
-        const statusData = Object.values(complaintsByStatus);
-        const statusColors = statusKeys.map(key => {
+            return String(key).replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+        }
+
+        function statusColorForKey(key) {
             if (statusMap[key] && statusMap[key].color) {
                 return statusMap[key].color;
             }
             // Default color from admin side if status not found
-            return '#64748b';
-        });
+            return STATUS_FALLBACK_COLOR;
+        }
+
+        // Statuses hidden from the circular "Complaints by Status" graph only.
+        // Work Performa (renamed to Maintenance Performa) must not appear here.
+        const DONUT_HIDDEN_STATUSES = {
+            work_performa: true,
+            maint_performa: true,
+            maintenance_performa: true
+        };
+
+        // One ordered source of truth so labels, values and colours can never desync.
+        function buildStatusRows(byStatus) {
+            return Object.keys(byStatus || {})
+                .filter(key => !DONUT_HIDDEN_STATUSES[key])
+                .map(key => ({
+                    key: key,
+                    label: statusLabelForKey(key),
+                    value: Number(byStatus[key]) || 0,
+                    color: statusColorForKey(key)
+                }))
+                .filter(row => row.value > 0);
+        }
+
+        const initialStatusRows = buildStatusRows(complaintsByStatus);
+        const statusLabels = initialStatusRows.map(row => row.label);
+        const statusData = initialStatusRows.map(row => row.value);
+        const statusColors = initialStatusRows.map(row => row.color);
 
         const ctx3 = document.getElementById('complaintsByStatusChart').getContext('2d');
 
-        // Calculate total from original data (including closed) for accurate total count
-        const totalComplaints = Object.values(complaintsByStatus).reduce((a, b) => Number(a) + Number(b), 0);
+        // Calculate total from the same ordered rows so the centre total always matches the slices
+        const totalComplaints = statusData.reduce((a, b) => Number(a) + Number(b), 0);
 
         // Center text plugin for Chart.js
         const centerTextPlugin = {
@@ -2326,10 +2645,11 @@
 
                 // Helper function for formatting numbers (1k, 1.55k, etc.)
                 const formatNumber = (num) => {
-                    if (num >= 1000) {
-                        return (num / 1000).toFixed(2) + 'k';
+                    const value = Number(num) || 0;
+                    if (value >= 1000) {
+                        return (value / 1000).toFixed(2) + 'k';
                     }
-                    return num;
+                    return value;
                 };
 
                 // Get current chart data
@@ -2342,12 +2662,12 @@
                 const statusFilter = document.getElementById('filterStatus')?.value;
                 const isStatusFiltered = statusFilter && statusFilter !== 'all';
 
-                // Get hovered segment
+                // Get hovered segment (same source as the tooltip: options.hover/options.interaction)
                 const activeElements = chart.getActiveElements();
-                if (activeElements.length > 0) {
-                    const activeIndex = activeElements[0].index;
-                    const value = currentData[activeIndex];
-                    const label = currentLabels[activeIndex];
+                const activeIndex = activeElements.length > 0 ? activeElements[0].index : -1;
+                if (activeIndex >= 0 && activeIndex < currentData.length) {
+                    const value = Number(currentData[activeIndex]) || 0;
+                    const label = currentLabels[activeIndex] || '';
 
                     // Show status name
                     ctx.font = 'bold 14px Arial';
@@ -2463,9 +2783,20 @@
                 responsive: true,
                 maintainAspectRatio: false,
                 cutout: '60%',
+                // Doughnut hit-testing: 'index' defaults to axis 'x', which on a
+                // radial chart picks the slice whose midpoint X is closest to the
+                // cursor instead of the slice under the cursor. 'nearest' + axis
+                // 'xy' + intersect hits the actual arc, and empty holes/outside
+                // correctly select nothing.
                 interaction: {
-                    intersect: false,
-                    mode: 'index'
+                    mode: 'nearest',
+                    intersect: true,
+                    axis: 'xy'
+                },
+                hover: {
+                    mode: 'nearest',
+                    intersect: true,
+                    axis: 'xy'
                 },
                 animation: {
                     animateRotate: true,
@@ -2488,6 +2819,10 @@
                     },
                     tooltip: {
                         enabled: true,
+                        // Keep the tooltip on exactly the same interaction path as
+                        // the hover state used by the centre-text plugin.
+                        mode: 'nearest',
+                        intersect: true,
                         backgroundColor: '#0f172a',
                         titleColor: '#ffffff',
                         bodyColor: '#ffffff',
@@ -2502,15 +2837,11 @@
                         },
                         callbacks: {
                             label: function(context) {
-                                let label = context.label || '';
-                                const value = context.parsed;
-                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                                const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
-                                if (label) {
-                                    label += ': ';
-                                }
-                                label += value + ' (' + percentage + '%)';
-                                return label;
+                                const label = context.label || '';
+                                const value = Number(context.parsed) || 0;
+                                const total = (context.dataset.data || []).reduce((a, b) => Number(a) + Number(b), 0);
+                                const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
+                                return (label ? label + ': ' : '') + value.toLocaleString() + ' (' + percentage + '%)';
                             }
                         }
                     },
@@ -2522,16 +2853,9 @@
             plugins: [centerTextPlugin]
         });
 
-        // Add event listener for hover to update chart center text
-        const chartCanvas = document.getElementById('complaintsByStatusChart');
-        if (chartCanvas) {
-            chartCanvas.addEventListener('mousemove', function() {
-                complaintsByStatusChart.update('none');
-            });
-            chartCanvas.addEventListener('mouseleave', function() {
-                complaintsByStatusChart.update('none');
-            });
-        }
+        // Chart.js re-renders when the active slice changes (and clears it on
+        // mouseout), so the centre-text plugin needs no manual mousemove updates.
+        // Keeping it event-driven avoids flicker and a full redraw per pixel.
 
 
 
@@ -2939,10 +3263,12 @@
                 const el = document.getElementById('stat-addressed');
                 if (el) el.textContent = stats.addressed;
             }
-            if (stats.unaddressed !== undefined) {
-                const el = document.getElementById('stat-unaddressed');
-                if (el) el.textContent = stats.unaddressed;
-            }
+            // Balance card = Total - Addressed (client spec)
+            const balancedCountVal = (stats.balanced_count !== undefined)
+                ? Number(stats.balanced_count)
+                : Math.max((Number(stats.total_complaints) || 0) - (Number(stats.addressed) || 0), 0);
+            const balancedCountEl = document.getElementById('stat-balanced-count');
+            if (balancedCountEl) balancedCountEl.textContent = balancedCountVal;
             if (stats.unassigned !== undefined) {
                 const el = document.getElementById('stat-unassigned');
                 if (el) el.textContent = stats.unassigned;
@@ -2971,21 +3297,22 @@
                 if (el) el.textContent = stats.door_lock;
             }
 
-            // Update Resolution Rate (green >= 85%, red below)
+            // Update Resolution Rate (green >= 85%, red below) — exact DWEC colors
             if (stats.resolution_rate !== undefined) {
                 const rate = Number(stats.resolution_rate) || 0;
                 const el = document.getElementById('stat-resolution-rate');
                 if (el) {
                     el.textContent = rate.toFixed(1) + '%';
                     const card = el.closest('.stat-resolution-card');
-                    if (card) card.style.background = rate >= 85 ? '#00C800' : '#922B21';
+                    if (card) card.style.background = rate >= 85 ? '#00DC00' : '#B80000';
                 }
             }
 
-            // Update Balanced Check badge
-            const balancedSum = (stats.balanced_sum !== undefined) ? stats.balanced_sum : (
-                (Number(stats.addressed) || 0) +
-                (Number(stats.unaddressed) || 0) +
+            // Update Balanced Check badge (client rule + §13 D frontend-only fix):
+            // Base sum = Unassigned + In Progress + Maintenance Performa + Store N/A
+            // + Unauthorized + Door Lock. Add Unaddressed so the badge can match
+            // Balance count (Total - Addressed), which also contains status 0.
+            const balancedBase = (stats.balanced_sum !== undefined) ? Number(stats.balanced_sum) : (
                 (Number(stats.unassigned) || 0) +
                 (Number(stats.in_progress) || 0) +
                 (Number(maintValue) || 0) +
@@ -2993,25 +3320,71 @@
                 (Number(stats.un_authorized) || 0) +
                 (Number(stats.door_lock) || 0)
             );
-            const balancedTotal = (stats.total_complaints !== undefined) ? Number(stats.total_complaints) : null;
-            if (balancedTotal !== null) {
-                const isBalanced = balancedSum === balancedTotal;
-                const box = document.getElementById('balanced-check');
-                const label = document.getElementById('balanced-label');
-                const summary = document.getElementById('balanced-summary');
-                if (box) {
-                    box.style.background = '#FF0000';
-                    box.style.border = '1px solid #FF0000';
-                }
-                if (label) {
-                    label.textContent = isBalanced ? 'Balanced' : 'Not balanced';
-                    label.style.color = '#FFFFFF';
-                }
-                if (summary) {
-                    summary.textContent = balancedSum + ' / ' + balancedTotal;
-                    summary.style.color = '#FFFFFF';
-                }
+            const balancedSum = balancedBase + (Number(stats.unaddressed) || 0);
+            const balancedCount = (stats.balanced_count !== undefined)
+                ? Number(stats.balanced_count)
+                : Math.max((Number(stats.total_complaints) || 0) - (Number(stats.addressed) || 0), 0);
+            const isBalanced = balancedSum === balancedCount;
+            const box = document.getElementById('balanced-check');
+            const label = document.getElementById('balanced-label');
+            const summary = document.getElementById('balanced-summary');
+            if (box) {
+                const color = isBalanced ? '#00DC00' : '#FF0000';
+                box.style.background = color;
+                box.style.border = '1px solid ' + color;
             }
+            if (label) {
+                label.textContent = isBalanced ? 'Balanced' : 'Not balanced';
+                label.style.color = '#FFFFFF';
+            }
+            if (summary) {
+                summary.textContent = balancedSum + ' / ' + balancedCount;
+                summary.style.color = '#FFFFFF';
+            }
+        }
+
+        function updateGeTable(labels, totals, resolved, thresholds, statuses) {
+            const table = document.getElementById('gePerformanceTable');
+            if (!table) return;
+            const tbody = table.querySelector('tbody');
+            const tfoot = table.querySelector('tfoot');
+            if (!tbody || !tfoot) return;
+
+            const esc = (s) => String(s ?? '').replace(/[&<>"']/g, ch => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[ch]));
+
+            let sumT = 0, sumR = 0, rows = '';
+            (labels || []).forEach((label, i) => {
+                const t = Number(totals[i]) || 0;
+                const r = Number(resolved[i]) || 0;
+                const thr = Number(thresholds[i] ?? 85);
+                const rate = t > 0 ? (r / t) * 100 : 0;
+                const st = statuses[i] || (t === 0 ? 'neutral' : (rate >= thr ? 'green' : 'red'));
+                sumT += t;
+                sumR += r;
+                const color = st === 'green' ? '#15803d' : (st === 'red' ? '#b91c1c' : '#6b7280');
+                const text = st === 'green' ? 'On Track' : (st === 'red' ? 'Red Zone' : 'No Data');
+                rows += `<tr class="hover:bg-gray-50">
+                    <td class="px-4 py-1 whitespace-nowrap text-sm font-medium text-gray-900 border-r border-gray-200 sticky left-0 bg-white z-10">${esc(label)}</td>
+                    <td class="px-2 py-1 whitespace-nowrap text-sm text-center text-gray-900 border-r border-gray-200">${t}</td>
+                    <td class="px-2 py-1 whitespace-nowrap text-sm text-center text-green-600 font-medium border-r border-gray-200">${r}</td>
+                    <td class="px-2 py-1 whitespace-nowrap text-sm text-center text-gray-900 border-r border-gray-200">${t > 0 ? rate.toFixed(1) + '%' : '-'}</td>
+                    <td class="px-2 py-1 whitespace-nowrap text-sm text-center text-gray-900 border-r border-gray-200">${thr.toFixed(1)}%</td>
+                    <td class="px-2 py-1 whitespace-nowrap text-sm text-center border-r border-gray-200" style="font-weight:700; color:${color};">${text}</td>
+                </tr>`;
+            });
+            tbody.innerHTML = rows || '<tr><td colspan="6" class="px-4 py-3 text-sm text-center text-gray-500">No GE data available.</td></tr>';
+
+            const overall = sumT > 0 ? ((sumR / sumT) * 100).toFixed(1) + '%' : '-';
+            tfoot.innerHTML = `<tr>
+                <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900 border-r border-gray-200 sticky left-0 bg-gray-100 z-10">Total</td>
+                <td class="px-2 py-3 whitespace-nowrap text-sm text-center text-gray-900 border-r border-gray-200">${sumT}</td>
+                <td class="px-2 py-3 whitespace-nowrap text-sm text-center text-green-600 border-r border-gray-200">${sumR}</td>
+                <td class="px-2 py-3 whitespace-nowrap text-sm text-center text-gray-900 border-r border-gray-200">${overall}</td>
+                <td class="px-2 py-3 whitespace-nowrap text-sm text-center text-gray-900 border-r border-gray-200">-</td>
+                <td class="px-2 py-3 whitespace-nowrap text-sm text-center text-gray-900 border-r border-gray-200">-</td>
+            </tr>`;
         }
 
         function updateCharts(data) {
@@ -3030,24 +3403,13 @@
                 // Update global complaintsByStatus with all data
                 complaintsByStatus = data.complaintsByStatus;
 
-                const statusKeys = Object.keys(data.complaintsByStatus);
-                const statusLabels = statusKeys.map(key => {
-                    if (statusMap[key] && statusMap[key].label) {
-                        return statusMap[key].label;
-                    }
-                    return key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-                });
-                const statusData = Object.values(data.complaintsByStatus);
-                const statusColors = statusKeys.map(key => {
-                    if (statusMap[key] && statusMap[key].color) {
-                        return statusMap[key].color;
-                    }
-                    return '#64748b';
-                });
-                
-                complaintsByStatusChart.data.labels = statusLabels;
-                complaintsByStatusChart.data.datasets[0].data = statusData;
-                complaintsByStatusChart.data.datasets[0].backgroundColor = statusColors;
+                // Rebuild from the same ordered helper as the initial render so
+                // labels, values and colours always stay aligned.
+                const updatedStatusRows = buildStatusRows(data.complaintsByStatus);
+
+                complaintsByStatusChart.data.labels = updatedStatusRows.map(row => row.label);
+                complaintsByStatusChart.data.datasets[0].data = updatedStatusRows.map(row => row.value);
+                complaintsByStatusChart.data.datasets[0].backgroundColor = updatedStatusRows.map(row => row.color);
                 complaintsByStatusChart.update();
             }
 
@@ -3108,6 +3470,26 @@
                 cmeComplaintsChart.update();
             }
 
+            // Update GE Complaints Chart (twin of CME)
+            if (data.geGraphData && typeof geComplaintsChart !== 'undefined' && geComplaintsChart) {
+                geComplaintsChart.data.datasets[0].data = data.geGraphData;
+                if (data.geResolvedData) {
+                    geComplaintsChart.data.datasets[1].data = data.geResolvedData;
+                }
+                if (data.geStatus) {
+                    geComplaintsChart.data.datasets[1].backgroundColor = thresholdColors(data.geStatus);
+                }
+                if (data.geGraphLabels) {
+                    geComplaintsChart.data.labels = data.geGraphLabels;
+                }
+                geComplaintsChart.update();
+            }
+
+            // §13 (C): keep the GE summary table (and its Excel export) in sync
+            if (data.geGraphLabels && data.geGraphData) {
+                updateGeTable(data.geGraphLabels, data.geGraphData, data.geResolvedData || [], data.geThresholds || [], data.geStatus || []);
+            }
+
             // Rebuild Red Zone list (below-threshold entities)
             if (data.redZoneItems !== undefined) {
                 const section = document.getElementById('redZoneSection');
@@ -3130,6 +3512,32 @@
                     } else {
                         section.classList.add('hidden');
                         list.innerHTML = '';
+                    }
+                }
+            }
+
+            // Rebuild GE Red Zone list
+            if (data.geRedZoneItems !== undefined) {
+                const geSection = document.getElementById('geRedZoneSection');
+                const geList = document.getElementById('geRedZoneList');
+                if (geSection && geList) {
+                    const items = Array.isArray(data.geRedZoneItems) ? data.geRedZoneItems : [];
+                    if (items.length) {
+                        geSection.classList.remove('hidden');
+                        geList.innerHTML = items.map(item => {
+                            const name = String(item.name ?? '').replace(/[&<>"']/g, ch => ({
+                                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+                            }[ch]));
+                            const rate = Number(item.rate || 0).toFixed(1);
+                            const threshold = Number(item.threshold || 0).toFixed(1);
+                            return `<div class="flex items-center justify-between rounded px-3 py-2" style="background:#fef2f2; border:1px solid #fecaca;">
+                                <span class="text-sm font-semibold text-gray-800">${name}</span>
+                                <span class="text-xs font-bold" style="color:#b91c1c;">${rate}% / ${threshold}%</span>
+                            </div>`;
+                        }).join('');
+                    } else {
+                        geSection.classList.add('hidden');
+                        geList.innerHTML = '';
                     }
                 }
             }
@@ -3168,19 +3576,16 @@
                 .then(data => {
                     if (!data) return;
 
-                    // Update CME chart
-                    if (data.cmeGraphData && cmeComplaintsChart) {
-                        cmeComplaintsChart.data.datasets[0].data = data.cmeGraphData;
-                        if (data.cmeResolvedData) {
-                            cmeComplaintsChart.data.datasets[1].data = data.cmeResolvedData;
-                        }
-                        if (data.cmeStatus) {
-                            cmeComplaintsChart.data.datasets[1].backgroundColor = thresholdColors(data.cmeStatus);
-                        }
-                        if (data.cmeGraphLabels) {
-                            cmeComplaintsChart.data.labels = data.cmeGraphLabels;
-                        }
-                        cmeComplaintsChart.update();
+                    // The CMES date range also drives the GE graph, so refresh both
+                    // charts and both red-zone lists from the same response.
+                    if (typeof updateCharts === 'function') {
+                        updateCharts(data);
+                    }
+
+                    // Keep the GE filter dropdown in sync with the CMES range
+                    const geSelect = document.getElementById('geGraphFilter');
+                    if (geSelect) {
+                        geSelect.value = cmeDateRange || 'all_time';
                     }
 
                     // Update CME Table HTML
@@ -3194,6 +3599,58 @@
                 })
                 .catch(error => {
                     console.error('Error updating CME filter:', error);
+                    if (tableContainer) tableContainer.style.opacity = '1';
+                });
+            });
+        }
+
+        // Handle GE Graph Filter Change - shares cme_date_range with the CMES graph
+        const geGraphFilter = document.getElementById('geGraphFilter');
+        if (geGraphFilter) {
+            geGraphFilter.addEventListener('change', function() {
+                const range = this.value;
+                const currentParams = new URLSearchParams(window.location.search);
+
+                if (range && range !== 'all_time') {
+                    currentParams.set('cme_date_range', range);
+                } else {
+                    currentParams.delete('cme_date_range');
+                }
+
+                // Keep the CMES filter dropdown in sync
+                const cmeSelect = document.getElementById('cmeGraphFilter');
+                if (cmeSelect) {
+                    cmeSelect.value = range || 'all_time';
+                }
+
+                const tableContainer = document.getElementById('cmeTableContainer');
+                if (tableContainer) {
+                    tableContainer.style.opacity = '0.4';
+                }
+
+                fetch('{{ route("frontend.dashboard") }}?' + currentParams.toString(), {
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json',
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (!data) return;
+
+                    if (typeof updateCharts === 'function') {
+                        updateCharts(data);
+                    }
+
+                    if (data.cmeTableHtml && tableContainer) {
+                        tableContainer.innerHTML = data.cmeTableHtml;
+                        tableContainer.style.opacity = '1';
+                    }
+
+                    window.history.pushState({}, '', '{{ route("frontend.dashboard") }}?' + currentParams.toString());
+                })
+                .catch(error => {
+                    console.error('Error updating GE filter:', error);
                     if (tableContainer) tableContainer.style.opacity = '1';
                 });
             });
