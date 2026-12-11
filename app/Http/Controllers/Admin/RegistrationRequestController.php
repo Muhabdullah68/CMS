@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Cme;
 use App\Models\FrontendUser;
 use App\Models\House;
+use App\Models\HouseUnit;
 use App\Models\RegistrationRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -396,10 +397,56 @@ class RegistrationRequestController extends Controller
 
     /**
      * Remove the specified registration request.
+     *
+     * Deleting an approved request must also revoke the access it granted.
+     * Otherwise the portal user and the app-created house row stay active, and
+     * the same CNIC / mobile number can never be used to register again.
      */
     public function destroy(RegistrationRequest $registration_request)
     {
-        $registration_request->delete();
+        DB::transaction(function () use ($registration_request) {
+            if (! empty($registration_request->username)) {
+                FrontendUser::where('username', $registration_request->username)
+                    ->update(['status' => 0]);
+            }
+
+            // Only app-created identities are removed here. A house that
+            // already belonged to the CMS must never be deleted by a
+            // registration-request action.
+            $houses = House::query()
+                ->where('created_via', 'app')
+                ->when($registration_request->registration_no, function ($q) use ($registration_request) {
+                    $q->where('registration_no', $registration_request->registration_no);
+                }, function ($q) use ($registration_request) {
+                    $q->where(function ($identity) use ($registration_request) {
+                        if ($registration_request->cnic) {
+                            $identity->orWhere('cnic', $registration_request->cnic);
+                        }
+                        if ($registration_request->mobile_primary) {
+                            $identity->orWhere('mobile_primary', $registration_request->mobile_primary);
+                        }
+                        if ($registration_request->username) {
+                            $identity->orWhere('username', $registration_request->username);
+                        }
+                    });
+                })
+                ->get();
+
+            foreach ($houses as $house) {
+                $unitId = $house->current_unit_id;
+
+                // Invalidate any device sessions and push registration.
+                $house->tokens()->delete();
+                $house->forceFill(['fcm_token' => null])->save();
+                $house->delete();
+
+                if ($unitId && ! House::where('current_unit_id', $unitId)->exists()) {
+                    HouseUnit::whereKey($unitId)->update(['is_occupied' => false]);
+                }
+            }
+
+            $registration_request->delete();
+        });
 
         return redirect()
             ->route('admin.registration-requests.index')

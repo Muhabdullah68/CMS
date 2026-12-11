@@ -61,7 +61,11 @@ class HouseAuthController extends Controller
             ->orWhere('registration_no', $login)
             ->first();
 
-        if (! $house) {
+        // A pending resident may already have a house row (for example from an
+        // import) that has no usable password. Look up the registration in that
+        // case too, otherwise a correct password for a pending request is
+        // reported as "Invalid credentials".
+        if (! $house || ! HouseProvisioningService::hasUsablePassword($house->password)) {
             $registration = \App\Models\RegistrationRequest::whereIn('status', ['pending', 'approved'])
                 ->where(function ($query) use ($login) {
                     $query->where('mobile_primary', $login)
@@ -75,6 +79,8 @@ class HouseAuthController extends Controller
 
             if ($registration) {
                 if ($registration->status === 'approved') {
+                    // Repair an existing row that has no usable password, or
+                    // create the app-side identity for a fresh approval.
                     $house = app(HouseProvisioningService::class)->provisionFromRegistration($registration);
                 } elseif ($registration->password
                     && Hash::check($request->password, $registration->password)) {
