@@ -865,6 +865,15 @@
         </div>
         @endif
 
+        <div class="col-auto">
+          <label class="form-label mb-1" style="font-size: 0.8rem !important; color: #1e293b !important; font-weight: 700 !important;">Source</label>
+          <select class="form-select" id="sourceFilter" name="source" onchange="applyDashboardFilters()" style="font-size: 0.85rem !important; height: 38px !important; width: 150px !important; background-color: #ffffff !important; border: 1px solid #ced4da !important; color: #334155 !important; border-radius: 4px !important;">
+            <option value="" {{ request('source') ? '' : 'selected' }}>All Sources</option>
+            <option value="web" {{ request('source') === 'web' ? 'selected' : '' }}>Web</option>
+            <option value="app" {{ request('source') === 'app' ? 'selected' : '' }}>Mobile App</option>
+          </select>
+        </div>
+
         <div class="col-auto position-relative">
           <label class="form-label mb-1" style="font-size: 0.8rem !important; color: #1e293b !important; font-weight: 700 !important;">Date Range</label>
           <select class="form-select" id="dateRangeFilter" name="date_range" style="font-size: 0.85rem !important; height: 38px !important; width: 150px !important; background-image: url('data:image/svg+xml,%3csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 16\'%3e%3cpath fill=\'none\' stroke=\'%23343a40\' stroke-linecap=\'round\' stroke-linejoin=\'round\' stroke-width=\'2\' d=\'M2 5l6 6 6-6\'/%3e%3c/svg%3e') !important; background-repeat: no-repeat !important; background-position: right 0.75rem center !important; background-size: 16px 12px !important; padding-right: 2.5rem !important; appearance: none !important; -webkit-appearance: none !important; -moz-appearance: none !important; background-color: #ffffff !important; border: 1px solid #ced4da !important; color: #334155 !important; border-radius: 4px !important;">
@@ -929,6 +938,10 @@
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['total_complaints'] ?? 0 }}</div>
           <div class="stat-label">Total Complaints</div>
+          <div class="stat-label" style="font-size: 0.62rem !important; opacity: 0.95; margin-top: 3px; line-height: 1.35; font-weight: 500;">
+            Web: {{ number_format((int) ($stats['source_web_complaints'] ?? 0)) }}<br>
+            Mobile App: {{ number_format((int) ($stats['source_app_complaints'] ?? 0)) }}
+          </div>
         </div>
         <div class="stat-icon">
           <i data-feather="alert-circle" class="feather-lg"></i>
@@ -946,6 +959,20 @@
         </div>
         <div class="stat-icon">
           <i data-feather="inbox" class="feather-lg"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-2 col-lg-2">
+    <div class="stat-card" onclick="showComplaintsModal('assigned')" style="cursor: pointer; background: linear-gradient(135deg, #16a34a 0%, #15803d 100%) !important;">
+      <div class="d-flex align-items-center justify-content-between">
+        <div class="flex-grow-1">
+          <div class="stat-number">{{ $stats['assigned_complaints'] ?? 0 }}</div>
+          <div class="stat-label">Assigned</div>
+        </div>
+        <div class="stat-icon">
+          <i data-feather="user-check" class="feather-lg"></i>
         </div>
       </div>
     </div>
@@ -980,7 +1007,7 @@
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('work_performa')" style="cursor: pointer; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;">
+    <div class="stat-card" onclick="showComplaintsModal('maintenance_performa')" style="cursor: pointer; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['maintenance_performa'] ?? (($stats['work_performa'] ?? 0) + ($stats['maint_performa'] ?? 0)) }}</div>
@@ -1041,6 +1068,7 @@
   $rateColor = $resolutionRate >= 85 ? '#16a34a' : '#dc2626';
   $balancedSum = ($stats['addressed_complaints'] ?? 0)
     + ($stats['unaddressed_complaints'] ?? 0)
+    + ($stats['assigned_complaints'] ?? 0)
     + ($stats['in_progress_complaints'] ?? 0)
     + ($stats['maintenance_performa'] ?? (($stats['work_performa'] ?? 0) + ($stats['maint_performa'] ?? 0)))
     + ($stats['product_na'] ?? 0)
@@ -1316,10 +1344,11 @@
                                 <th style="width: 14%;">Reg. Date</th>
                                 <th style="width: 14%; text-align: left;">Addr. Time</th>
                                 <th style="width: 8%;">House</th>
-                                <th style="width: 13%;">Status</th>
-                                <th style="width: 12%;">Category</th>
-                                <th style="width: 12%;">Sub Category</th>
-                                <th style="width: 12%;">Type</th>
+                                <th style="width: 7%;">Source</th>
+                                <th style="width: 12%;">Status</th>
+                                <th style="width: 11%;">Category</th>
+                                <th style="width: 11%;">Sub Category</th>
+                                <th style="width: 11%;">Type</th>
                                 <th style="width: 6%;">Priority</th>
                                 <th style="width: 4%;">Act</th>
                             </tr>
@@ -1610,27 +1639,24 @@
   @php
     // Status colors mapping (same as in approvals view)
     $statusColorMap = [
-      'unaddressed' => '#f59e0b', // Orange
       'unassigned' => '#f59e0b', // Orange
-      'assigned' => '#16a34a', // Green (swapped from grey)
+      'assigned' => '#16a34a', // Green
       'in_progress' => '#ec5454', // Red-ish
-      'resolved' => '#64748b', // Grey (swapped from green)
-      'work_performa' => '#60a5fa', // Light Blue
-      'maint_performa' => '#eab308', // Yellow
+      'resolved' => '#64748b', // Grey
+      'maintenance_performa' => '#60a5fa', // Light Blue
       'product_na' => '#f97316', // Orange
       'un_authorized' => '#ec4899', // Pink
       'door_lock' => '#000000', // Black
     ];
 
-    // All possible statuses from approvals page (in order)
+    // All possible statuses (in display order). The two performa statuses are
+    // combined into one "Maintenance Performa" slice.
     $allPossibleStatuses = [
-      'unaddressed',
       'unassigned',
       'assigned',
       'in_progress',
       'resolved',
-      'work_performa',
-      'maint_performa',
+      'maintenance_performa',
       'product_na',
       'un_authorized',
       'door_lock',
@@ -1659,11 +1685,9 @@
       // Handle special cases
       if ($label === 'Resolved') {
         return 'Addressed';
-      } elseif ($status === 'unaddressed' || $status === 'unassigned') {
-        return 'Unaddressed';
-      } elseif ($status === 'work_performa') {
-        return 'Maintenance Performa';
-      } elseif ($status === 'maint_performa') {
+      } elseif ($status === 'unassigned') {
+        return 'Unassigned';
+      } elseif ($status === 'maintenance_performa' || $status === 'work_performa' || $status === 'maint_performa') {
         return 'Maintenance Performa';
       } elseif ($status === 'product_na') {
         return 'Store N/A';
@@ -1673,7 +1697,7 @@
         return 'In Progress';
       }
       return $label;
-    }, $statusKeys) : ['Unaddressed', 'New', 'Assigned', 'In Progress', 'Addressed'];
+    }, $statusKeys) : ['Unassigned', 'Assigned', 'In Progress', 'Addressed'];
 
     // Map colors based on status keys - ensure same order as data
     $statusColors = isset($complaintsByStatus) ? array_map(function($status) use ($statusColorMap) {
@@ -2205,6 +2229,11 @@
         params.append('complaint_status[]', cb.value);
       });
 
+      const sourceFilter = document.getElementById('sourceFilter');
+      if (sourceFilter && sourceFilter.value) {
+        params.append('source', sourceFilter.value);
+      }
+
       const dateRangeFilter = document.getElementById('dateRangeFilter');
       if (dateRangeFilter && dateRangeFilter.value) {
         params.append('date_range', dateRangeFilter.value);
@@ -2419,7 +2448,7 @@
         let url = "{{ route('admin.complaints.index') }}?" + urlParams.toString();
 
         titleEl.innerHTML = `<i data-feather="list" class="me-2"></i>${title}`;
-        tbody.innerHTML = '<tr><td colspan="10" class="text-center py-5"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></td></tr>';
+        tbody.innerHTML = '<tr><td colspan="11" class="text-center py-5"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></td></tr>';
         paginationContainer.innerHTML = '';
         
         // Add blur effect
@@ -2454,7 +2483,7 @@
                 // Initialize icons
                 feather.replace();
             } else {
-                tbody.innerHTML = '<tr><td colspan="10" class="text-center py-4">No complaints found.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="11" class="text-center py-4">No complaints found.</td></tr>';
             }
 
             if (newPagination) {
@@ -2467,7 +2496,7 @@
                         e.preventDefault();
                         const href = this.getAttribute('href');
                         if (href) {
-                            tbody.innerHTML = '<tr><td colspan="10" class="text-center py-5"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></td></tr>';
+                            tbody.innerHTML = '<tr><td colspan="11" class="text-center py-5"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></td></tr>';
                             fetch(href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
                                 .then(res => res.text())
                                 .then(pageHtml => {
@@ -2485,12 +2514,79 @@
         })
         .catch(err => {
             console.error(err);
-            tbody.innerHTML = '<tr><td colspan="10" class="text-center py-4 text-danger">Error loading data.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="11" class="text-center py-4 text-danger">Error loading data.</td></tr>';
         });
     };
 
-    // Client-side PDF exporter for modal table with required fields:
-    // CMP-ID, register date, house no, category, sub category, type, priority, description
+    // Build the query string for server-side complaint exports using the
+    // currently active dashboard filters and the card/status that opened the modal.
+    function buildComplaintExportParams() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const modalElement = document.getElementById('complaintsListModal');
+        const param = modalElement ? (modalElement.dataset.activeParam || 'all') : 'all';
+
+        urlParams.delete('modal');
+        urlParams.delete('page');
+        urlParams.delete('export_all');
+        urlParams.delete('format');
+        urlParams.delete('export_format');
+
+        if (param === 'all') {
+            urlParams.delete('status');
+        } else if (param === 'overdue') {
+            urlParams.set('filter', 'overdue');
+            urlParams.delete('status');
+        } else {
+            urlParams.set('status', param);
+        }
+
+        return urlParams;
+    }
+
+    // Poll a background export job until it finishes, then download the workbook.
+    function pollComplaintExport(token, btn, originalHtml) {
+        const statusUrl = "{{ route('admin.complaints.export.status', ['token' => '__TOKEN__']) }}"
+            .replace('__TOKEN__', encodeURIComponent(token));
+
+        const tick = function () {
+            fetch(statusUrl, {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(function (response) { return response.json(); })
+            .then(function (data) {
+                if (data.status === 'completed' && data.download_url) {
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = originalHtml;
+                    }
+                    window.location.href = data.download_url;
+                    return;
+                }
+
+                if (data.status === 'failed' || data.status === 'missing') {
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = originalHtml;
+                    }
+                    alert(data.message || 'The export could not be generated. Please try again.');
+                    return;
+                }
+
+                setTimeout(tick, 2000);
+            })
+            .catch(function () {
+                setTimeout(tick, 3000);
+            });
+        };
+
+        setTimeout(tick, 1500);
+    }
+
+    // Server-backed PDF exporter for the modal table. The server caps the row
+    // count and returns a clear message when the filters need narrowing.
     window.exportModalToPdf = function() {
         const modalElement = document.getElementById('complaintsListModal');
         if (!modalElement) return;
@@ -2502,44 +2598,54 @@
             btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Exporting...';
         }
 
-        const urlParams = new URLSearchParams(window.location.search);
-        urlParams.set('export_all', '1');
+        const params = buildComplaintExportParams();
+        params.set('format', 'pdf');
 
-        const param = modalElement.dataset.activeParam || 'all';
-        if (param === 'all') {
-            urlParams.delete('status');
-        } else if (param === 'overdue') {
-            urlParams.set('filter', 'overdue');
-            urlParams.delete('status');
-        } else {
-            urlParams.set('status', param);
-        }
-
-        const url = "{{ route('admin.complaints.index') }}?" + urlParams.toString();
+        const url = "{{ route('admin.complaints.export') }}?" + params.toString();
 
         fetch(url, {
             headers: {
+                'Accept': 'application/json',
                 'X-Requested-With': 'XMLHttpRequest'
             }
         })
-        .then(response => response.json())
-        .then(data => {
+        .then(function (response) {
+            return response.json()
+                .catch(function () { return {}; })
+                .then(function (data) { return { ok: response.ok, data: data }; });
+        })
+        .then(function (result) {
+            const data = result.data || {};
+
+            if (!result.ok) {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = originalHtml;
+                }
+                alert(data.message || 'Unable to export PDF for the selected filters.');
+                return;
+            }
+
+            if (!data.complaints || data.complaints.length === 0) {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = originalHtml;
+                }
+                alert('No complaints found to export.');
+                return;
+            }
+
             if (btn) {
                 btn.disabled = false;
                 btn.innerHTML = originalHtml;
             }
 
-            if (!data || !data.complaints || data.complaints.length === 0) {
-                alert('No complaints found to export.');
-                return;
-            }
-
             const modalTitle = document.getElementById('complaintsListModalLabel').textContent.trim() || 'Complaints';
-            const totalCount = data.complaints.length;
+            const totalCount = data.total || data.complaints.length;
             const printedDate = new Date().toLocaleString();
 
             let rowsHtml = '';
-            data.complaints.forEach((row) => {
+            data.complaints.forEach(function (row) {
                 const cmpId = row.cmp_id || ('CMP-' + String(row.id || '').padStart(4, '0'));
                 const regDate = row.created_at || '-';
                 const houseNo = row.house_no || 'N/A';
@@ -2547,8 +2653,8 @@
                 const subCategory = row.sub_category || '-';
                 const type = row.type || 'N/A';
                 const pVal = (row.priority || 'Normal').trim();
-                const isEmerg = ['emergency', 'urgent', 'high'].includes(pVal.toLowerCase());
-                const priorityBadge = `<span class="badge ${isEmerg ? 'badge-emergency' : 'badge-normal'}">${isEmerg ? 'Emergency' : 'Normal'}</span>`;
+                const isEmerg = ['emergency', 'urgent', 'high'].indexOf(pVal.toLowerCase()) !== -1;
+                const priorityBadge = '<span class="badge ' + (isEmerg ? 'badge-emergency' : 'badge-normal') + '">' + (isEmerg ? 'Emergency' : 'Normal') + '</span>';
                 const description = row.description || 'N/A';
 
                 rowsHtml += `
@@ -2721,14 +2827,14 @@
                 printWindow.document.write(htmlContent);
                 printWindow.document.close();
                 printWindow.focus();
-                setTimeout(() => {
+                setTimeout(function () {
                     printWindow.print();
                 }, 300);
             } else {
                 alert('Pop-up blocked! Please allow pop-ups for this site to export PDF.');
             }
         })
-        .catch(err => {
+        .catch(function (err) {
             console.error(err);
             if (btn) {
                 btn.disabled = false;
@@ -2738,7 +2844,8 @@
         });
     };
 
-    // Client-side Excel exporter for modal table with full details & auto-adjust column width
+    // Server-backed Excel exporter for the modal table. Large exports are
+    // prepared in the background and downloaded when the job completes.
     window.exportModalToExcel = function() {
         const modalElement = document.getElementById('complaintsListModal');
         if (!modalElement) return;
@@ -2750,123 +2857,58 @@
             btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Exporting...';
         }
 
-        const urlParams = new URLSearchParams(window.location.search);
-        urlParams.set('export_all', '1');
+        const params = buildComplaintExportParams();
+        params.set('format', 'xlsx');
 
-        const param = modalElement.dataset.activeParam || 'all';
-        if (param === 'all') {
-            urlParams.delete('status');
-        } else if (param === 'overdue') {
-            urlParams.set('filter', 'overdue');
-            urlParams.delete('status');
-        } else {
-            urlParams.set('status', param);
-        }
-
-        const url = "{{ route('admin.complaints.index') }}?" + urlParams.toString();
+        const url = "{{ route('admin.complaints.export') }}?" + params.toString();
 
         fetch(url, {
             headers: {
+                'Accept': 'application/json',
                 'X-Requested-With': 'XMLHttpRequest'
             }
         })
-        .then(response => response.json())
-        .then(data => {
-            if (btn) {
-                btn.disabled = false;
-                btn.innerHTML = originalHtml;
+        .then(function (response) {
+            const contentType = response.headers.get('content-type') || '';
+
+            if (contentType.indexOf('application/json') !== -1) {
+                return response.json().catch(function () { return {}; }).then(function (data) {
+                    if (response.status === 202 && data.token) {
+                        // Large export: the browser polls until the workbook is ready.
+                        pollComplaintExport(data.token, btn, originalHtml);
+                        return;
+                    }
+
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = originalHtml;
+                    }
+                    alert(data.message || 'Unable to export Excel for the selected filters.');
+                });
             }
 
-            if (!data || !data.complaints || data.complaints.length === 0) {
-                alert('No complaints found to export.');
-                return;
-            }
+            return response.blob().then(function (blob) {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = originalHtml;
+                }
 
-            const modalTitle = document.getElementById('complaintsListModalLabel').textContent.trim() || 'Complaints';
-            const totalCount = data.complaints.length;
+                const modalTitle = document.getElementById('complaintsListModalLabel').textContent.trim() || 'Complaints';
+                const dateStr = new Date().toISOString().slice(0, 10);
+                const downloadUrl = URL.createObjectURL(blob);
+                const link = document.createElement('a');
 
-            // Build CSV content with UTF-8 BOM so Excel opens it cleanly without warnings
-            let csvContent = '\uFEFF';
+                link.setAttribute('href', downloadUrl);
+                link.setAttribute('download', modalTitle.replace(/\s+/g, '_') + '_Report_' + dateStr + '.xlsx');
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
 
-            // Header Row (Starts at Row 1)
-            const headers = [
-                'CMP-ID',
-                'Reg. Date/Time',
-                'CMES',
-                'GE Group',
-                'GE Node',
-                'House No.',
-                'Complainant Name',
-                'Phone',
-                'Address',
-                'Category',
-                'Sub Category',
-                'Type',
-                'Priority',
-                'Registered By',
-                'Status',
-                'Changed By',
-                'Assigned Employee',
-                'Addressed Time',
-                'Description'
-            ];
-
-            csvContent += headers.map(h => `"${String(h).replace(/"/g, '""')}"`).join(',') + '\r\n';
-
-            // Helper to format values for CSV
-            const fmt = (val) => {
-                const cleanVal = String(val === null || val === undefined ? '' : val).replace(/"/g, '""');
-                return `"${cleanVal}"`;
-            };
-
-            // Helper to format numeric strings (like Phone) as Excel text formula to force left-alignment
-            const fmtText = (val) => {
-                const cleanVal = String(val === null || val === undefined ? 'N/A' : val).replace(/"/g, '""');
-                return `="""${cleanVal}"""`;
-            };
-
-            data.complaints.forEach(row => {
-                let rowData = [
-                    fmt(row.cmp_id || ''),
-                    fmt(row.created_at || '-'),
-                    fmt(row.cmes || 'N/A'),
-                    fmt(row.city || 'N/A'),
-                    fmt(row.sector || 'N/A'),
-                    fmt(row.house_no || 'N/A'),
-                    fmt(row.name || 'N/A'),
-                    fmtText(row.phone || 'N/A'),
-                    fmt(row.address || 'N/A'),
-                    fmt(row.category || 'N/A'),
-                    fmt(row.sub_category || '-'),
-                    fmt(row.type || 'N/A'),
-                    fmt(row.priority || 'Normal'),
-                    fmt(row.registered_by || '-'),
-                    fmt(row.status || '-'),
-                    fmt(row.changed_by || '-'),
-                    fmt(row.assigned_employee || 'Unassigned'),
-                    fmt(row.closed_at || '-'),
-                    fmt(row.description || 'N/A')
-                ];
-                csvContent += rowData.join(',') + '\r\n';
+                setTimeout(function () { URL.revokeObjectURL(downloadUrl); }, 10000);
             });
-
-            // Single Bottom Total Summary Row
-            csvContent += `\r\n"Total Complaints","${totalCount}"\r\n`;
-
-            // Create Blob and trigger download as .csv
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const downloadUrl = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            const dateStr = new Date().toISOString().slice(0, 10);
-            
-            link.setAttribute('href', downloadUrl);
-            link.setAttribute('download', modalTitle.replace(/\s+/g, '_') + '_Report_' + dateStr + '.csv');
-            link.style.visibility = 'hidden';
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
         })
-        .catch(err => {
+        .catch(function (err) {
             console.error(err);
             if (btn) {
                 btn.disabled = false;
@@ -2875,6 +2917,7 @@
             alert('Error exporting data. Please try again.');
         });
     };
+
 
     function formatTitle(str) {
         return str.split('_')

@@ -10,6 +10,7 @@ use App\Models\Sector;
 use App\Models\Office;
 use App\Models\HouseUnit;
 use App\Models\TransferRequest;
+use App\Services\Export\XlsxExporter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -550,9 +551,9 @@ class HouseController extends Controller
     }
 
     /**
-     * Export houses to CSV / Excel format
+     * Export houses to a real Excel (.xlsx) workbook.
      */
-    public function export(Request $request)
+    public function export(Request $request, XlsxExporter $xlsx)
     {
         $user = Auth::user();
         $query = House::query();
@@ -590,12 +591,7 @@ class HouseController extends Controller
             ->orderBy('id', 'asc')
             ->get();
 
-        $fileName = 'houses_export_' . date('Y-m-d') . '.csv';
-
-        $headers = [
-            'Content-Type' => 'text/csv; charset=utf-8',
-            'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
-        ];
+        $fileName = 'houses_export_' . date('Y-m-d') . '.xlsx';
 
         $columns = [
             'ID',
@@ -611,36 +607,25 @@ class HouseController extends Controller
             'Created Date'
         ];
 
-        $callback = function () use ($houses, $columns) {
-            $file = fopen('php://output', 'w');
-            fputs($file, "\xEF\xBB\xBF"); // UTF-8 BOM for Excel compatibility
-            fputcsv($file, $columns);
-
+        $rows = (function () use ($houses) {
             foreach ($houses as $house) {
-                $id = '="' . $house->id . '"';
-                $houseNo = !empty($house->house_no) ? '="' . $house->house_no . '"' : 'N/A';
-                $phone = !empty($house->phone) ? '="' . $house->phone . '"' : 'N/A';
-                $createdAt = $house->created_at ? '="' . $house->created_at->format('Y-m-d') . '"' : 'N/A';
-
-                fputcsv($file, [
-                    $id,
-                    $houseNo,
+                yield [
+                    (string) $house->id,
+                    (string) ($house->house_no ?? 'N/A'),
                     $house->name ?? 'N/A',
                     $house->username ?? 'N/A',
-                    $phone,
+                    (string) ($house->phone ?? 'N/A'),
                     $house->city ? $house->city->name : 'N/A',
                     $house->sector ? $house->sector->name : 'N/A',
                     $house->type ?? 'N/A',
                     $house->address ?? 'N/A',
                     $house->status === 1 ? 'Active' : 'Inactive',
-                    $createdAt
-                ]);
+                    $house->created_at ? $house->created_at->format('Y-m-d') : 'N/A',
+                ];
             }
+        })();
 
-            fclose($file);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        return $xlsx->downloadResponse($fileName, $columns, $rows, 'Houses');
     }
 
     /**

@@ -6,7 +6,7 @@
   <div class="mb-4 d-flex justify-content-between align-items-center">
     <div>
       <h2 class="text-white mb-2">Review Registration Request</h2>
-      <p class="text-light mb-0">Request #{{ $registration->id }} &middot; submitted {{ $registration->created_at?->format('d M Y, h:i A') }}</p>
+      <p class="text-light mb-0">Request #{{ $registration->id }} &middot; submitted {{ $registration->created_at?->copy()->timezone('Asia/Karachi')->format('d M Y, h:i A') }}</p>
     </div>
     <a href="{{ route('admin.registration-requests.index') }}" class="btn btn-outline-secondary">
       <i data-feather="arrow-left" class="me-1" style="width:14px;height:14px;"></i> Back to list
@@ -53,7 +53,7 @@
         @if ($registration->reviewed_at)
           <p class="text-light small mt-3 mb-0">
             Reviewed by {{ $registration->reviewedBy->name ?? ('User #' . $registration->reviewed_by) }}<br>
-            on {{ $registration->reviewed_at->format('d M Y, h:i A') }}
+            on {{ $registration->reviewed_at->copy()->timezone('Asia/Karachi')->format('d M Y, h:i A') }}
           </p>
         @endif
 

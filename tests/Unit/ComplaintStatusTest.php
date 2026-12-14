@@ -39,24 +39,56 @@ it('keeps the supported status ids intact', function () {
 it('uses the simplified status labels', function () {
     $labels = Complaint::getStatuses();
 
-    expect($labels['work_performa'])->toBe('Maintenance Performa');
+    expect($labels['maintenance_performa'])->toBe('Maintenance Performa');
     expect($labels['product_na'])->toBe('Store N/A');
     expect($labels['resolved'])->toBe('Addressed');
+
+    // Statuses 4 and 5 are presented as one combined entry.
+    expect($labels)->not->toHaveKey('work_performa');
+    expect($labels)->not->toHaveKey('maint_performa');
 
     expect($labels)->not->toHaveKey('work_priced_performa');
     expect($labels)->not->toHaveKey('maint_priced_performa');
     expect($labels)->not->toHaveKey('barrack_damages');
 });
 
-it('renders performa statuses as In Progress and resolved as Addressed', function () {
+it('renders performa and resolved statuses with combined user-facing labels', function () {
     $complaint = new Complaint;
 
     $complaint->status = 'work_performa';
     expect($complaint->status)->toBe('work_performa');
-    expect($complaint->status_display)->toBe('In Progress');
+    expect($complaint->status_display)->toBe('Maintenance Performa');
+
+    $complaint->status = 'maint_performa';
+    expect($complaint->status_display)->toBe('Maintenance Performa');
 
     $complaint->status = 'resolved';
     expect($complaint->status_display)->toBe('Addressed');
+});
+
+it('maps the combined maintenance performa filter to both raw status ids', function () {
+    expect(Complaint::rawStatusIdsForKey('maintenance_performa'))
+        ->toBe([Complaint::STATUS_WORK_PERFORMA, Complaint::STATUS_MAINT_PERFORMA]);
+    expect(Complaint::rawStatusIdsForKey('work_performa'))
+        ->toBe([Complaint::STATUS_WORK_PERFORMA, Complaint::STATUS_MAINT_PERFORMA]);
+    expect(Complaint::rawStatusIdsForKey('maint_performa'))
+        ->toBe([Complaint::STATUS_WORK_PERFORMA, Complaint::STATUS_MAINT_PERFORMA]);
+});
+
+it('labels complaint sources as web or mobile app', function () {
+    $complaint = new Complaint;
+
+    $complaint->created_via = 'app';
+    expect($complaint->source_label)->toBe('Mobile App');
+    expect($complaint->source_key)->toBe('app');
+
+    $complaint->created_via = 'web';
+    expect($complaint->source_label)->toBe('Web');
+    expect($complaint->source_key)->toBe('web');
+
+    $complaint->created_via = null;
+    expect($complaint->source_label)->toBe('Web');
+    expect($complaint->source_key)->toBe('web');
 });
 
 it('maps performa and store-na statuses to in_progress for the app', function () {

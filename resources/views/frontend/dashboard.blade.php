@@ -802,12 +802,11 @@
         </div>
 
 
-        <!-- CME Complaints Graph Row -->
-        <!-- Graphs Row -->
-        <!-- CME/GE Graph and Products Graph - Side by Side -->
-        <div class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- CME/GE Graphs: each report gets its own full-width row so dense
+             x-axis labels stay readable at high zoom. -->
+        <div class="mt-6 space-y-6">
             <!-- CMES Graph Wrapper -->
-            <div id="cmeCardWrapper" class="transition-all duration-300 min-w-0">
+            <div id="cmeCardWrapper" class="transition-all duration-300 min-w-0 w-full">
                 <!-- CMES Graph (Left) -->
                 <div class="bg-white rounded-xl shadow monthly-complaints-chart" style="position: relative; padding: 1rem;">
                     <div class="flex justify-between items-center mb-4 flex-wrap gap-2 relative" style="z-index: 50;">
@@ -866,8 +865,10 @@
                         </div>
                     </div>
 
-                    <div id="cmeGraphContainer" class="h-64 sm:h-72 lg:h-80 w-full transition-all min-w-0">
-                        <canvas id="cmeComplaintsChart"></canvas>
+                    <div id="cmeGraphContainer" class="h-64 sm:h-72 lg:h-80 w-full transition-all min-w-0 overflow-x-auto">
+                        <div id="cmeChartInner" class="h-full" style="min-width: 100%;">
+                            <canvas id="cmeComplaintsChart"></canvas>
+                        </div>
                     </div>
 
                     <div id="redZoneSection" class="mt-3 border-t border-gray-200 pt-3 {{ empty($redZoneItems) ? 'hidden' : '' }}">
@@ -1024,8 +1025,10 @@
                         </div>
                     </div>
 
-                    <div id="geGraphContainer" class="h-64 sm:h-72 lg:h-80 w-full transition-all min-w-0">
-                        <canvas id="geComplaintsChart"></canvas>
+                    <div id="geGraphContainer" class="h-64 sm:h-72 lg:h-80 w-full transition-all min-w-0 overflow-x-auto">
+                        <div id="geChartInner" class="h-full" style="min-width: 100%;">
+                            <canvas id="geComplaintsChart"></canvas>
+                        </div>
                     </div>
 
                     <div id="geRedZoneSection" class="mt-3 border-t border-gray-200 pt-3 {{ empty($geRedZoneItems) ? 'hidden' : '' }}">
@@ -1251,14 +1254,8 @@
         const downloadContainer = document.getElementById(section + 'DownloadContainer');
         
         const activeWrapper = document.getElementById(section + 'CardWrapper');
-        // CMES and GE share a row, so expanding one to a table hides the other.
-        // Products live in their own full-width row and toggle independently.
-        let siblingWrapper = null;
-        if (section === 'cme') {
-            siblingWrapper = document.getElementById('geCardWrapper');
-        } else if (section === 'ge') {
-            siblingWrapper = document.getElementById('cmeCardWrapper');
-        }
+        // CMES, GE and Products each live in their own full-width row, so
+        // switching one between graph and table never affects the others.
         
         if (viewType === 'graph') {
             graphContainer.classList.remove('hidden');
@@ -1266,9 +1263,8 @@
             if(graphFilter) graphFilter.classList.remove('hidden');
             if(downloadContainer) downloadContainer.classList.add('hidden');
             
-            // Restore original layout (side by side)
+            // Restore the full-width graph layout
             activeWrapper.classList.remove('lg:col-span-2');
-            if (siblingWrapper) siblingWrapper.classList.remove('hidden');
             
             // Update buttons
             graphBtn.classList.remove('text-gray-500');
@@ -1281,9 +1277,8 @@
             if(graphFilter) graphFilter.classList.add('hidden');
             if(downloadContainer) downloadContainer.classList.remove('hidden');
             
-            // Expand to full width and hide sibling (CMES table hides GE)
+            // Table needs the full row width for its many columns.
             activeWrapper.classList.add('lg:col-span-2');
-            if (siblingWrapper) siblingWrapper.classList.add('hidden');
             
              // Update buttons
             tableBtn.classList.remove('text-gray-500');
@@ -1292,6 +1287,16 @@
             graphBtn.classList.add('text-gray-500');
         }
     }
+
+    // Widen the scrollable chart area based on the number of x-axis labels so
+    // bars keep a readable width at high zoom. The container scrolls when the
+    // computed width is larger than the viewport.
+    window.applyComplaintChartWidth = function(innerId, labelCount) {
+        const inner = document.getElementById(innerId);
+        if (!inner) return;
+        const minPx = Math.max(0, (Number(labelCount) || 0) * 42);
+        inner.style.minWidth = minPx > 0 ? ('max(100%, ' + minPx + 'px)') : '100%';
+    };
 
     // Close dropdowns on outside click
     window.addEventListener('click', function(e) {
@@ -2175,6 +2180,7 @@
         });
 
         startRedBarBlink(cmeComplaintsChart, 1);
+        applyComplaintChartWidth('cmeChartInner', cmeLabels.length);
 
         // GE Complaints Chart (twin of the CMES bar chart)
         const geLabels = @json($geGraphLabels ?? []);
@@ -2328,6 +2334,7 @@
         });
 
         startRedBarBlink(geComplaintsChart, 1);
+        applyComplaintChartWidth('geChartInner', geLabels.length);
 
         // Employee Performance Chart (Overlaid Bar)
         const empLabels = @json($empGraphLabels ?? []);
@@ -3468,6 +3475,7 @@
                     cmeComplaintsChart.data.labels = data.cmeGraphLabels;
                 }
                 cmeComplaintsChart.update();
+                applyComplaintChartWidth('cmeChartInner', (data.cmeGraphLabels || cmeComplaintsChart.data.labels || []).length);
             }
 
             // Update GE Complaints Chart (twin of CME)
@@ -3483,6 +3491,7 @@
                     geComplaintsChart.data.labels = data.geGraphLabels;
                 }
                 geComplaintsChart.update();
+                applyComplaintChartWidth('geChartInner', (data.geGraphLabels || geComplaintsChart.data.labels || []).length);
             }
 
             // §13 (C): keep the GE summary table (and its Excel export) in sync

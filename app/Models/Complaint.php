@@ -212,6 +212,75 @@ class Complaint extends Model
     }
 
     /**
+     * Raw DB status ids that make up a single user-facing status.
+     *
+     * "work_performa" and "maint_performa" stay separate in the database but
+     * are presented to users as one "Maintenance Performa" status.
+     *
+     * @return array<int, int>
+     */
+    public static function rawStatusIdsForKey(string $key): array
+    {
+        switch ($key) {
+            case 'unassigned':
+            case 'new':
+                return [self::STATUS_UNASSIGNED];
+            case 'assigned':
+                return [self::STATUS_ASSIGNED];
+            case 'in_progress':
+                return [self::STATUS_IN_PROGRESS];
+            case 'resolved':
+            case 'closed':
+                return [self::STATUS_RESOLVED];
+            case 'work_performa':
+            case 'maint_performa':
+            case 'maintenance_performa':
+                return [self::STATUS_WORK_PERFORMA, self::STATUS_MAINT_PERFORMA];
+            case 'product_na':
+                return [self::STATUS_PRODUCT_NA];
+            case 'un_authorized':
+                return [self::STATUS_UN_AUTHORIZED];
+            case 'door_lock':
+                return [self::STATUS_DOOR_LOCK];
+        }
+
+        $keyMap = self::getStatusKeyToIdMap();
+
+        return isset($keyMap[$key]) ? [(int) $keyMap[$key]] : [];
+    }
+
+    /**
+     * User-facing label for a raw status key.
+     */
+    public static function labelForKey(string $key): string
+    {
+        switch ($key) {
+            case 'unassigned':
+            case 'new':
+                return 'Unassigned';
+            case 'assigned':
+                return 'Assigned';
+            case 'in_progress':
+                return 'In Progress';
+            case 'resolved':
+            case 'closed':
+                return 'Addressed';
+            case 'work_performa':
+            case 'maint_performa':
+            case 'maintenance_performa':
+                return 'Maintenance Performa';
+            case 'product_na':
+                return 'Store N/A';
+            case 'un_authorized':
+                return 'Un-Authorized';
+            case 'door_lock':
+                return 'Door Lock';
+        }
+
+        return ucfirst(str_replace('_', ' ', $key));
+    }
+
+    /**
      * Accessor: Convert raw DB integer status to string key
      */
     public function getStatusAttribute($value): string
@@ -250,7 +319,10 @@ class Complaint extends Model
     }
 
     /**
-     * Get available statuses
+     * Get available statuses (user-facing, one entry per displayed status).
+     *
+     * Status 4 (work_performa) and status 5 (maint_performa) are intentionally
+     * collapsed into a single Maintenance Performa entry.
      */
     public static function getStatuses(): array
     {
@@ -259,8 +331,7 @@ class Complaint extends Model
             'assigned' => 'Assigned',
             'in_progress' => 'In Progress',
             'resolved' => 'Addressed',
-            'work_performa' => 'Maintenance Performa',
-            'maint_performa' => 'Maintenance Performa',
+            'maintenance_performa' => 'Maintenance Performa',
             'product_na' => 'Store N/A',
             'un_authorized' => 'Un-Authorized',
             'door_lock' => 'Door Lock',
@@ -338,19 +409,24 @@ class Complaint extends Model
      */
     public function getStatusDisplayAttribute(): string
     {
-        $status = $this->status;
+        return self::labelForKey((string) $this->status);
+    }
 
-        // Performa types and 'in_progress' should display as "In Progress"
-        if (in_array($status, ['in_progress', 'work_performa', 'maint_performa'])) {
-            return 'In Progress';
-        }
+    /**
+     * User-facing source wording. Anything not explicitly created by the
+     * mobile app is treated as web.
+     */
+    public function getSourceLabelAttribute(): string
+    {
+        return $this->created_via === 'app' ? 'Mobile App' : 'Web';
+    }
 
-        // 'resolved' maps to 'Addressed'
-        if ($status === 'resolved') {
-            return 'Addressed';
-        }
-
-        return self::getStatuses()[$status] ?? ucfirst(str_replace('_', ' ', $status));
+    /**
+     * Short source key (app / web) used by filters and exports.
+     */
+    public function getSourceKeyAttribute(): string
+    {
+        return $this->created_via === 'app' ? 'app' : 'web';
     }
 
     /**

@@ -99,10 +99,10 @@
                   <span class="badge bg-secondary">No</span>
                 @endif
               </td>
-              <td>{{ $registration->created_at?->format('d M Y, h:i A') }}</td>
+              <td>{{ $registration->created_at?->copy()->timezone('Asia/Karachi')->format('d M Y, h:i A') }}</td>
               <td>
                 @if ($registration->reviewed_at)
-                  {{ $registration->reviewed_at->format('d M Y, h:i A') }}
+                  {{ $registration->reviewed_at->copy()->timezone('Asia/Karachi')->format('d M Y, h:i A') }}
                   <br>
                   <small class="text-muted">
                     {{ $registration->reviewedBy->name ?? ('User #' . $registration->reviewed_by) }}

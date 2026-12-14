@@ -157,13 +157,14 @@ class DashboardController extends Controller
             });
         }
 
-        // Get complaint statuses for filter (same as approvals page)
+        // Get complaint statuses for filter (user-facing, one entry per status).
+        // Status 4 and 5 are combined into a single Maintenance Performa entry.
         $complaintStatuses = [
+            'unassigned' => 'Unassigned',
             'assigned' => 'Assigned',
-            'in_progress' => 'In-Progress',
+            'in_progress' => 'In Progress',
             'resolved' => 'Addressed',
-            'work_performa' => 'Maintenance Performa',
-            'maint_performa' => 'Maintenance Performa',
+            'maintenance_performa' => 'Maintenance Performa',
             'product_na' => 'Store N/A',
             'un_authorized' => 'Un-Authorized',
             'door_lock' => 'Door Lock',
@@ -247,8 +248,9 @@ class DashboardController extends Controller
         foreach ($statusCounts as $status => $count) {
             $statusKey = is_numeric($status) ? ($statusIdMap[(int)$status] ?? 'unassigned') : $status;
             $displayStatus = ($statusKey === 'new') ? 'unassigned' : (($statusKey === 'closed') ? 'resolved' : $statusKey);
-            if ($displayStatus === 'unassigned') {
-                $displayStatus = 'unaddressed';
+            // Present the two performa statuses as a single "Maintenance Performa".
+            if (in_array($displayStatus, ['work_performa', 'maint_performa'], true)) {
+                $displayStatus = 'maintenance_performa';
             }
             if (!isset($complaintsByStatus[$displayStatus])) {
                 $complaintsByStatus[$displayStatus] = 0;
@@ -540,59 +542,38 @@ class DashboardController extends Controller
             });
         }
 
-        // Filter by complaint status (supports array of statuses)
+        // Filter by complaint status (supports array of statuses).
+        // Each user-facing status maps to its raw DB status ids; the two
+        // performa statuses are combined into a single "Maintenance Performa".
         if ($complaintStatus) {
             $statusList = is_array($complaintStatus) ? $complaintStatus : [$complaintStatus];
-            $keyMap = Complaint::getStatusKeyToIdMap();
-            
-            $query->where(function ($q) use ($statusList, $keyMap) {
-                $first = true;
-                foreach ($statusList as $status) {
-                    $clause = $first ? 'where' : 'orWhere';
-                    $first = false;
-                    
-                    $statusId = is_numeric($status) ? (int)$status : ($keyMap[$status] ?? null);
-                    
-                    if ($status === 'work_performa' || $statusId === Complaint::STATUS_WORK_PERFORMA) {
-                        $q->{$clause}(function ($subQ) {
-                            $subQ->where('complaints.status', Complaint::STATUS_WORK_PERFORMA)
-                                ->orWhere(function ($subQ2) {
-                                    $subQ2->where('complaints.status', Complaint::STATUS_IN_PROGRESS)
-                                        ->whereHas('spareApprovals', function ($approvalQ) {
-                                            $approvalQ->where('performa_type', 'work_performa');
-                                        });
-                                });
-                        });
-                    } elseif ($status === 'maint_performa' || $statusId === Complaint::STATUS_MAINT_PERFORMA) {
-                        $q->{$clause}(function ($subQ) {
-                            $subQ->where('complaints.status', Complaint::STATUS_MAINT_PERFORMA)
-                                ->orWhere(function ($subQ2) {
-                                    $subQ2->where('complaints.status', Complaint::STATUS_IN_PROGRESS)
-                                        ->whereHas('spareApprovals', function ($approvalQ) {
-                                            $approvalQ->where('performa_type', 'maint_performa');
-                                        });
-                                });
-                        });
-                    } elseif ($status === 'product_na' || $statusId === Complaint::STATUS_PRODUCT_NA) {
-                        $q->{$clause}(function ($subQ) {
-                            $subQ->where('complaints.status', Complaint::STATUS_PRODUCT_NA)
-                                ->orWhere(function ($subQ2) {
-                                    $subQ2->where('complaints.status', Complaint::STATUS_IN_PROGRESS)
-                                        ->whereHas('spareApprovals', function ($approvalQ) {
-                                            $approvalQ->where('performa_type', 'product_na');
-                                        });
-                                });
-                        });
-                    } elseif ($status === 'unassigned' || $status === 'new' || $statusId === Complaint::STATUS_UNASSIGNED) {
-                        $q->{$clause}('complaints.status', Complaint::STATUS_UNASSIGNED);
-                    } else {
-                        if ($statusId !== null) {
-                            $q->{$clause}('complaints.status', $statusId);
-                        } else {
-                            $q->{$clause}('complaints.status', $status);
-                        }
-                    }
+            $statusIds = [];
+
+            foreach ($statusList as $status) {
+                foreach (Complaint::rawStatusIdsForKey((string) $status) as $id) {
+                    $statusIds[] = (int) $id;
                 }
+
+                if (is_numeric($status)) {
+                    $statusIds[] = (int) $status;
+                }
+            }
+
+            $statusIds = array_values(array_unique($statusIds));
+
+            if (!empty($statusIds)) {
+                $query->whereIn('complaints.status', $statusIds);
+            }
+        }
+
+        // Filter by complaint source (web / mobile app)
+        $source = request('source');
+        if ($source === 'app') {
+            $query->where('complaints.created_via', 'app');
+        } elseif ($source === 'web') {
+            $query->where(function ($q) {
+                $q->whereNull('complaints.created_via')
+                    ->orWhere('complaints.created_via', '!=', 'app');
             });
         }
 
@@ -740,12 +721,14 @@ class DashboardController extends Controller
             COUNT(*) as total,
             SUM(CASE WHEN complaints.status = 2 THEN 1 ELSE 0 END) as unaddressed,
             SUM(CASE WHEN complaints.status IN (0, 2, 3) THEN 1 ELSE 0 END) as pending,
-            SUM(CASE WHEN complaints.status IN (0, 3) THEN 1 ELSE 0 END) as in_progress,
+            SUM(CASE WHEN complaints.status = 0 THEN 1 ELSE 0 END) as in_progress,
+            SUM(CASE WHEN complaints.status = 3 THEN 1 ELSE 0 END) as assigned,
             SUM(CASE WHEN complaints.status = 1 THEN 1 ELSE 0 END) as addressed,
             SUM(CASE WHEN complaints.created_at >= ? THEN 1 ELSE 0 END) as today,
             SUM(CASE WHEN complaints.created_at >= ? THEN 1 ELSE 0 END) as this_month,
             SUM(CASE WHEN complaints.created_at >= ? AND complaints.created_at < ? THEN 1 ELSE 0 END) as last_month,
-            
+            SUM(CASE WHEN complaints.created_via = 'app' THEN 1 ELSE 0 END) as source_app,
+
             SUM(CASE WHEN complaints.status = 4 THEN 1 ELSE 0 END) as direct_work_performa,
             SUM(CASE WHEN complaints.status = 5 THEN 1 ELSE 0 END) as direct_maint_performa,
             SUM(CASE WHEN complaints.status IN (4, 5) THEN 1 ELSE 0 END) as maintenance_performa,
@@ -773,7 +756,10 @@ class DashboardController extends Controller
             'unaddressed_complaints' => $dashboardStats->unaddressed ?? 0,
             'pending_complaints' => $dashboardStats->pending ?? 0,
             'in_progress_complaints' => $dashboardStats->in_progress ?? 0,
+            'assigned_complaints' => $dashboardStats->assigned ?? 0,
             'addressed_complaints' => $dashboardStats->addressed ?? 0,
+            'source_app_complaints' => $dashboardStats->source_app ?? 0,
+            'source_web_complaints' => ($dashboardStats->total ?? 0) - ($dashboardStats->source_app ?? 0),
             'resolution_rate' => ($dashboardStats->total ?? 0) > 0
                 ? round((($dashboardStats->addressed ?? 0) / $dashboardStats->total) * 100, 1)
                 : 0.0,

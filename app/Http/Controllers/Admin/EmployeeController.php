@@ -8,6 +8,7 @@ use App\Models\ComplaintCategory;
 use App\Models\Designation;
 use App\Models\City;
 use App\Models\Sector;
+use App\Services\Export\XlsxExporter;
 use App\Traits\LocationFilterTrait;
 // Removed User and Role dependencies as employees no longer link to users
 use Illuminate\Http\Request;
@@ -568,9 +569,9 @@ class EmployeeController extends Controller
     }
 
     /**
-     * Export employees to CSV / Excel format
+     * Export employees to a real Excel (.xlsx) workbook.
      */
-    public function export(Request $request)
+    public function export(Request $request, XlsxExporter $xlsx)
     {
         $user = Auth::user();
         $query = Employee::query();
@@ -604,12 +605,7 @@ class EmployeeController extends Controller
             ->orderBy('id', 'asc')
             ->get();
 
-        $fileName = 'employees_export_' . date('Y-m-d') . '.csv';
-
-        $headers = [
-            'Content-Type' => 'text/csv; charset=utf-8',
-            'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
-        ];
+        $fileName = 'employees_export_' . date('Y-m-d') . '.xlsx';
 
         $columns = [
             'ID',
@@ -624,34 +620,24 @@ class EmployeeController extends Controller
             'Address'
         ];
 
-        $callback = function () use ($employees, $columns) {
-            $file = fopen('php://output', 'w');
-            fputs($file, "\xEF\xBB\xBF"); // UTF-8 BOM for Excel compatibility
-            fputcsv($file, $columns);
-
+        $rows = (function () use ($employees) {
             foreach ($employees as $employee) {
-                $id = '="' . $employee->id . '"';
-                $phone = !empty($employee->phone) ? '="' . $employee->phone . '"' : 'N/A';
-                $hireDate = $employee->date_of_hire ? '="' . $employee->date_of_hire->format('Y-m-d') . '"' : 'N/A';
-
-                fputcsv($file, [
-                    $id,
+                yield [
+                    (string) $employee->id,
                     $employee->name ?? 'N/A',
                     $employee->category ? $employee->category->name : 'N/A',
                     $employee->designation ? $employee->designation->name : 'N/A',
                     $employee->city ? $employee->city->name : 'N/A',
                     $employee->assigned_sectors_text,
-                    $phone,
+                    (string) ($employee->phone ?? 'N/A'),
                     $employee->status === 1 ? 'Active' : 'Inactive',
-                    $hireDate,
-                    $employee->address ?? 'N/A'
-                ]);
+                    $employee->date_of_hire ? $employee->date_of_hire->format('Y-m-d') : 'N/A',
+                    $employee->address ?? 'N/A',
+                ];
             }
+        })();
 
-            fclose($file);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        return $xlsx->downloadResponse($fileName, $columns, $rows, 'Employees');
     }
 
     /**

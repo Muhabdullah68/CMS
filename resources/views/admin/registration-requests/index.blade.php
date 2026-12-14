@@ -98,7 +98,7 @@
                 @endif
               </td>
               <td>
-                {{ $registration->created_at?->format('d M Y, h:i A') }}
+                {{ $registration->created_at?->copy()->timezone('Asia/Karachi')->format('d M Y, h:i A') }}
                 @php
                   $isAging = $registration->status === 'pending' && $registration->created_at && $registration->created_at->diffInDays(now()) >= 3;
                 @endphp

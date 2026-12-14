@@ -204,6 +204,9 @@ Route::middleware(['auth', 'verified', AdminAccessMiddleware::class])
     // 🛠 Complaints
     // ===============================
     Route::middleware(['permission:complaints.view'])->group(function () {
+        Route::get('complaints/export', [AdminComplaintController::class, 'export'])->name('complaints.export');
+        Route::get('complaints/export/status/{token}', [AdminComplaintController::class, 'exportStatus'])->name('complaints.export.status');
+        Route::get('complaints/export/download/{token}', [AdminComplaintController::class, 'exportDownload'])->name('complaints.export.download');
         Route::resource('complaints', AdminComplaintController::class);
         Route::post('complaints/{complaint}/assign', [AdminComplaintController::class, 'assign'])->name('complaints.assign');
         Route::post('complaints/{complaint}/update-status', [AdminComplaintController::class, 'updateStatus'])->name('complaints.update-status');

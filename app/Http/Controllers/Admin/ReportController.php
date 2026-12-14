@@ -1371,7 +1371,9 @@ class ReportController extends Controller
         try {
             if ($format === 'pdf') {
                 return $this->exportToPDF($type, $data, $summary);
-            } elseif ($format === 'excel' || $format === 'csv') {
+            } elseif ($format === 'excel') {
+                return $this->exportToExcel($type, $data, $summary);
+            } elseif ($format === 'csv') {
                 return $this->exportToCSV($type, $data, $summary);
             } else {
                 return $this->exportToJSON($type, $data, $summary);
@@ -1398,32 +1400,21 @@ class ReportController extends Controller
      */
     private function exportToExcelReport($data)
     {
-        // TODO: Implement Excel export using Laravel Excel
-        // For now, return a simple CSV
-        $filename = "sub_division_wise_performance_" . now()->format('Y-m-d_H-i-s') . '.csv';
-        $headers = [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-        ];
+        $fileName = "sub_division_wise_performance_" . now()->format('Y-m-d_H-i-s') . '.xlsx';
 
-        $callback = function () use ($data) {
-            $file = fopen('php://output', 'w');
+        // Header row - categories + Total
+        $headerRow = ['Description'];
+        foreach ($data['categories'] as $catName) {
+            $headerRow[] = $catName . ' - Qty';
+            $headerRow[] = $catName . ' - %age';
+        }
+        $headerRow[] = 'Total - Qty';
+        $headerRow[] = 'Total - %age';
 
-            // Write header row - categories + Total
-            $headerRow = ['Description'];
-            foreach ($data['categories'] as $catName) {
-                $headerRow[] = $catName . ' - Qty';
-                $headerRow[] = $catName . ' - %age';
-            }
-            $headerRow[] = 'Total - Qty';
-            $headerRow[] = 'Total - %age';
-            fputcsv($file, $headerRow);
-
-            // Write data rows
+        $rows = (function () use ($data) {
             foreach ($data['reportData'] as $rowKey => $row) {
                 $rowData = [$row['name']];
 
-                // Add category columns (count and percentage)
                 foreach ($data['categories'] as $catKey => $catName) {
                     $count = $row['categories'][$catKey]['count'] ?? 0;
                     $percentage = $row['categories'][$catKey]['percentage'] ?? 0;
@@ -1432,50 +1423,45 @@ class ReportController extends Controller
                 }
 
                 // Add Grand Total columns: sum of all primary columns
-                // Individual E&M NRC columns (Electric, Gas, Water Supply) should be EXCLUDED from Total
-                // E&M NRC (Total) should be INCLUDED in Total
+                // Individual E&M NRC columns (Electric, Gas, Water Supply) are
+                // excluded from the total; E&M NRC (Total) is included.
                 $rowGrandTotal = 0;
                 $emNrcTotalKey = $data['emNrcTotalKey'] ?? 'em_nrc_total';
                 $hasEmNrcTotal = isset($row['categories'][$emNrcTotalKey]);
 
                 foreach ($row['categories'] as $catKey => $catData) {
-                    // Always include E&M NRC Total if it exists
                     if ($catKey === $emNrcTotalKey) {
                         $rowGrandTotal += $catData['count'] ?? 0;
-                    }
-                    // For other categories, check if it's an individual E&M NRC column
-                    elseif (isset($data['categories'][$catKey])) {
+                    } elseif (isset($data['categories'][$catKey])) {
                         $catName = $data['categories'][$catKey];
-
-                        // Skip individual E&M NRC columns (Electric, Gas, Water Supply) if E&M NRC Total exists
                         $isIndividualEmNrc = false;
-                        if ($hasEmNrcTotal) {
-                            // Check if this is one of the 3 individual E&M NRC columns
-                            if (stripos($catName, 'E&M NRC') !== false && stripos($catName, 'Total') === false) {
-                                $isIndividualEmNrc = true;
-                            }
+                        if ($hasEmNrcTotal
+                            && stripos($catName, 'E&M NRC') !== false
+                            && stripos($catName, 'Total') === false) {
+                            $isIndividualEmNrc = true;
                         }
 
-                        // Include all other columns (non-individual E&M NRC columns)
                         if (!$isIndividualEmNrc) {
                             $rowGrandTotal += $catData['count'] ?? 0;
                         }
                     } else {
-                        // Include if category key not found in categories array (fallback)
                         $rowGrandTotal += $catData['count'] ?? 0;
                     }
                 }
-                $rowGrandPercent = $data['grandTotal'] > 0 ? round(($rowGrandTotal / $data['grandTotal'] * 100), 1) : 0;
+
+                $rowGrandPercent = $data['grandTotal'] > 0
+                    ? round(($rowGrandTotal / $data['grandTotal'] * 100), 1)
+                    : 0;
+
                 $rowData[] = $rowGrandTotal;
                 $rowData[] = $rowGrandPercent . '%';
 
-                fputcsv($file, $rowData);
+                yield $rowData;
             }
+        })();
 
-            fclose($file);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        return app(\App\Services\Export\XlsxExporter::class)
+            ->downloadResponse($fileName, $headerRow, $rows, 'Sub Division');
     }
 
     /**
@@ -1487,6 +1473,103 @@ class ReportController extends Controller
         // For server-side PDF generation, a library like dompdf would be required.
         // For now, we provide the clean HTML view meant for PDF printing.
         return view("admin.reports.{$type}", array_merge(['data' => $data, 'summary' => $summary], request()->all()));
+    }
+
+    /**
+     * Export report to a real Excel (.xlsx) workbook.
+     */
+    private function exportToExcel($type, $data, $summary)
+    {
+        $filename = "{$type}_report_" . now()->format('Y-m-d_H-i-s') . '.xlsx';
+
+        [$headers, $rows] = $this->buildReportTable($type, $data, $summary);
+
+        return app(\App\Services\Export\XlsxExporter::class)
+            ->downloadResponse($filename, $headers, $rows, ucfirst($type));
+    }
+
+    /**
+     * Build the header row and data rows for a report type.
+     *
+     * @return array{0: array<int, string>, 1: \Generator<int, array<int, mixed>>}
+     */
+    private function buildReportTable($type, $data, $summary): array
+    {
+        $headers = [];
+        $rows = (function () use ($type, $data, $summary) {
+            if ($type === 'complaints') {
+                $items = isset($data->data) ? $data->data : (isset($data['data']) ? $data['data'] : $data);
+                foreach ($items as $item) {
+                    $status = is_object($item) ? ($item->status ?? 'N/A') : ($item['status'] ?? 'N/A');
+                    $count = is_object($item) ? ($item->count ?? 0) : ($item['count'] ?? 0);
+                    yield [$status, $count];
+                }
+            } elseif ($type === 'employees') {
+                foreach ($data as $index => $emp) {
+                    $employee = $emp['employee'];
+                    yield [
+                        $index + 1,
+                        $employee->name ?? 'N/A',
+                        $employee->category->name ?? $employee->category ?? 'N/A',
+                        $employee->designation->name ?? $employee->designation ?? 'N/A',
+                        $emp['total_complaints'] ?? 0,
+                        $emp['resolved_complaints'] ?? 0,
+                        ($emp['resolution_rate'] ?? 0) . '%',
+                    ];
+                }
+            } elseif ($type === 'spares') {
+                foreach ($data as $index => $spare) {
+                    $item = $spare['spare'];
+                    yield [
+                        $index + 1,
+                        $item->item_name ?? 'N/A',
+                        $item->category->name ?? $item->category ?? 'N/A',
+                        $item->total_received_quantity ?? 0,
+                        $spare['total_used'] ?? 0,
+                        $spare['current_stock'] ?? 0,
+                        $spare['stock_status'] ?? 'N/A',
+                    ];
+                }
+            } elseif ($type === 'financial') {
+                if (isset($data['category_breakdown'])) {
+                    foreach ($data['category_breakdown'] as $cost) {
+                        yield [$cost->category, number_format($cost->total_cost, 2)];
+                    }
+                }
+                yield ['Summary: Total Spare Costs', number_format($summary['total_spare_costs'] ?? 0, 2)];
+            } elseif ($type === 'sla') {
+                foreach ($data as $row) {
+                    yield [
+                        $row['name'], $row['total'], $row['resolved'],
+                        $row['lt_24h'], $row['24_48h'], $row['gt_48h'],
+                        $row['avg_time'], ($row['compliance_rate'] ?? 0) . '%',
+                    ];
+                }
+                yield [];
+                yield ['Global Avg Resolution Time', ($summary['avg_resolution_time'] ?? 0) . 'h'];
+                yield ['Global Compliance Rate', ($summary['compliance_rate'] ?? 0) . '%'];
+            }
+        })();
+
+        switch ($type) {
+            case 'complaints':
+                $headers = ['Status', 'Count'];
+                break;
+            case 'employees':
+                $headers = ['#', 'Employee Name', 'Category', 'Designation', 'Total Complaints', 'Resolved', 'Resolution Rate'];
+                break;
+            case 'spares':
+                $headers = ['#', 'Item Name', 'Category', 'Total Received', 'Issued Quantity', 'Balance Quantity', 'Stock Status'];
+                break;
+            case 'financial':
+                $headers = ['Category', 'Total Cost'];
+                break;
+            case 'sla':
+                $headers = ['Category', 'Total', 'Resolved', '< 24h', '24-48h', '> 48h', 'Avg Time (h)', 'Compliance %'];
+                break;
+        }
+
+        return [$headers, $rows];
     }
 
     /**
@@ -1600,7 +1683,9 @@ class ReportController extends Controller
 
             if ($format === 'json') {
                 return $this->exportToJSON($type, $reportData['data'], $reportData['summary']);
-            } elseif ($format === 'excel' || $format === 'csv') {
+            } elseif ($format === 'excel') {
+                return $this->exportToExcel($type, $reportData['data'], $reportData['summary']);
+            } elseif ($format === 'csv') {
                 return $this->exportToCSV($type, $reportData['data'], $reportData['summary']);
             } elseif ($format === 'pdf') {
                 return $this->exportToPDF($type, $reportData['data'], $reportData['summary']);

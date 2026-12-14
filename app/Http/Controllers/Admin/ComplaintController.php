@@ -15,6 +15,9 @@ use App\Models\House;
 use App\Models\SpareApprovalPerforma;
 use App\Models\SpareApprovalItem;
 use App\Models\ComplaintLog;
+use App\Services\Complaints\ComplaintExportService;
+use App\Services\Export\ExportJobStore;
+use App\Services\Export\XlsxExporter;
 use App\Traits\LocationFilterTrait;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
@@ -41,404 +44,17 @@ class ComplaintController extends Controller
         $query = Complaint::with(['house', 'category', 'complaintTitle', 'assignedEmployee', 'city', 'sector', 'spareParts.spare', 'spareApprovals']);
 
         // Apply location-based filtering
-        $this->filterComplaintsByLocation($query, $user);
-
-        // Filter by House No.
-        if ($request->has('house_no') && $request->house_no) {
-            $houseNo = trim($request->house_no);
-            $query->whereHas('house', function ($q) use ($houseNo) {
-                $q->where('house_no', 'like', "%{$houseNo}%");
-            });
-        }
-
-        // Search functionality - by Name and ID
-        if ($request->has('search') && $request->search) {
-            $search = trim($request->search);
-            $query->where(function ($q) use ($search) {
-                // Search by house number
-                $q->whereHas('house', function ($houseQuery) use ($search) {
-                    $houseQuery->where('house_no', 'like', "%{$search}%");
-                })
-                    // Search by title
-                    ->orWhere('title', 'like', "%{$search}%")
-                    // Search by description
-                    ->orWhere('description', 'like', "%{$search}%");
-
-                // If search is numeric, also search by ID (handles both actual ID and formatted complaint_id)
-                if (is_numeric($search)) {
-                    $numericSearch = (int) $search;
-                    // Search by actual ID
-                    $q->orWhere('complaints.id', $numericSearch);
-                    // Search by ID modulo 10000 (for formatted complaint_id like 0123)
-                    $q->orWhereRaw('(complaints.id % 10000) = ?', [$numericSearch]);
-                }
-            });
-        }
-
-        // Filter by overdue status
-        if ($request->has('filter') && $request->filter === 'overdue') {
-            $query->overdue();
-        }
-
-        // Filter by status (single value) or complaint_status (array from dashboard)
-        if ($request->has('status') && $request->status) {
-            $statusValue = $request->status;
-
-            if ($statusValue === 'work_performa') {
-                $query->where(function ($q) {
-                    $q->where('complaints.status', Complaint::STATUS_WORK_PERFORMA)
-                        ->orWhere(function ($subQ) {
-                            $subQ->where('complaints.status', Complaint::STATUS_IN_PROGRESS)
-                                ->whereHas('spareApprovals', function ($approvalQ) {
-                                    $approvalQ->where('performa_type', 'work_performa');
-                                });
-                        });
-                });
-            } elseif ($statusValue === 'maint_performa') {
-                $query->where(function ($q) {
-                    $q->where('complaints.status', Complaint::STATUS_MAINT_PERFORMA)
-                        ->orWhere(function ($subQ) {
-                            $subQ->where('complaints.status', Complaint::STATUS_IN_PROGRESS)
-                                ->whereHas('spareApprovals', function ($approvalQ) {
-                                    $approvalQ->where('performa_type', 'maint_performa');
-                                });
-                        });
-                });
-            } elseif ($statusValue === 'product_na') {
-                $query->where(function ($q) {
-                    $q->where('complaints.status', Complaint::STATUS_PRODUCT_NA)
-                        ->orWhere(function ($subQ) {
-                            $subQ->where('complaints.status', Complaint::STATUS_IN_PROGRESS)
-                                ->whereHas('spareApprovals', function ($approvalQ) {
-                                    $approvalQ->where('performa_type', 'product_na');
-                                });
-                        });
-                });
-            } elseif ($statusValue === 'door_lock') {
-                $query->where(function ($q) {
-                    $q->where('complaints.status', Complaint::STATUS_DOOR_LOCK)
-                        ->orWhere(function ($subQ) {
-                            $subQ->where('complaints.status', Complaint::STATUS_IN_PROGRESS)
-                                ->whereHas('spareApprovals', function ($approvalQ) {
-                                    $approvalQ->where('performa_type', 'door_lock');
-                                });
-                        });
-                });
-            } else {
-                // Convert string status key to integer ID
-                $keyMap = Complaint::getStatusKeyToIdMap();
-                $statusId = $keyMap[$statusValue] ?? $statusValue;
-                $query->where('complaints.status', $statusId);
-            }
-        } elseif ($request->has('complaint_status') && $request->complaint_status) {
-            $statusList = is_array($request->complaint_status) ? $request->complaint_status : [$request->complaint_status];
-            $keyMap = Complaint::getStatusKeyToIdMap();
-            
-            $query->where(function ($q) use ($statusList, $keyMap) {
-                $first = true;
-                foreach ($statusList as $status) {
-                    $clause = $first ? 'where' : 'orWhere';
-                    $first = false;
-                    
-                    if ($status === 'work_performa') {
-                        $q->{$clause}(function ($subQ) {
-                            $subQ->where('complaints.status', Complaint::STATUS_WORK_PERFORMA)
-                                ->orWhere(function ($subQ2) {
-                                    $subQ2->where('complaints.status', Complaint::STATUS_IN_PROGRESS)
-                                        ->whereHas('spareApprovals', function ($approvalQ) {
-                                            $approvalQ->where('performa_type', 'work_performa');
-                                        });
-                                });
-                        });
-                    } elseif ($status === 'maint_performa') {
-                        $q->{$clause}(function ($subQ) {
-                            $subQ->where('complaints.status', Complaint::STATUS_MAINT_PERFORMA)
-                                ->orWhere(function ($subQ2) {
-                                    $subQ2->where('complaints.status', Complaint::STATUS_IN_PROGRESS)
-                                        ->whereHas('spareApprovals', function ($approvalQ) {
-                                            $approvalQ->where('performa_type', 'maint_performa');
-                                        });
-                                });
-                        });
-                    } elseif ($status === 'product_na') {
-                        $q->{$clause}(function ($subQ) {
-                            $subQ->where('complaints.status', Complaint::STATUS_PRODUCT_NA)
-                                ->orWhere(function ($subQ2) {
-                                    $subQ2->where('complaints.status', Complaint::STATUS_IN_PROGRESS)
-                                        ->whereHas('spareApprovals', function ($approvalQ) {
-                                            $approvalQ->where('performa_type', 'product_na');
-                                        });
-                                });
-                        });
-                    } else {
-                        $statusId = $keyMap[$status] ?? $status;
-                        $q->{$clause}('complaints.status', $statusId);
-                    }
-                }
-            });
-        }
-
-        // Filter by approval status (through spareApprovals relationship)
-        if ($request->has('approval_status') && $request->approval_status) {
-            $approvalStatus = $request->approval_status;
-            $query->whereHas('spareApprovals', function ($q) use ($approvalStatus) {
-                $q->where('status', $approvalStatus);
-            });
-        }
-
-        // Filter by category (handles both numeric ID and string name, supports array)
-        if ($request->has('category') && $request->category) {
-            $category = $request->category;
-            $categoriesArray = is_array($category) ? $category : [$category];
-            $numericCategoryIds = array_filter($categoriesArray, 'is_numeric');
-            $stringCategoryNames = array_filter($categoriesArray, function($val) {
-                return !is_numeric($val);
-            });
-            
-            $query->where(function($q) use ($numericCategoryIds, $stringCategoryNames) {
-                if (!empty($numericCategoryIds)) {
-                    $q->whereIn('complaints.category_id', $numericCategoryIds);
-                }
-                if (!empty($stringCategoryNames)) {
-                    $q->orWhereHas('category', function($subQ) use ($stringCategoryNames) {
-                        $subQ->whereIn('name', $stringCategoryNames);
-                    });
-                }
-            });
-        }
-
-        // Filter by sub_category_id (supports array from dashboard)
-        if ($request->has('sub_category_id') && $request->sub_category_id) {
-            $subCategoryId = $request->sub_category_id;
-            $subCategoryIds = is_array($subCategoryId) ? $subCategoryId : [$subCategoryId];
-            $query->whereIn('complaints.sub_category_id', $subCategoryIds);
-        }
-
-        // Filter by priority
-        if ($request->has('priority') && $request->priority) {
-            $query->where('complaints.priority', $request->priority);
-        }
-
-        // Filter by assigned employee
-        if ($request->has('assigned_employee_id') && $request->assigned_employee_id) {
-            $query->where('complaints.assigned_employee_id', $request->assigned_employee_id);
-        }
-
-        // Filter by city_id (GE)
-        if ($request->has('city_id') && $request->city_id) {
-            $cityId = $request->city_id;
-            $cityIds = is_array($cityId) ? $cityId : [$cityId];
-            $sectorIdsForCity = Sector::whereIn('city_id', $cityIds)->pluck('id')->toArray();
-            $query->where(function ($q) use ($cityIds, $sectorIdsForCity) {
-                $q->whereHas('house', function ($hq) use ($cityIds, $sectorIdsForCity) {
-                    $hq->where(function ($sub) use ($cityIds, $sectorIdsForCity) {
-                        $sub->whereIn('city_id', $cityIds);
-                        if (!empty($sectorIdsForCity)) {
-                            $sub->orWhereIn('sector_id', $sectorIdsForCity);
-                        }
-                    });
-                })
-                ->orWhere(function ($cq) use ($cityIds, $sectorIdsForCity) {
-                    $cq->whereNull('complaints.house_id')
-                        ->where(function ($sub) use ($cityIds, $sectorIdsForCity) {
-                            $sub->whereIn('complaints.city_id', $cityIds);
-                            if (!empty($sectorIdsForCity)) {
-                                $sub->orWhereIn('complaints.sector_id', $sectorIdsForCity);
-                            }
-                        });
-                });
-            });
-        }
-
-        // Filter by sector_id (GE Nodes)
-        if ($request->has('sector_id') && $request->sector_id) {
-            $sectorId = $request->sector_id;
-            $sectorIds = is_array($sectorId) ? $sectorId : [$sectorId];
-            $query->where(function ($q) use ($sectorIds) {
-                $q->whereHas('house', function ($hq) use ($sectorIds) {
-                    $hq->whereIn('sector_id', $sectorIds);
-                })->orWhere(function ($cq) use ($sectorIds) {
-                    $cq->whereNull('complaints.house_id')->whereIn('complaints.sector_id', $sectorIds);
-                });
-            });
-        }
-
-        // Filter by CMES (cmes_id)
-        if ($request->has('cmes_id') && $request->cmes_id) {
-            $cmesId = $request->cmes_id;
-            $cmesIds = is_array($cmesId) ? $cmesId : [$cmesId];
-            try {
-                $cmeCityIds = City::whereIn('cme_id', $cmesIds)->pluck('id')->toArray();
-                $cmeSectorIds = Sector::where(function ($q) use ($cmesIds, $cmeCityIds) {
-                    $q->whereIn('cme_id', $cmesIds);
-                    if (!empty($cmeCityIds)) {
-                        $q->orWhereIn('city_id', $cmeCityIds);
-                    }
-                })->pluck('id')->toArray();
-
-                if (empty($cmeCityIds) && empty($cmeSectorIds)) {
-                    $query->whereRaw('1 = 0');
-                } else {
-                    $query->where(function ($q) use ($cmeCityIds, $cmeSectorIds) {
-                        $q->whereHas('house', function ($hq) use ($cmeCityIds, $cmeSectorIds) {
-                            $hq->where(function ($sub) use ($cmeCityIds, $cmeSectorIds) {
-                                if (!empty($cmeCityIds)) {
-                                    $sub->whereIn('city_id', $cmeCityIds);
-                                }
-                                if (!empty($cmeSectorIds)) {
-                                    $method = !empty($cmeCityIds) ? 'orWhereIn' : 'whereIn';
-                                    $sub->{$method}('sector_id', $cmeSectorIds);
-                                }
-                            });
-                        })
-                        ->orWhere(function ($cq) use ($cmeCityIds, $cmeSectorIds) {
-                            $cq->whereNull('complaints.house_id')
-                                ->where(function ($sub) use ($cmeCityIds, $cmeSectorIds) {
-                                    if (!empty($cmeCityIds)) {
-                                        $sub->whereIn('complaints.city_id', $cmeCityIds);
-                                    }
-                                    if (!empty($cmeSectorIds)) {
-                                        $method = !empty($cmeCityIds) ? 'orWhereIn' : 'whereIn';
-                                        $sub->{$method}('complaints.sector_id', $cmeSectorIds);
-                                    }
-                                });
-                        });
-                    });
-                }
-            } catch (\Exception $e) {
-                // Ignore CMES scoping if fails
-            }
-        }
-
-        // Filter by date range (from dashboard)
-        if ($request->has('date_range') && $request->date_range) {
-            $dateRange = $request->date_range;
-            $now = now();
-            switch ($dateRange) {
-                case 'yesterday':
-                    $query->whereDate('complaints.created_at', $now->copy()->subDay()->toDateString());
-                    break;
-                case 'today':
-                    $query->whereDate('complaints.created_at', $now->toDateString());
-                    break;
-                case 'this_week':
-                    $query->whereBetween('complaints.created_at', [$now->copy()->startOfWeek(), $now->copy()->endOfWeek()]);
-                    break;
-                case 'last_week':
-                    $query->whereBetween('complaints.created_at', [$now->copy()->subWeek()->startOfWeek(), $now->copy()->subWeek()->endOfWeek()]);
-                    break;
-                case 'this_month':
-                    $query->whereMonth('complaints.created_at', $now->month)
-                        ->whereYear('complaints.created_at', $now->year);
-                    break;
-                case 'last_month':
-                    $query->whereMonth('complaints.created_at', $now->copy()->subMonth()->month)
-                        ->whereYear('complaints.created_at', $now->copy()->subMonth()->year);
-                    break;
-                case 'last_6_months':
-                    $query->where('complaints.created_at', '>=', $now->copy()->subMonths(6)->startOfDay());
-                    break;
-                case 'custom':
-                    $startDate = $request->input('start_date');
-                    $endDate = $request->input('end_date');
-                    if ($startDate && $endDate) {
-                        $query->whereBetween('complaints.created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
-                    }
-                    break;
-            }
-        }
-
-        // Filter by date range (direct date_from/date_to from index view)
-        if ($request->has('date_from') && $request->date_from) {
-            $query->whereDate('complaints.created_at', '>=', $request->date_from);
-        }
-
-        if ($request->has('date_to') && $request->date_to) {
-            $query->whereDate('complaints.created_at', '<=', $request->date_to);
-        }
-
+        app(\App\Services\Complaints\ComplaintFilterService::class)->apply($query, $request->all(), $user);
         // Order by ID descending (3, 2, 1...) - newest/highest ID first
         // Clear any existing orders and set explicit descending order
         $query->with(['assignedEmployee.designation', 'house', 'category', 'subCategory', 'complaintTitle', 'city.cme', 'sector.cme', 'logs.actionBy'])
             ->reorder()
             ->orderBy('complaints.id', 'desc');
         if ($request->has('export_all')) {
-            $statusIdMap = Complaint::getStatusIdMap();
-            $exportComplaints = $query->get()->map(function($complaint) use ($statusIdMap) {
-                $rawStatus = $complaint->status ?? 'new';
-                $displayStatus = ((int)$rawStatus === Complaint::STATUS_UNASSIGNED || $rawStatus === 'new') ? 'assigned' : ($statusIdMap[(int)$rawStatus] ?? $rawStatus);
-                $statusText = ($displayStatus === 'resolved') ? 'Addressed' : $complaint->getStatusDisplayAttribute();
+            $params = $request->query();
+            unset($params['export_all']);
 
-                // CMES name
-                $cmesName = $complaint->city?->cme?->name ?? $complaint->sector?->cme?->name ?? 'N/A';
-
-                // Registered By
-                $createdLog = $complaint->logs ? $complaint->logs->where('action', 'created')->first() : null;
-                $registeredBy = 'Staff';
-                if ($createdLog) {
-                    if (str_contains($createdLog->remarks, 'created by ')) {
-                        $registeredBy = trim(str_replace('Complaint created by ', '', $createdLog->remarks));
-                    } elseif (str_contains($createdLog->remarks, 'registered via App by ')) {
-                        $registeredBy = trim(str_replace('Complaint registered via App by ', '', $createdLog->remarks));
-                    } else {
-                        $registeredBy = $createdLog->actionBy->name ?? 'Staff';
-                    }
-                }
-
-                // Changed By
-                $statusLog = $complaint->logs ? $complaint->logs->whereIn('action', ['status_changed', 'resolved', 'closed'])->last() : null;
-                $statusChangedBy = '-';
-                if ($statusLog) {
-                    if (str_contains($statusLog->remarks, ' by ')) {
-                        $parts = explode(' by ', $statusLog->remarks);
-                        $afterBy = end($parts);
-                        $cleanParts = explode('. Remarks:', $afterBy);
-                        $statusChangedBy = trim($cleanParts[0]);
-                    } else {
-                        $statusChangedBy = $statusLog->actionBy->name ?? $statusLog->actionBy->username ?? 'Staff';
-                    }
-                }
-
-                // Assigned Employee
-                $empName = $complaint->assignedEmployee?->name ?? 'Unassigned';
-                if ($complaint->assignedEmployee && $complaint->assignedEmployee->designation) {
-                    $designationName = $complaint->assignedEmployee->designation->name ?? $complaint->assignedEmployee->designation;
-                    if ($designationName && $designationName !== 'N/A') {
-                        $empName .= " ({$designationName})";
-                    }
-                }
-
-                // Priority (Default to Normal if empty/blank)
-                $pVal = strtolower(trim((string)$complaint->priority));
-                $priorityText = in_array($pVal, ['emergency', 'urgent', 'high'], true) ? 'Emergency' : 'Normal';
-
-                return [
-                    'id' => (int)$complaint->id,
-                    'cmp_id' => 'CMP-' . str_pad($complaint->complaint_id ?? $complaint->id, 4, '0', STR_PAD_LEFT),
-                    'created_at' => $complaint->created_at ? $complaint->created_at->timezone('Asia/Karachi')->format('M d, Y H:i:s') : '-',
-                    'closed_at' => $complaint->closed_at ? $complaint->closed_at->timezone('Asia/Karachi')->format('M d, Y H:i:s') : ($complaint->resolved_at ? $complaint->resolved_at->timezone('Asia/Karachi')->format('M d, Y H:i:s') : '-'),
-                    'cmes' => $cmesName,
-                    'city' => $complaint->city->name ?? 'N/A',
-                    'sector' => $complaint->sector->name ?? 'N/A',
-                    'house_no' => $complaint->house->house_no ?? 'N/A',
-                    'name' => $complaint->house->name ?? 'N/A',
-                    'phone' => $complaint->house->phone ?? 'N/A',
-                    'address' => $complaint->house->address ?? 'N/A',
-                    'category' => $complaint->getCategoryDisplayAttribute() ?? 'N/A',
-                    'sub_category' => $complaint->subCategory->name ?? '-',
-                    'type' => $complaint->complaintTitle->title ?? $complaint->title ?? 'N/A',
-                    'description' => $complaint->description ?: 'N/A',
-                    'status' => $statusText,
-                    'registered_by' => $registeredBy,
-                    'changed_by' => $statusChangedBy,
-                    'assigned_employee' => $empName,
-                    'priority' => $priorityText,
-                ];
-            });
-
-            return response()->json([
-                'complaints' => $exportComplaints
-            ]);
+            return redirect()->route('admin.complaints.export', $params);
         }
 
         $complaints = $query->paginate(20)->withQueryString();
@@ -1602,39 +1218,145 @@ class ComplaintController extends Controller
     }
 
     /**
-     * Export complaints data
+     * Export complaints to a real .xlsx workbook, or return the capped JSON
+     * payload used by the in-browser PDF renderer.
      */
-    public function export(Request $request)
+    public function export(Request $request, ComplaintExportService $exporter, ExportJobStore $store)
     {
-        $query = Complaint::with(['house', 'assignedEmployee']);
+        $user = Auth::user();
 
-        // Apply same filters as index
-        if ($request->has('search') && $request->search) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('description', 'like', "%{$search}%")
-                    ->orWhere('location', 'like', "%{$search}%");
-            });
-        }
+        $filters = $request->query();
+        unset($filters['export_all'], $filters['export_format'], $filters['format']);
 
-        if ($request->has('status') && $request->status) {
-            $query->where('status', $request->status);
-        }
+        $format = strtolower((string) $request->input('export_format', $request->input('format', 'xlsx')));
+        $total = $exporter->count($filters, $user);
 
-        if ($request->has('complaint_type') && $request->complaint_type) {
-            $category = $request->complaint_type;
-            if (is_numeric($category)) {
-                $query->where('category_id', $category);
-            } else {
-                $query->whereHas('category', function ($q) use ($category) {
-                    $q->where('name', $category);
-                });
+        if ($total === 0) {
+            if ($format === 'pdf' || $request->expectsJson()) {
+                return response()->json([
+                    'message' => 'No complaints found for the selected filters.',
+                    'total' => 0,
+                ], 404);
             }
+
+            return redirect()->back()->with('error', 'No complaints found for the selected filters.');
         }
 
-        $complaints = $query->get();
+        if ($format === 'pdf') {
+            $limit = XlsxExporter::pdfRowLimit();
 
-        // Implementation for export
-        return response()->json(['message' => 'Export functionality not implemented yet']);
+            if ($total > $limit) {
+                return response()->json([
+                    'message' => "This selection contains {$total} complaints. PDF export is limited to {$limit} rows. Narrow the filters and try again.",
+                    'total' => $total,
+                    'limit' => $limit,
+                ], 422);
+            }
+
+            return response()->json([
+                'complaints' => $exporter->pdfRows($filters, $user),
+                'total' => $total,
+            ]);
+        }
+
+        if (!in_array($format, ['xlsx', 'excel', 'csv'], true)) {
+            return response()->json(['message' => 'Unsupported export format.'], 422);
+        }
+
+        $syncLimit = XlsxExporter::synchronousRowLimit();
+
+        // A very large export would exceed the web server / PHP-FPM request
+        // timeout, so hand it to the detached CLI worker and let the browser
+        // poll for completion.
+        if ($total > $syncLimit) {
+            $token = $store->create($filters, (int) $user->id, $total);
+            $this->spawnExportWorker($token);
+
+            return response()->json([
+                'status' => 'queued',
+                'token' => $token,
+                'total' => $total,
+                'message' => "This selection contains {$total} complaints, so the Excel file is being prepared in the background.",
+            ], 202);
+        }
+
+        $path = storage_path('app/exports/sync-' . Str::random(24) . '.xlsx');
+        $exporter->writeXlsxToFile($filters, $user, $path);
+
+        return response()
+            ->download($path, 'complaints_export_' . now()->format('Y-m-d_H-i-s') . '.xlsx')
+            ->deleteFileAfterSend(true);
+    }
+
+    /**
+     * Poll a queued complaint export.
+     */
+    public function exportStatus(string $token, ExportJobStore $store)
+    {
+        $job = $store->get($token);
+
+        if (!$job || (int) ($job['user_id'] ?? 0) !== (int) Auth::id()) {
+            return response()->json(['status' => 'missing', 'message' => 'Export job not found.'], 404);
+        }
+
+        $payload = [
+            'status' => $job['status'] ?? 'queued',
+            'total' => $job['total'] ?? null,
+            'rows' => $job['rows'] ?? null,
+            'message' => $job['message'] ?? null,
+        ];
+
+        if (($job['status'] ?? null) === 'completed') {
+            $payload['download_url'] = route('admin.complaints.export.download', ['token' => $token]);
+        }
+
+        return response()->json($payload);
+    }
+
+    /**
+     * Download a completed queued complaint export.
+     */
+    public function exportDownload(string $token, ExportJobStore $store)
+    {
+        $job = $store->get($token);
+
+        if (!$job || (int) ($job['user_id'] ?? 0) !== (int) Auth::id()) {
+            abort(404);
+        }
+
+        if (($job['status'] ?? null) !== 'completed') {
+            abort(404);
+        }
+
+        $path = $store->workbookPath($token);
+
+        if (!is_file($path)) {
+            abort(404);
+        }
+
+        return response()->download($path, $job['file'] ?? $store->workbookFilename($token));
+    }
+
+    private function spawnExportWorker(string $token): void
+    {
+        // Development / Windows: run inline. Production Linux: detach so the
+        // request can return immediately.
+        if (PHP_OS_FAMILY === 'Windows') {
+            \Illuminate\Support\Facades\Artisan::call('exports:complaints', ['token' => $token]);
+
+            return;
+        }
+
+        $php = config('exports.complaints.php_cli_binary', '/usr/bin/php');
+
+        $command = sprintf(
+            'nohup %s %s exports:complaints %s >> %s 2>&1 &',
+            escapeshellarg($php),
+            escapeshellarg(base_path('artisan')),
+            escapeshellarg($token),
+            escapeshellarg(storage_path('logs/complaint-exports.log'))
+        );
+
+        @exec($command);
     }
 }

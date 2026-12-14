@@ -155,9 +155,7 @@
                             <option value="in_progress" {{ request('status') == 'in_progress' ? 'selected' : '' }}>In Progress
                             </option>
                             <option value="resolved" {{ request('status') == 'resolved' ? 'selected' : '' }}>Addressed</option>
-                            <option value="work_performa" {{ request('status') == 'work_performa' ? 'selected' : '' }}>Maintenance
-                                Performa</option>
-                            <option value="maint_performa" {{ request('status') == 'maint_performa' ? 'selected' : '' }}>
+                            <option value="maintenance_performa" {{ in_array(request('status'), ['maintenance_performa', 'work_performa', 'maint_performa'], true) ? 'selected' : '' }}>
                                 Maintenance Performa</option>
                             <option value="product_na" {{ request('status') == 'product_na' ? 'selected' : '' }}>Store N/A
                             </option>
@@ -165,6 +163,16 @@
                                 Un-Authorized</option>
                             <option value="door_lock" {{ request('status') == 'door_lock' ? 'selected' : '' }}>Door
                                 Lock</option>
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <label class="form-label small mb-1"
+                            style="font-size: 0.8rem; color: #000000 !important; font-weight: 500;">Source</label>
+                        <select class="form-select" name="source" onchange="submitComplaintsFilters()"
+                            style="font-size: 0.9rem; width: 140px;">
+                            <option value="" {{ request('source') ? '' : 'selected' }}>All</option>
+                            <option value="web" {{ request('source') == 'web' ? 'selected' : '' }}>Web</option>
+                            <option value="app" {{ request('source') == 'app' ? 'selected' : '' }}>Mobile App</option>
                         </select>
                     </div>
                     <div class="col-auto">
@@ -197,6 +205,7 @@
                             <th style="width: 130px;">Registration Date/Time</th>
                             <th style="width: 130px; text-align: left;">Addressed Time</th>
                             <th style="width: 100px;">House No.</th>
+                            <th style="width: 90px;">Source</th>
                             @if(!request('modal'))
                                 <th style="width: 120px;">Name</th>
                             @endif
@@ -221,9 +230,6 @@
                                         style="color: #ff6b6b; font-weight: 600;">
                                         {{ (int) ($complaint->complaint_id ?? $complaint->id) }}
                                     </a>
-                                    @if(isset($complaint->created_via) && $complaint->created_via === 'app')
-                                        <span class="badge bg-info text-dark ms-1" title="Created via Mobile App"><i class="bi bi-phone"></i> App</span>
-                                    @endif
                                 </td>
                                 <td style="white-space: nowrap;">
                                     {{ $complaint->created_at ? $complaint->created_at->timezone('Asia/Karachi')->format('M d, Y H:i:s') : '' }}
@@ -232,6 +238,12 @@
                                     {{ $complaint->closed_at ? $complaint->closed_at->timezone('Asia/Karachi')->format('M d, Y H:i:s') : '-' }}
                                 </td>
                                 <td style="white-space: nowrap;">{{ $complaint->house->house_no ?? 'N/A' }}</td>
+                                <td style="white-space: nowrap;">
+                                    @php $isAppSource = $complaint->created_via === 'app'; @endphp
+                                    <span class="badge" style="background-color: {{ $isAppSource ? '#0ea5e9' : '#64748b' }} !important; color: #ffffff !important; font-size: 10px !important; font-weight: 600 !important; border-radius: 6px !important; padding: 4px 8px !important;">
+                                        {{ $isAppSource ? 'Mobile App' : 'Web' }}
+                                    </span>
+                                </td>
                                 @if(!request('modal'))
                                     <td style="white-space: nowrap;">{{ $complaint->house->name ?? 'N/A' }}</td>
                                 @endif
@@ -247,7 +259,8 @@
                                                 'in_progress' => ['bg' => '#dd4040', 'border' => '#b13030'],
                                                 'resolved' => ['bg' => '#475569', 'border' => '#334155'],
                                                 'work_performa' => ['bg' => '#3b82f6', 'border' => '#2563eb'],
-                                                'maint_performa' => ['bg' => '#eab308', 'border' => '#ca8a04'],
+                                                'maint_performa' => ['bg' => '#3b82f6', 'border' => '#2563eb'],
+                                                'maintenance_performa' => ['bg' => '#3b82f6', 'border' => '#2563eb'],
                                                 'product_na' => ['bg' => '#f97316', 'border' => '#ea580c'],
                                                 'un_authorized' => ['bg' => '#ec4899', 'border' => '#db2777'],
                                                 'door_lock' => ['bg' => '#000000', 'border' => '#000000'],
@@ -260,7 +273,8 @@
                                                 'in_progress' => 'In Progress',
                                                 'resolved' => 'Addressed',
                                                 'work_performa' => 'Maintenance Performa',
-                                                'maint_performa' => 'Maint Performa',
+                                                'maint_performa' => 'Maintenance Performa',
+                                                'maintenance_performa' => 'Maintenance Performa',
                                                 'product_na' => 'Store N/A',
                                                 'un_authorized' => 'Un-Authorized',
                                                 'door_lock' => 'Door Lock',
@@ -320,7 +334,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="10" class="text-center py-4">
+                                <td colspan="11" class="text-center py-4">
                                     <i data-feather="alert-circle" class="feather-lg mb-2"></i>
                                     <div>No complaints found</div>
                                 </td>
@@ -479,7 +493,7 @@
             const footerContainer = document.getElementById('complaintsTableFooter');
 
             if (tbody) {
-                tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4"><div class="spinner-border text-light" role="status"><span class="visually-hidden">Loading...</span></div></td></tr>';
+                tbody.innerHTML = '<tr><td colspan="11" class="text-center py-4"><div class="spinner-border text-light" role="status"><span class="visually-hidden">Loading...</span></div></td></tr>';
             }
 
             fetch(`{{ route('admin.complaints.index') }}?${params.toString()}`, {
@@ -522,7 +536,7 @@
                 .catch(error => {
                     console.error('Error loading complaints:', error);
                     if (tbody) {
-                        tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-danger">Error loading data. Please refresh the page.</td></tr>';
+                        tbody.innerHTML = '<tr><td colspan="11" class="text-center py-4 text-danger">Error loading data. Please refresh the page.</td></tr>';
                     }
                 });
         }
