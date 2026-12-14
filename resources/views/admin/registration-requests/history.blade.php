@@ -182,7 +182,7 @@
       return false;
     }
     form.rejection_reason.value = trimmed;
-    return confirm('Rejecting will revoke this user\'s portal access. Continue?');
+    return confirm('Rejecting signs this resident out of the app, blocks further sign-in and frees the house for reassignment. Continue?');
   }
 </script>
 @endpush

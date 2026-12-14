@@ -233,68 +233,85 @@ class RegistrationRequestController extends Controller
             'unit_id' => ['nullable', 'exists:house_units,id'],
         ]);
 
-        if (! empty($assignment['house_id'])) {
-            $house = House::find($assignment['house_id']);
-            if ($house) {
-                // The approval must use the CMS house exactly as stored. If the
-                // admin picked a different city/node than the house belongs to,
-                // stop instead of silently saving a mismatched location.
-                if (! empty($assignment['city_id']) && (int) $assignment['city_id'] !== (int) $house->city_id) {
-                    return back()
-                        ->with('error', 'The selected house does not belong to the chosen CMES / GE. Select the matching location.')
-                        ->withInput();
-                }
-                if (! empty($assignment['sector_id']) && (int) $assignment['sector_id'] !== (int) $house->sector_id) {
-                    return back()
-                        ->with('error', 'The selected house does not belong to the chosen GE node. Select the matching node.')
-                        ->withInput();
-                }
+        $house = ! empty($assignment['house_id']) ? House::find($assignment['house_id']) : null;
 
-                $assignment['house_no'] = $house->house_no;
-                $assignment['city_id'] = $house->city_id;
-                $assignment['sector_id'] = $house->sector_id;
-                $assignment['office_id'] = $assignment['office_id'] ?: $house->office_id;
-                if (empty($assignment['unit_id'])) {
-                    $assignment['unit_id'] = $house->current_unit_id;
-                }
+        if ($house) {
+            // The approval must use the CMS house exactly as stored. If the
+            // admin picked a different city/node than the house belongs to,
+            // stop instead of silently saving a mismatched location.
+            if (! empty($assignment['city_id']) && (int) $assignment['city_id'] !== (int) $house->city_id) {
+                return back()
+                    ->with('error', 'The selected house does not belong to the chosen CMES / GE. Select the matching location.')
+                    ->withInput();
+            }
+            if (! empty($assignment['sector_id']) && (int) $assignment['sector_id'] !== (int) $house->sector_id) {
+                return back()
+                    ->with('error', 'The selected house does not belong to the chosen GE node. Select the matching node.')
+                    ->withInput();
+            }
+
+            $assignment['house_no'] = $house->house_no;
+            $assignment['city_id'] = $house->city_id;
+            $assignment['sector_id'] = $house->sector_id;
+            $assignment['office_id'] = $assignment['office_id'] ?: $house->office_id;
+            if (empty($assignment['unit_id'])) {
+                $assignment['unit_id'] = $house->current_unit_id;
             }
         }
 
+        // The unit is a physical allocation, not a condition for creating the
+        // resident account. Use it when it can be resolved; otherwise approve
+        // without a unit and let the office attach one later.
         $unit = null;
         if (! empty($assignment['unit_id'])) {
-            $unit = \App\Models\HouseUnit::find($assignment['unit_id']);
-            if ($unit && ! empty($assignment['house_id'])) {
-                $house = House::find($assignment['house_id']);
-                if ($house && (
-                    (int) $unit->city_id !== (int) $house->city_id
-                    || (int) $unit->sector_id !== (int) $house->sector_id
-                    || (string) $unit->house_no !== (string) $house->house_no
-                )) {
-                    return back()
-                        ->with('error', 'The selected unit does not belong to the selected house.')
-                        ->withInput();
-                }
+            $unit = HouseUnit::find($assignment['unit_id']);
+            if ($unit && $house && (
+                (int) $unit->city_id !== (int) $house->city_id
+                || (int) $unit->sector_id !== (int) $house->sector_id
+                || (string) $unit->house_no !== (string) $house->house_no
+            )) {
+                return back()
+                    ->with('error', 'The selected unit does not belong to the selected house.')
+                    ->withInput();
             }
         } elseif (! empty($assignment['house_no']) && ! empty($assignment['city_id']) && ! empty($assignment['sector_id'])) {
             // House/unit master data is owned by House Management; approval only
             // identifies an existing unit and never creates one on the fly.
-            $unit = \App\Models\HouseUnit::where('house_no', $assignment['house_no'])
+            $unit = HouseUnit::where('house_no', $assignment['house_no'])
                 ->where('city_id', $assignment['city_id'])
                 ->where('sector_id', $assignment['sector_id'])
                 ->first();
         }
 
-        if (! $unit) {
-            return back()
-                ->with('error', 'Select an existing house/unit from House Management before approving this request.')
-                ->withInput();
+        if ($unit) {
+            $assignment['unit_id'] = $unit->id;
+            $assignment['house_no'] = $unit->house_no;
+            $assignment['city_id'] = $unit->city_id;
+            $assignment['sector_id'] = $unit->sector_id;
+            $assignment['office_id'] = $assignment['office_id'] ?: $unit->office_id;
+        } else {
+            // No physical unit yet: approve with the house identity only.
+            $assignment['unit_id'] = null;
         }
 
-        $assignment['unit_id'] = $unit->id;
-        $assignment['house_no'] = $unit->house_no;
-        $assignment['city_id'] = $unit->city_id;
-        $assignment['sector_id'] = $unit->sector_id;
-        $assignment['office_id'] = $assignment['office_id'] ?: $unit->office_id;
+        // One physical house belongs to one active resident. A second resident
+        // must not be approved until the current one's access is removed.
+        $conflict = $this->findHouseOccupantConflict($registration_request, $assignment);
+
+        if ($conflict) {
+            $label = $conflict['house_no'] ?: ($assignment['house_no'] ?: 'This house');
+            $resident = $conflict['name'] ?: 'another resident';
+            $username = $conflict['username'] ? ' (' . $conflict['username'] . ')' : '';
+
+            return back()
+                ->with('error', sprintf(
+                    'House %s is already assigned to %s%s. Remove their access first, then assign this house.',
+                    $label,
+                    $resident,
+                    $username
+                ))
+                ->withInput();
+        }
 
         $existingUser = FrontendUser::where('username', $registration_request->username)->first();
 
@@ -366,11 +383,14 @@ class RegistrationRequestController extends Controller
         ]);
 
         DB::transaction(function () use ($registration_request, $validated) {
-            // If this request was previously approved, revoke the portal access
-            // that was granted at approval time so the account cannot sign in.
+            // Revoke every access path that approval granted. This runs for an
+            // approved request that is being removed, so the resident is signed
+            // out on all devices and cannot sign back in.
             if ($registration_request->status === 'approved') {
                 FrontendUser::where('username', $registration_request->username)
                     ->update(['status' => 0]);
+
+                $this->revokeHouseAccess($registration_request);
             }
 
             $registration_request->update([
@@ -382,7 +402,7 @@ class RegistrationRequestController extends Controller
         });
 
         return $this->redirectAfterReview($request)
-            ->with('success', 'Registration request rejected.');
+            ->with('success', 'Registration request rejected. The resident has been signed out and the house is free to reassign.');
     }
 
     /**
@@ -393,6 +413,172 @@ class RegistrationRequestController extends Controller
         return $request->input('return_to') === 'history'
             ? redirect()->route('admin.registration-requests.history')
             : redirect()->route('admin.registration-requests.index');
+    }
+
+    /**
+     * Find another active resident already occupying the same physical house
+     * or unit, so approval can stop before a second account is created.
+     *
+     * @param  array<string, mixed>  $assignment
+     * @return array{name:?string, username:?string, house_no:?string}|null
+     */
+    private function findHouseOccupantConflict(RegistrationRequest $registration, array $assignment): ?array
+    {
+        $unitId = $assignment['unit_id'] ?? null;
+        $houseNo = $assignment['house_no'] ?? null;
+        $cityId = $assignment['city_id'] ?? null;
+        $sectorId = $assignment['sector_id'] ?? null;
+
+        $matchLocation = function ($query) use ($unitId, $houseNo, $cityId, $sectorId) {
+            $query->where(function ($match) use ($unitId, $houseNo, $cityId, $sectorId) {
+                if ($unitId) {
+                    $match->where('unit_id', $unitId);
+                }
+                if ($houseNo !== null && $houseNo !== '' && $cityId && $sectorId) {
+                    $match->orWhere(function ($location) use ($houseNo, $cityId, $sectorId) {
+                        $location->where('house_no', $houseNo)
+                            ->where('city_id', $cityId)
+                            ->where('sector_id', $sectorId);
+                    });
+                }
+            });
+        };
+
+        $approvedRequests = RegistrationRequest::query()
+            ->whereKeyNot($registration->getKey())
+            ->where('status', 'approved')
+            ->where($matchLocation)
+            ->get();
+
+        foreach ($approvedRequests as $approved) {
+            if ($this->isSameApplicant($registration, $approved)) {
+                continue;
+            }
+
+            return [
+                'name' => $approved->name,
+                'username' => $approved->username,
+                'house_no' => $approved->house_no,
+            ];
+        }
+
+        $occupants = House::query()
+            ->where('status', 1)
+            ->where('approval_state', 'approved')
+            ->whereNotNull('username')
+            ->where('username', '!=', '')
+            ->where(function ($match) use ($unitId, $houseNo, $cityId, $sectorId) {
+                if ($unitId) {
+                    $match->where('current_unit_id', $unitId);
+                }
+                if ($houseNo !== null && $houseNo !== '' && $cityId && $sectorId) {
+                    $match->orWhere(function ($location) use ($houseNo, $cityId, $sectorId) {
+                        $location->where('house_no', $houseNo)
+                            ->where('city_id', $cityId)
+                            ->where('sector_id', $sectorId);
+                    });
+                }
+            })
+            ->get();
+
+        foreach ($occupants as $occupant) {
+            if ($this->houseBelongsToRegistration($registration, $occupant)) {
+                continue;
+            }
+
+            return [
+                'name' => $occupant->name,
+                'username' => $occupant->username,
+                'house_no' => $occupant->house_no,
+            ];
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether two registrations describe the same person (so re-applying for
+     * the same house does not look like a duplicate occupant).
+     */
+    private function isSameApplicant(RegistrationRequest $first, RegistrationRequest $second): bool
+    {
+        foreach (['username', 'cnic', 'mobile_primary', 'mobile_secondary'] as $field) {
+            $left = $this->normaliseIdentity($first->{$field} ?? null);
+            $right = $this->normaliseIdentity($second->{$field} ?? null);
+
+            if ($left !== '' && $left === $right) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether an active house row is the app identity for this registration.
+     */
+    private function houseBelongsToRegistration(RegistrationRequest $registration, House $house): bool
+    {
+        foreach (['username', 'registration_no', 'cnic', 'mobile_primary', 'mobile_secondary'] as $field) {
+            $left = $this->normaliseIdentity($registration->{$field} ?? null);
+            $right = $this->normaliseIdentity($house->{$field} ?? null);
+
+            if ($left !== '' && $left === $right) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function normaliseIdentity($value): string
+    {
+        return strtolower(trim((string) $value));
+    }
+
+    /**
+     * Sign the resident out everywhere and release their house/unit.
+     */
+    private function revokeHouseAccess(RegistrationRequest $registration): void
+    {
+        $identities = array_filter([
+            'registration_no' => $registration->registration_no,
+            'username' => $registration->username,
+            'cnic' => $registration->cnic,
+            'mobile_primary' => $registration->mobile_primary,
+        ], fn ($value) => trim((string) $value) !== '');
+
+        if (empty($identities)) {
+            return;
+        }
+
+        $houses = House::query()
+            ->where(function ($query) use ($identities) {
+                foreach ($identities as $column => $value) {
+                    $query->orWhere($column, $value);
+                }
+            })
+            ->get();
+
+        foreach ($houses as $house) {
+            $unitId = $house->current_unit_id;
+
+            // Invalidate device sessions and push registration.
+            $house->tokens()->delete();
+            $house->forceFill([
+                'status' => 0,
+                'approval_state' => 'rejected',
+                'fcm_token' => null,
+            ])->save();
+
+            // Free the physical unit only when no other active house uses it.
+            if ($unitId && ! House::query()
+                ->where('current_unit_id', $unitId)
+                ->where('status', 1)
+                ->exists()) {
+                HouseUnit::whereKey($unitId)->update(['is_occupied' => false]);
+            }
+        }
     }
 
     /**

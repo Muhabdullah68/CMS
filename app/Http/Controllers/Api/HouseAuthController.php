@@ -61,12 +61,12 @@ class HouseAuthController extends Controller
             ->orWhere('registration_no', $login)
             ->first();
 
-        // A pending resident may already have a house row (for example from an
-        // import) that has no usable password. Look up the registration in that
-        // case too, otherwise a correct password for a pending request is
-        // reported as "Invalid credentials".
+        // A pending or rejected resident may already have a house row (for
+        // example from an import) that has no usable password. Look up the
+        // registration in that case too, so the real reason is shown instead of
+        // a misleading "Invalid credentials".
         if (! $house || ! HouseProvisioningService::hasUsablePassword($house->password)) {
-            $registration = \App\Models\RegistrationRequest::whereIn('status', ['pending', 'approved'])
+            $registration = \App\Models\RegistrationRequest::whereIn('status', ['pending', 'approved', 'rejected'])
                 ->where(function ($query) use ($login) {
                     $query->where('mobile_primary', $login)
                         ->orWhere('mobile_secondary', $login)
@@ -74,7 +74,7 @@ class HouseAuthController extends Controller
                         ->orWhere('registration_no', $login)
                         ->orWhere('username', $login);
                 })
-                ->latest()
+                ->latest('id')
                 ->first();
 
             if ($registration) {
@@ -84,11 +84,15 @@ class HouseAuthController extends Controller
                     $house = app(HouseProvisioningService::class)->provisionFromRegistration($registration);
                 } elseif ($registration->password
                     && Hash::check($request->password, $registration->password)) {
+                    RateLimiter::clear($this->failureKey($throttleKey));
+
+                    if ($registration->status === 'rejected') {
+                        return $this->rejectedLoginResponse($registration->registration_no);
+                    }
+
                     // The credentials are correct, but the request has not been
                     // approved yet. Tell the resident instead of "Invalid
                     // credentials" so they know to wait / contact the office.
-                    RateLimiter::clear($this->failureKey($throttleKey));
-
                     return response()->json([
                         'success' => false,
                         'message' => 'Registration is still pending approval. Please send the official letter to HQ DWCE.',
@@ -125,6 +129,16 @@ class HouseAuthController extends Controller
             return $this->failedLoginResponse($throttleKey);
         }
 
+        // An approval that was later rejected must not keep working just
+        // because an old active house row still exists. The most recent review
+        // decision wins: a newer re-approval restores access.
+        $latestReview = $this->latestReviewedRegistration($house);
+        if ($latestReview && $latestReview->status === 'rejected') {
+            RateLimiter::clear($this->failureKey($throttleKey));
+
+            return $this->rejectedLoginResponse($latestReview->registration_no ?: $house->registration_no);
+        }
+
         if ($house->deleted_at !== null) {
             return response()->json([
                 'success' => false,
@@ -133,6 +147,10 @@ class HouseAuthController extends Controller
         }
 
         if ((int) $house->status !== 1) {
+            if ($house->approval_state === 'rejected') {
+                return $this->rejectedLoginResponse($house->registration_no);
+            }
+
             return response()->json([
                 'success' => false,
                 'message' => 'Account is inactive',
@@ -140,6 +158,10 @@ class HouseAuthController extends Controller
         }
 
         if ($house->approval_state !== 'approved') {
+            if ($house->approval_state === 'rejected') {
+                return $this->rejectedLoginResponse($house->registration_no);
+            }
+
             return response()->json([
                 'success' => false,
                 'message' => 'Registration is still pending approval. Please send the official letter to HQ DWCE.',
@@ -439,6 +461,51 @@ class HouseAuthController extends Controller
             'success' => true,
             'message' => 'Push token cleared',
         ]);
+    }
+
+    /**
+     * The latest approval/rejection decision for this resident identity.
+     *
+     * Pending duplicates are ignored: they do not revoke an existing approval,
+     * but a rejection recorded after an approval does.
+     */
+    private function latestReviewedRegistration(House $house): ?\App\Models\RegistrationRequest
+    {
+        $identities = array_filter([
+            'registration_no' => $house->registration_no,
+            'username' => $house->username,
+            'cnic' => $house->cnic,
+            'mobile_primary' => $house->mobile_primary,
+            'mobile_secondary' => $house->mobile_secondary,
+        ], fn ($value) => trim((string) $value) !== '');
+
+        if (empty($identities)) {
+            return null;
+        }
+
+        return \App\Models\RegistrationRequest::query()
+            ->whereIn('status', ['approved', 'rejected'])
+            ->where(function ($query) use ($identities) {
+                foreach ($identities as $column => $value) {
+                    $query->orWhere($column, $value);
+                }
+            })
+            ->orderByDesc('reviewed_at')
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    /**
+     * A rejected resident gets a clear, stable reason instead of "inactive".
+     */
+    private function rejectedLoginResponse(?string $registrationNo = null): \Illuminate\Http\JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'message' => 'Your registration has been rejected. Please contact the complaint office.',
+            'status' => 'rejected',
+            'registration_no' => $registrationNo,
+        ], 403);
     }
 
     /**

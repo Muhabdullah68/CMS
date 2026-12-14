@@ -104,21 +104,21 @@
         <div class="card-glass mb-4">
           <h5 class="text-white mb-3">Approve &amp; Assign</h5>
           <p class="text-light small">
-            Enter the official P No, rank and unit, then assign the CMES/GE, GE node,
-            complaint office and house number. This creates the resident account.
+            Official No, rank and unit name are optional. Choose the CMES/GE, GE node,
+            complaint office and existing house, then create the resident account.
           </p>
           <form method="POST" action="{{ route('admin.registration-requests.approve', $registration) }}">
             @csrf
             <div class="mb-2">
-              <label class="form-label text-light small">P No</label>
+              <label class="form-label text-light small">Official No (optional)</label>
               <input type="text" name="p_no" class="form-control" value="{{ old('p_no', $registration->p_no) }}">
             </div>
             <div class="mb-2">
-              <label class="form-label text-light small">Rank</label>
+              <label class="form-label text-light small">Rank (optional)</label>
               <input type="text" name="rank" class="form-control" value="{{ old('rank', $registration->rank) }}">
             </div>
             <div class="mb-2">
-              <label class="form-label text-light small">Unit Name</label>
+              <label class="form-label text-light small">Unit Name (optional)</label>
               <input type="text" name="unit_name" class="form-control" value="{{ old('unit_name', $registration->unit_name) }}">
             </div>
             <div class="mb-2">
@@ -200,8 +200,32 @@
               <label class="form-label text-light small">Reason (shown to the applicant)</label>
               <textarea name="rejection_reason" class="form-control" rows="3" required>{{ old('rejection_reason', $registration->rejection_reason) }}</textarea>
             </div>
+            <p class="text-muted small mb-2">
+              If this request was approved earlier, rejecting it signs the resident out of
+              the app and releases the house for reassignment.
+            </p>
             <button type="submit" class="btn btn-danger w-100">
               <i data-feather="x" class="me-1" style="width:16px;height:16px;"></i> Reject Request
+            </button>
+          </form>
+        </div>
+      @else
+        <div class="card-glass">
+          <h5 class="text-white mb-3">Remove Access / Free House</h5>
+          <p class="text-light small">
+            This resident is approved and can sign in. Rejecting here immediately signs
+            them out on every device, disables further sign-in and frees the house so it
+            can be assigned to another resident. The request stays in history.
+          </p>
+          <form method="POST" action="{{ route('admin.registration-requests.reject', $registration) }}"
+                onsubmit="return confirm('Remove this resident\'s access, sign them out and free the house?');">
+            @csrf
+            <div class="mb-2">
+              <label class="form-label text-light small">Reason (shown to the applicant)</label>
+              <textarea name="rejection_reason" class="form-control" rows="3" required>{{ old('rejection_reason', $registration->rejection_reason) }}</textarea>
+            </div>
+            <button type="submit" class="btn btn-danger w-100">
+              <i data-feather="user-x" class="me-1" style="width:16px;height:16px;"></i> Remove Access
             </button>
           </form>
         </div>
@@ -246,15 +270,15 @@
               <input type="email" name="email" class="form-control" value="{{ old('email', $registration->email) }}">
             </div>
             <div class="col-md-6">
-              <label class="form-label text-light small">P No</label>
+              <label class="form-label text-light small">Official No (optional)</label>
               <input type="text" name="p_no" class="form-control" value="{{ old('p_no', $registration->p_no) }}">
             </div>
             <div class="col-md-6">
-              <label class="form-label text-light small">Rank</label>
+              <label class="form-label text-light small">Rank (optional)</label>
               <input type="text" name="rank" class="form-control" value="{{ old('rank', $registration->rank) }}">
             </div>
             <div class="col-md-6">
-              <label class="form-label text-light small">Unit Name</label>
+              <label class="form-label text-light small">Unit Name (optional)</label>
               <input type="text" name="unit_name" class="form-control" value="{{ old('unit_name', $registration->unit_name) }}">
             </div>
             <div class="col-md-6">
