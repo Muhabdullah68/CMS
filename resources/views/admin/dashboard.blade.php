@@ -2544,45 +2544,85 @@
     }
 
     // Poll a background export job until it finishes, then download the workbook.
+    // Includes live progress and a hard time limit so the button can never stay
+    // stuck on "Exporting..." if the worker fails or the connection drops.
     function pollComplaintExport(token, btn, originalHtml) {
         const statusUrl = "{{ route('admin.complaints.export.status', ['token' => '__TOKEN__']) }}"
             .replace('__TOKEN__', encodeURIComponent(token));
+        const startedAt = Date.now();
+        const maxWaitMs = 15 * 60 * 1000;
+        let failures = 0;
+
+        const restore = function () {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        };
+
+        const setLabel = function (text) {
+            if (btn) {
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> ' + text;
+            }
+        };
 
         const tick = function () {
+            if (Date.now() - startedAt > maxWaitMs) {
+                restore();
+                alert('The export is taking longer than expected. Please try again or narrow the date range.');
+                return;
+            }
+
             fetch(statusUrl, {
                 headers: {
                     'Accept': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest'
                 }
             })
-            .then(function (response) { return response.json(); })
+            .then(function (response) {
+                if (!response.ok) { throw new Error('Status request failed'); }
+                return response.json();
+            })
             .then(function (data) {
+                failures = 0;
+
                 if (data.status === 'completed' && data.download_url) {
-                    if (btn) {
-                        btn.disabled = false;
-                        btn.innerHTML = originalHtml;
-                    }
+                    restore();
                     window.location.href = data.download_url;
                     return;
                 }
 
                 if (data.status === 'failed' || data.status === 'missing') {
-                    if (btn) {
-                        btn.disabled = false;
-                        btn.innerHTML = originalHtml;
-                    }
+                    restore();
                     alert(data.message || 'The export could not be generated. Please try again.');
                     return;
+                }
+
+                const processed = Number(data.processed_rows || 0);
+                const total = Number(data.total || 0);
+                if (processed > 0 && total > 0) {
+                    setLabel('Exporting ' + processed.toLocaleString() + ' / ' + total.toLocaleString() + '...');
+                } else if (data.message && data.status === 'queued') {
+                    setLabel('Preparing export...');
+                } else {
+                    setLabel('Exporting...');
                 }
 
                 setTimeout(tick, 2000);
             })
             .catch(function () {
+                failures++;
+                if (failures >= 10) {
+                    restore();
+                    alert('Lost connection while preparing the export. Please try again.');
+                    return;
+                }
                 setTimeout(tick, 3000);
             });
         };
 
-        setTimeout(tick, 1500);
+        setLabel('Preparing export...');
+        setTimeout(tick, 1200);
     }
 
     // Server-backed PDF exporter for the modal table. The server caps the row

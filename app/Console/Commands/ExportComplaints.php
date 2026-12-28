@@ -31,14 +31,25 @@ class ExportComplaints extends Command
             return self::FAILURE;
         }
 
-        $store->update($token, [
-            'status' => 'processing',
-            'started_at' => now()->toIso8601String(),
-        ]);
+        // Serialize large exports so concurrent requests never saturate both
+        // vCPUs and slow down the live website. flock() blocks with no CPU use.
+        $lock = fopen(storage_path('app/exports/export-worker.lock'), 'c');
+        if ($lock === false) {
+            $store->markFailed($token, 'Could not start the export worker. Please try again.');
+            return self::FAILURE;
+        }
 
+        flock($lock, LOCK_EX);
         try {
+            $store->update($token, [
+                'status' => 'processing',
+                'started_at' => now()->toIso8601String(),
+            ]);
+
             $path = $store->workbookPath($token);
-            $rows = $exporter->writeXlsxToFile($job['filters'] ?? [], $user, $path);
+            $rows = $exporter->writeXlsxToFile($job['filters'] ?? [], $user, $path, function (int $processed) use ($store, $token) {
+                $store->update($token, ['processed_rows' => $processed, 'status' => 'processing']);
+            });
 
             $store->markCompleted($token, basename($path), $rows);
 
@@ -54,6 +65,9 @@ class ExportComplaints extends Command
             $this->error('Export failed: ' . $e->getMessage());
 
             return self::FAILURE;
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
         }
     }
 }

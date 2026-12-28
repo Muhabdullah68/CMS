@@ -5,13 +5,23 @@ namespace App\Services\Complaints;
 use App\Models\Complaint;
 use App\Services\Export\XlsxExporter;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Builds complaint export files from the same filtered query the on-screen
  * list and dashboard cards use.
+ *
+ * Lookup tables (houses, cities, sectors, categories, titles, employees,
+ * designations, logs) are small and are read once per export into keyed
+ * arrays. The complaints table itself is streamed in chunks with lazyById(),
+ * so memory stays flat and a multi-year export completes quickly without
+ * hydrating eight Eloquent relations for every single row.
  */
 class ComplaintExportService
 {
+    /** @var array<string, mixed>|null */
+    private ?array $lookups = null;
+
     public function __construct(
         private ComplaintFilterService $filters,
         private XlsxExporter $xlsx
@@ -67,21 +77,13 @@ class ComplaintExportService
      */
     public function rows(array $filters, $user): \Generator
     {
+        $lookups = $this->lookups();
         $query = $this->query($filters, $user)
-            ->with([
-                'house',
-                'category',
-                'subCategory',
-                'complaintTitle',
-                'city.cme',
-                'sector.cme',
-                'assignedEmployee.designation',
-                'logs.actionBy',
-            ])
+            ->select('complaints.*')
             ->reorder();
 
-        foreach ($query->lazyById(500, 'complaints.id', 'id') as $complaint) {
-            yield $this->mapRow($complaint);
+        foreach ($query->lazyById(1000, 'complaints.id', 'id') as $complaint) {
+            yield $this->mapRow($complaint, $lookups);
         }
     }
 
@@ -97,13 +99,14 @@ class ComplaintExportService
         );
     }
 
-    public function writeXlsxToFile(array $filters, $user, string $path): int
+    public function writeXlsxToFile(array $filters, $user, string $path, ?callable $onProgress = null): int
     {
         return $this->xlsx->writeToFile(
             $path,
             $this->headers(),
             $this->rows($filters, $user),
-            'Complaints'
+            'Complaints',
+            $onProgress
         );
     }
 
@@ -116,20 +119,24 @@ class ComplaintExportService
     public function pdfRows(array $filters, $user): array
     {
         $rows = [];
-
+        $lookups = $this->lookups();
         $query = $this->query($filters, $user)
-            ->with(['house', 'category', 'subCategory', 'complaintTitle', 'city.cme', 'sector.cme'])
+            ->select('complaints.*')
             ->reorder();
 
-        foreach ($query->lazyById(500, 'complaints.id', 'id') as $complaint) {
+        foreach ($query->lazyById(1000, 'complaints.id', 'id') as $complaint) {
+            $house = $lookups['houses'][$complaint->house_id] ?? null;
+            $category = $lookups['categories'][$complaint->category_id] ?? null;
+            $subCategory = $lookups['subCategories'][$complaint->sub_category_id] ?? null;
+
             $rows[] = [
                 'id' => (int) $complaint->id,
                 'cmp_id' => 'CMP-' . str_pad((string) ($complaint->complaint_id ?? $complaint->id), 4, '0', STR_PAD_LEFT),
                 'created_at' => $this->formatDate($complaint->created_at),
-                'house_no' => $complaint->house->house_no ?? 'N/A',
-                'category' => $complaint->getCategoryDisplayAttribute() ?? 'N/A',
-                'sub_category' => $complaint->subCategory->name ?? '-',
-                'type' => $complaint->getTitleDisplayAttribute(),
+                'house_no' => $house->house_no ?? 'N/A',
+                'category' => $category->name ?? ($complaint->category_id ? 'Unknown Category' : 'Uncategorized'),
+                'sub_category' => $subCategory->name ?? '-',
+                'type' => $this->titleDisplay($complaint, $lookups),
                 'priority' => $this->formatPriority($complaint->priority),
                 'description' => $complaint->description ?: 'N/A',
             ];
@@ -139,67 +146,127 @@ class ComplaintExportService
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    private function lookups(): array
+    {
+        if ($this->lookups !== null) {
+            return $this->lookups;
+        }
+
+        $logs = DB::table('complaint_logs')->orderBy('id')->get()->groupBy('complaint_id');
+
+        return $this->lookups = [
+            'houses' => DB::table('houses')->get()->keyBy('id'),
+            'cities' => DB::table('cities')->get()->keyBy('id'),
+            'sectors' => DB::table('sectors')->get()->keyBy('id'),
+            'cmes' => DB::table('cmes')->get()->keyBy('id'),
+            'categories' => DB::table('complaint_categories')->get()->keyBy('id'),
+            'subCategories' => DB::table('sub_categories')->get()->keyBy('id'),
+            'titles' => DB::table('complaint_titles')->get()->keyBy('id'),
+            'employees' => DB::table('employees')->get()->keyBy('id'),
+            'designations' => DB::table('designations')->get()->keyBy('id'),
+            'logs' => $logs,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $lookups
      * @return array<int, mixed>
      */
-    private function mapRow(Complaint $complaint): array
+    private function mapRow(Complaint $complaint, array $lookups): array
     {
+        $employees = $lookups['employees'];
+        $logs = $lookups['logs'][$complaint->id] ?? collect();
+
         $registeredBy = 'Staff';
-        $createdLog = $complaint->logs ? $complaint->logs->where('action', 'created')->first() : null;
+        $createdLog = $logs->firstWhere('action', 'created');
         if ($createdLog) {
-            if (str_contains((string) $createdLog->remarks, 'created by ')) {
-                $registeredBy = trim(str_replace('Complaint created by ', '', (string) $createdLog->remarks));
-            } elseif (str_contains((string) $createdLog->remarks, 'registered via App by ')) {
-                $registeredBy = trim(str_replace('Complaint registered via App by ', '', (string) $createdLog->remarks));
+            $remarks = (string) ($createdLog->remarks ?? '');
+            if (str_contains($remarks, 'created by ')) {
+                $registeredBy = trim(str_replace('Complaint created by ', '', $remarks));
+            } elseif (str_contains($remarks, 'registered via App by ')) {
+                $registeredBy = trim(str_replace('Complaint registered via App by ', '', $remarks));
             } else {
-                $registeredBy = $createdLog->actionBy->name ?? 'Staff';
+                $registeredBy = $employees[$createdLog->action_by]->name ?? 'Staff';
             }
         }
 
         $statusChangedBy = '-';
-        $statusLog = $complaint->logs ? $complaint->logs->whereIn('action', ['status_changed', 'resolved', 'closed'])->last() : null;
+        $statusLog = $logs->whereIn('action', ['status_changed', 'resolved', 'closed'])->last();
         if ($statusLog) {
-            if (str_contains((string) $statusLog->remarks, ' by ')) {
-                $parts = explode(' by ', (string) $statusLog->remarks);
+            $remarks = (string) ($statusLog->remarks ?? '');
+            if (str_contains($remarks, ' by ')) {
+                $parts = explode(' by ', $remarks);
                 $afterBy = end($parts);
                 $cleanParts = explode('. Remarks:', $afterBy);
                 $statusChangedBy = trim($cleanParts[0]);
             } else {
-                $statusChangedBy = $statusLog->actionBy->name ?? $statusLog->actionBy->username ?? 'Staff';
+                $actionBy = $employees[$statusLog->action_by] ?? null;
+                $statusChangedBy = $actionBy->name ?? $actionBy->username ?? 'Staff';
             }
         }
 
-        $empName = $complaint->assignedEmployee?->name ?? 'Unassigned';
-        if ($complaint->assignedEmployee && $complaint->assignedEmployee->designation) {
-            $designationName = $complaint->assignedEmployee->designation->name ?? $complaint->assignedEmployee->designation;
+        $empName = 'Unassigned';
+        $assigned = $employees[$complaint->assigned_employee_id] ?? null;
+        if ($assigned) {
+            $empName = $assigned->name ?? 'Unassigned';
+            $designation = $lookups['designations'][$assigned->designation_id] ?? null;
+            $designationName = $designation->name ?? null;
             if ($designationName && $designationName !== 'N/A') {
                 $empName .= " ({$designationName})";
             }
         }
 
-        $cmesName = $complaint->city?->cme?->name ?? $complaint->sector?->cme?->name ?? 'N/A';
+        $city = $lookups['cities'][$complaint->city_id] ?? null;
+        $sector = $lookups['sectors'][$complaint->sector_id] ?? null;
+        $cmesName = $lookups['cmes'][$city->cme_id ?? null]->name
+            ?? $lookups['cmes'][$sector->cme_id ?? null]->name
+            ?? 'N/A';
+
+        $house = $lookups['houses'][$complaint->house_id] ?? null;
+        $category = $lookups['categories'][$complaint->category_id] ?? null;
 
         return [
             'CMP-' . str_pad((string) ($complaint->complaint_id ?? $complaint->id), 4, '0', STR_PAD_LEFT),
             $this->formatDate($complaint->created_at),
-            $complaint->source_label,
+            $complaint->created_via === 'app' ? 'Mobile App' : 'Web',
             $cmesName,
-            $complaint->city->name ?? 'N/A',
-            $complaint->sector->name ?? 'N/A',
-            $complaint->house->house_no ?? 'N/A',
-            $complaint->house->name ?? 'N/A',
-            (string) ($complaint->house->phone ?? 'N/A'),
-            $complaint->house->address ?? 'N/A',
-            $complaint->getCategoryDisplayAttribute() ?? 'N/A',
-            $complaint->subCategory->name ?? '-',
-            $complaint->complaintTitle->title ?? $complaint->title ?? 'N/A',
+            $city->name ?? 'N/A',
+            $sector->name ?? 'N/A',
+            $house->house_no ?? 'N/A',
+            $house->name ?? 'N/A',
+            (string) ($house->phone ?? 'N/A'),
+            $house->address ?? 'N/A',
+            $category->name ?? ($complaint->category_id ? 'Unknown Category' : 'Uncategorized'),
+            $lookups['subCategories'][$complaint->sub_category_id]->name ?? '-',
+            $this->titleDisplay($complaint, $lookups),
             $this->formatPriority($complaint->priority),
             $registeredBy,
-            $complaint->status_display,
+            Complaint::labelForKey((string) $complaint->status),
             $statusChangedBy,
             $empName,
             $this->formatDate($complaint->closed_at),
             $complaint->description ?: 'N/A',
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $lookups
+     */
+    private function titleDisplay(Complaint $complaint, array $lookups): string
+    {
+        $raw = $complaint->title;
+        if (!empty($raw) && strtolower(trim((string) $raw)) !== 'other') {
+            return (string) $raw;
+        }
+
+        $relTitle = $lookups['titles'][$complaint->complaint_title_id]->title ?? null;
+        if (!empty($relTitle) && strtolower(trim((string) $relTitle)) !== 'other') {
+            return (string) $relTitle;
+        }
+
+        return !empty($raw) ? (string) $raw : 'N/A';
     }
 
     private function formatDate($value): string

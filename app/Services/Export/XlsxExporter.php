@@ -45,7 +45,7 @@ class XlsxExporter
      * @param  array<int, string>  $headers
      * @param  iterable<int, array<int, mixed>>  $rows
      */
-    public function writeToFile(string $path, array $headers, iterable $rows, ?string $sheetName = null): int
+    public function writeToFile(string $path, array $headers, iterable $rows, ?string $sheetName = null, ?callable $onProgress = null): int
     {
         $directory = dirname($path);
         if (!is_dir($directory)) {
@@ -62,6 +62,9 @@ class XlsxExporter
         foreach ($rows as $row) {
             $writer->addRow(Row::fromValues($this->normalizeRow($row)));
             $count++;
+            if ($onProgress !== null && ($count % 1000 === 0)) {
+                $onProgress($count);
+            }
         }
 
         $writer->close();

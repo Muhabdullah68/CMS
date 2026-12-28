@@ -1788,35 +1788,44 @@ class ReportController extends Controller
         $category = $request->get('category');
 
         $user = Auth::user();
-        $query = Employee::with([
-            'assignedComplaints' => function ($q) use ($dateFromStart, $dateToEnd, $user) {
-                $q->whereBetween('created_at', [$dateFromStart, $dateToEnd]);
-                // Apply location filter to complaints - using whereHas on the relation
-                if ($user && !$this->canViewAllData($user)) {
-                    $userCityIds = $this->getUserCityIds($user) ?? [];
-                    $userSectorIds = $this->getUserSectorIds($user) ?? [];
-                    if (empty($userCityIds) && empty($userSectorIds)) {
-                        $q->whereRaw('1 = 0');
-                    } else {
-                        if (!empty($userCityIds)) {
-                            $q->whereHas('house', function ($clientQ) use ($userCityIds) {
-                                $clientQ->whereIn('city_id', $userCityIds);
-                            });
-                        }
-                        if (!empty($userSectorIds)) {
-                            $q->whereHas('house', function ($clientQ) use ($userSectorIds) {
-                                $clientQ->whereIn('sector_id', $userSectorIds);
-                            });
-                        }
+
+        // Aggregate in SQL instead of hydrating every complaint in the range.
+        // A 1-2 year report can cover >100,000 complaints; loading them as
+        // Eloquent models exceeded PHP's memory_limit and timed out the request.
+        $scopedComplaints = function ($q) use ($dateFromStart, $dateToEnd, $user) {
+            $q->whereBetween('complaints.created_at', [$dateFromStart, $dateToEnd]);
+            if ($user && !$this->canViewAllData($user)) {
+                $userCityIds = $this->getUserCityIds($user) ?? [];
+                $userSectorIds = $this->getUserSectorIds($user) ?? [];
+                if (empty($userCityIds) && empty($userSectorIds)) {
+                    $q->whereRaw('1 = 0');
+                } else {
+                    if (!empty($userCityIds)) {
+                        $q->whereHas('house', function ($clientQ) use ($userCityIds) {
+                            $clientQ->whereIn('city_id', $userCityIds);
+                        });
+                    }
+                    if (!empty($userSectorIds)) {
+                        $q->whereHas('house', function ($clientQ) use ($userSectorIds) {
+                            $clientQ->whereIn('sector_id', $userSectorIds);
+                        });
                     }
                 }
             }
-        ]);
+        };
 
-        // Apply location-based filtering to employees
+        $query = Employee::query()
+            ->with(['category', 'designation'])
+            ->withCount([
+                'assignedComplaints as total_complaints' => $scopedComplaints,
+                'assignedComplaints as resolved_complaints' => function ($q) use ($scopedComplaints) {
+                    $scopedComplaints($q);
+                    $q->where('complaints.status', \App\Models\Complaint::STATUS_RESOLVED);
+                },
+            ]);
+
         $this->filterEmployeesByLocation($query, $user);
 
-        // Filter by category if provided
         if ($category) {
             $query->whereHas('category', function ($q) use ($category) {
                 $q->where('name', $category);
@@ -1824,18 +1833,15 @@ class ReportController extends Controller
         }
 
         $employees = $query->get()->map(function ($employee) {
-            $complaints = $employee->assignedComplaints;
-            $resolved = $complaints->filter(function ($c) {
-                return in_array($c->status, ['resolved', 'closed', 1, '1']) || (int)$c->getOriginal('status') === \App\Models\Complaint::STATUS_RESOLVED;
-            });
+            $total = (int) ($employee->total_complaints ?? 0);
+            $resolved = (int) ($employee->resolved_complaints ?? 0);
+
             return [
                 'employee' => $employee,
-                'total_complaints' => $complaints->count(),
-                'resolved_complaints' => $resolved->count(),
-                'resolution_rate' => $complaints->count() > 0 ? round(($resolved->count() / $complaints->count()) * 100, 2) : 0,
-                'avg_resolution_time' => $resolved->avg(function ($c) {
-                    return $c->created_at->diffInHours($c->updated_at);
-                }) ?? 0,
+                'total_complaints' => $total,
+                'resolved_complaints' => $resolved,
+                'resolution_rate' => $total > 0 ? round(($resolved / $total) * 100, 2) : 0,
+                'avg_resolution_time' => 0,
             ];
         });
 

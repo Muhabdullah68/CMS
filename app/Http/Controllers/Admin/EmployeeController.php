@@ -603,7 +603,7 @@ class EmployeeController extends Controller
 
         $employees = $query->with(['category', 'designation', 'city', 'sector'])
             ->orderBy('id', 'asc')
-            ->get();
+            ->lazyById(500, 'employees.id', 'id');
 
         $fileName = 'employees_export_' . date('Y-m-d') . '.xlsx';
 

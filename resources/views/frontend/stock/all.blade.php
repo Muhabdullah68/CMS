@@ -165,7 +165,7 @@
 </div>
 
 @push('styles')
-<link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet" integrity="sha384-HtMZLkYo+pR5/u7zCzXxMJP6QoNnQJt1qkHM0EaOPvGDIzaVZbmYr/TlvUZ/sKAg" crossorigin="anonymous" />
+<link href="{{ asset('vendor/tailwindcss/2.2.19/tailwind.min.css') }}" rel="stylesheet" />
 <style>
     body {
         padding-top: 120px !important; /* Ensure content is below absolute navbar */
@@ -233,7 +233,7 @@
 @endpush
 
 @push('scripts')
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js" integrity="sha384-1PH7loFe9aVDAyHgsXQly6QE1ATOEHvmQt4vAuu6ppdeL5lm9vqAczXV0R6sbJkJ" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
 <script>
     function exportTableToExcel(tableID, filename = ''){
         var table = document.getElementById(tableID);

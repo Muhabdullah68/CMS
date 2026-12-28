@@ -1247,7 +1247,7 @@ class ComplaintController extends Controller
 
             if ($total > $limit) {
                 return response()->json([
-                    'message' => "This selection contains {$total} complaints. PDF export is limited to {$limit} rows. Narrow the filters and try again.",
+                    'message' => "This selection contains {$total} complaints. PDF export is limited to {$limit} rows. Please use Export to Excel for the full dataset, or narrow the filters for PDF.",
                     'total' => $total,
                     'limit' => $limit,
                 ], 422);
@@ -1303,6 +1303,7 @@ class ComplaintController extends Controller
             'status' => $job['status'] ?? 'queued',
             'total' => $job['total'] ?? null,
             'rows' => $job['rows'] ?? null,
+            'processed_rows' => $job['processed_rows'] ?? null,
             'message' => $job['message'] ?? null,
         ];
 
@@ -1350,7 +1351,7 @@ class ComplaintController extends Controller
         $php = config('exports.complaints.php_cli_binary', '/usr/bin/php');
 
         $command = sprintf(
-            'nohup %s %s exports:complaints %s >> %s 2>&1 &',
+            'nohup nice -n 15 %s %s exports:complaints %s </dev/null >> %s 2>&1 &',
             escapeshellarg($php),
             escapeshellarg(base_path('artisan')),
             escapeshellarg($token),

@@ -589,7 +589,7 @@ class HouseController extends Controller
 
         $houses = $query->with(['city', 'sector'])
             ->orderBy('id', 'asc')
-            ->get();
+            ->lazyById(500, 'houses.id', 'id');
 
         $fileName = 'houses_export_' . date('Y-m-d') . '.xlsx';
 

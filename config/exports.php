@@ -8,7 +8,7 @@ return [
          * `exports:complaints` CLI worker so the web request stays well below
          * PHP-FPM's and Nginx's request timeouts.
          */
-        'sync_limit' => (int) env('COMPLAINT_EXPORT_SYNC_LIMIT', 20000),
+        'sync_limit' => (int) env('COMPLAINT_EXPORT_SYNC_LIMIT', 2000),
 
         /*
          * The in-browser PDF generator fetches rows as JSON. Keep its payload
