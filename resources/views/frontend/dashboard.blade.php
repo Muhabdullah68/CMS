@@ -700,8 +700,11 @@
                     $resolutionRate = (float) ($stats['resolution_rate'] ?? 0);
                     $rateColor = $resolutionRate >= 85 ? '#00DC00' : '#B80000';
                     $balancedCount = (int) ($stats['balanced_count'] ?? max((int) ($stats['total_complaints'] ?? 0) - (int) ($stats['addressed'] ?? 0), 0));
-                    // All 7 non-Address statuses in the canonical catalog must sum to Balance.
-                    $balancedSum = (int) ($stats['balanced_sum'] ?? 0);
+                    // §13 (D) frontend-only integrity check: the client's 6-status sum
+                    // excludes Unaddressed (status 0), but Total - Addressed contains it,
+                    // so the badge could never read "Balanced". Include Unaddressed here
+                    // only (the Balance card itself stays Total - Addressed).
+                    $balancedSum = (int) ($stats['balanced_sum'] ?? 0) + (int) ($stats['unaddressed'] ?? 0);
                     $isBalanced = $balancedSum === $balancedCount;
                 @endphp
                 <!-- 1. Total Complaints -->
@@ -712,7 +715,22 @@
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['total_complaints'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Total Complaints</span>
                 </div>
-                <!-- 2. Unassigned -->
+                <!-- 2. Addressed (right of Total) -->
+                <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
+                    data-status-key="resolved" data-title="Addressed Complaints" role="button"
+                    style="background: #00DC00; min-height: 120px; padding: 1rem 0.75rem;">
+                    <span id="stat-addressed" class="text-3xl mb-1 font-bold"
+                        style="line-height: 1.2; font-weight: 700;">{{ $stats['addressed'] ?? 0 }}</span>
+                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Addressed</span>
+                </div>
+                <!-- 3. Balance (below Total) = Total - Addressed -->
+                <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start"
+                    style="background: #FF0000; min-height: 120px; padding: 1rem 0.75rem;">
+                    <span id="stat-balanced-count" class="text-3xl mb-1 font-bold"
+                        style="line-height: 1.2; font-weight: 700;">{{ $balancedCount }}</span>
+                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Balance</span>
+                </div>
+                <!-- 4. Unassigned -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="unassigned" data-title="Unassigned Complaints" role="button"
                     style="background: #8B7E4B; min-height: 120px; padding: 1rem 0.75rem;">
@@ -720,29 +738,13 @@
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['unassigned'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Unassigned</span>
                 </div>
-                <!-- 3. In Progress -->
+                <!-- 5. In Progress -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
                     data-status-key="in_progress" data-title="In Progress Complaints" role="button"
                     style="background: #E06D06; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-in-progress" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['in_progress'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">In Progress</span>
-                </div>
-                <!-- 4. Assigned -->
-                <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
-                    data-status-key="assigned" data-title="Assigned Complaints" role="button"
-                    style="background: #16A34A; min-height: 120px; padding: 1rem 0.75rem;">
-                    <span id="stat-assigned" class="text-3xl mb-1 font-bold"
-                        style="line-height: 1.2; font-weight: 700;">{{ $stats['assigned'] ?? 0 }}</span>
-                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Assigned</span>
-                </div>
-                <!-- 5. Address (right of Total in original row order) -->
-                <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
-                    data-status-key="resolved" data-title="Address Complaints" role="button"
-                    style="background: #00DC00; min-height: 120px; padding: 1rem 0.75rem;">
-                    <span id="stat-addressed" class="text-3xl mb-1 font-bold"
-                        style="line-height: 1.2; font-weight: 700;">{{ $stats['addressed'] ?? 0 }}</span>
-                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Address</span>
                 </div>
                 <!-- 6. Maintenance Performa -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
@@ -752,13 +754,13 @@
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['maintenance_performa'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Maintenance Performa</span>
                 </div>
-                <!-- 7. Store NA -->
+                <!-- 7. Store N/A -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
-                    data-status-key="product_na" data-title="Store NA" role="button"
+                    data-status-key="product_na" data-title="Store N/A" role="button"
                     style="background: #CC0000; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-product" class="text-3xl mb-1 font-bold"
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['product'] ?? 0 }}</span>
-                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Store NA</span>
+                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Store N/A</span>
                 </div>
                 <!-- 8. Unauthorized -->
                 <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start cursor-pointer"
@@ -776,14 +778,7 @@
                         style="line-height: 1.2; font-weight: 700;">{{ $stats['door_lock'] ?? 0 }}</span>
                     <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Door Lock</span>
                 </div>
-                <!-- 10. Balance (summary metric = Total - Address) -->
-                <div class="stat-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start"
-                    style="background: #FF0000; min-height: 120px; padding: 1rem 0.75rem;">
-                    <span id="stat-balanced-count" class="text-3xl mb-1 font-bold"
-                        style="line-height: 1.2; font-weight: 700;">{{ $balancedCount }}</span>
-                    <span class="text-sm font-bold" style="line-height: 1.2; font-weight: 700;">Balance</span>
-                </div>
-                <!-- 11. Resolution Rate -->
+                <!-- 10. Resolution Rate -->
                 <div class="stat-resolution-card text-white rounded-xl text-center font-bold flex flex-col items-center justify-start"
                     style="background: {{ $rateColor }}; min-height: 120px; padding: 1rem 0.75rem;">
                     <span id="stat-resolution-rate" class="text-3xl mb-1 font-bold"
@@ -916,7 +911,7 @@
                                         Total</th>
                                     <th
                                         class="px-2 py-1 text-center text-xs font-bold text-gray-900 uppercase tracking-wider border-r border-gray-200">
-                                        Address</th>
+                                        Addressed</th>
                                 @endforeach
                             </tr>
                         </thead>
@@ -1062,7 +1057,7 @@
                                 <tr>
                                     <th class="px-4 py-1 text-left text-xs font-extrabold text-gray-900 uppercase tracking-wider border-r border-gray-200 sticky left-0 bg-gray-50 z-10">GE / AGE</th>
                                     <th class="px-2 py-1 text-center text-xs font-extrabold text-gray-900 uppercase tracking-wider border-r border-gray-200">Total</th>
-                                    <th class="px-2 py-1 text-center text-xs font-extrabold text-gray-900 uppercase tracking-wider border-r border-gray-200">Address</th>
+                                    <th class="px-2 py-1 text-center text-xs font-extrabold text-gray-900 uppercase tracking-wider border-r border-gray-200">Addressed</th>
                                     <th class="px-2 py-1 text-center text-xs font-extrabold text-gray-900 uppercase tracking-wider border-r border-gray-200">%</th>
                                     <th class="px-2 py-1 text-center text-xs font-extrabold text-gray-900 uppercase tracking-wider border-r border-gray-200">Threshold</th>
                                     <th class="px-2 py-1 text-center text-xs font-extrabold text-gray-900 uppercase tracking-wider border-r border-gray-200">Status</th>
@@ -1382,28 +1377,29 @@
 
 
         const statusBadgeColors = {
-            unassigned: '#8B7E4B',
-            in_progress: '#E06D06',
-            assigned: '#16A34A',
-            resolved: '#00DC00',
-            maintenance_performa: '#A32C11',
-            work_performa: '#A32C11',
-            maint_performa: '#A32C11',
-            product_na: '#CC0000',
-            un_authorized: '#7030A0',
-            door_lock: '#262626',
+            unaddressed: '#f59e0b',            // Amber for unaddressed
+            unassigned: '#334155',             // Slate for unassigned
+            assigned: '#ec5454',
+            in_progress: '#ec5454',
+            resolved: '#64748b',
+            maintenance_performa: '#7c3aed',   // Combined Work + Maint Performa
+            work_performa: '#7c3aed',
+            maint_performa: '#eab308',
+            product_na: '#f97316',
+            un_authorized: '#ec4899',
+            door_lock: '#000000',
         };
 
-        // Exact client status wording (canonical 8-status order).
+        // Short labels to match the dashboard status cards
         const statusLabelOverrides = {
+            unaddressed: 'Unaddressed',
             unassigned: 'Unassigned',
-            in_progress: 'In Progress',
-            assigned: 'Assigned',
-            resolved: 'Address',
+            assigned: 'In Progress',
             maintenance_performa: 'Maintenance Performa',
             work_performa: 'Maintenance Performa',
             maint_performa: 'Maintenance Performa',
-            product_na: 'Store NA',
+            product_na: 'Store N/A',
+            in_progress: 'In Progress',
             un_authorized: 'Unauthorized',
             door_lock: 'Door Lock',
         };
@@ -1730,7 +1726,7 @@
                     borderRadius: 4,
                     borderSkipped: false,
                 }, {
-                    label: 'Address Complaints',
+                    label: 'Addressed Complaints',
                     data: resolvedVsEdData,
                     backgroundColor: '#22c55e', // Green
                     borderRadius: 4,
@@ -1842,7 +1838,7 @@
                         pointBorderWidth: 2,
                     },
                     {
-                        label: 'Address Complaints',
+                        label: 'Complaints Addressed',
                         data: monthlyComplaintsResolved,
                         borderColor: '#22c55e',
                         backgroundColor: 'rgba(34, 197, 94, 0.1)',
@@ -2051,7 +2047,7 @@
                         borderSkipped: false
                     },
                     {
-                        label: 'Address Complaints',
+                        label: 'Addressed Complaints',
                         data: cmeResolvedData,
                         backgroundColor: thresholdColors(cmeStatus),
                         borderRadius: 4,
@@ -2205,7 +2201,7 @@
                         borderSkipped: false
                     },
                     {
-                        label: 'Address Complaints',
+                        label: 'Addressed Complaints',
                         data: geResolvedData,
                         backgroundColor: thresholdColors(geStatus),
                         borderRadius: 4,
@@ -2360,7 +2356,7 @@
                         order: 2 // Draw first (behind)
                     },
                     {
-                        label: 'Address Complaints',
+                        label: 'Addressed Complaints',
                         data: empResolvedData,
                         backgroundColor: '#22c55e', // Green (Foreground)
                         borderRadius: 4,
@@ -2479,7 +2475,7 @@
                         order: 2 // Draw first (behind)
                     },
                     {
-                        label: 'Address Complaints',
+                        label: 'Addressed Complaints',
                         data: empLeastResolvedData,
                         backgroundColor: '#8b5cf6', // Purple (different from main employee chart)
                         borderRadius: 4,
@@ -2579,20 +2575,17 @@
 
         // Complaints by Status Chart (Donut Chart) - Using same colors as admin side
         const statusMap = {
-            'unassigned': { label: 'Unassigned', color: '#8B7E4B' },
-            'in_progress': { label: 'In Progress', color: '#E06D06' },
-            'assigned': { label: 'Assigned', color: '#16A34A' },
-            'resolved': { label: 'Address', color: '#00DC00' },
-            'maintenance_performa': { label: 'Maintenance Performa', color: '#A32C11' },
-            'product_na': { label: 'Store NA', color: '#CC0000' },
-            'un_authorized': { label: 'Unauthorized', color: '#7030A0' },
-            'door_lock': { label: 'Door Lock', color: '#262626' },
-            // Legacy aliases (defensive)
-            'new': { label: 'Unassigned', color: '#8B7E4B' },
-            'closed': { label: 'Address', color: '#00DC00' },
-            'work_performa': { label: 'Maintenance Performa', color: '#A32C11' },
-            'maint_performa': { label: 'Maintenance Performa', color: '#A32C11' },
-            'unaddressed': { label: 'In Progress', color: '#E06D06' },
+            'unaddressed': { label: 'Unaddressed', color: '#f59e0b' }, // Amber
+            'unassigned': { label: 'Unassigned', color: '#334155' }, // Slate
+            'in_progress': { label: 'In Progress', color: '#ec5454' }, // Red
+            'resolved': { label: 'Addressed', color: '#64748b' }, // Grey
+            'maintenance_performa': { label: 'Maintenance Performa', color: '#7c3aed' }, // Purple
+            'work_performa': { label: 'Maintenance Performa', color: '#7c3aed' }, // Purple (defensive)
+            'maint_performa': { label: 'Maintenance Performa', color: '#7c3aed' }, // Purple (defensive)
+            'assigned': { label: 'In Progress', color: '#ec5454' }, // Red (defensive)
+            'product_na': { label: 'Store N/A', color: '#f97316' }, // Orange
+            'un_authorized': { label: 'Unauthorized', color: '#ec4899' }, // Pink
+            'door_lock': { label: 'Door Lock', color: '#000000' } // Black
         };
 
         const STATUS_FALLBACK_COLOR = '#64748b';
@@ -2613,10 +2606,12 @@
             return STATUS_FALLBACK_COLOR;
         }
 
-        // Only legacy split performa aliases are hidden; Maintenance Performa is a canonical status.
+        // Statuses hidden from the circular "Complaints by Status" graph only.
+        // Work Performa (renamed to Maintenance Performa) must not appear here.
         const DONUT_HIDDEN_STATUSES = {
             work_performa: true,
-            maint_performa: true
+            maint_performa: true,
+            maintenance_performa: true
         };
 
         // One ordered source of truth so labels, values and colours can never desync.
@@ -3288,10 +3283,6 @@
                 const el = document.getElementById('stat-in-progress');
                 if (el) el.textContent = stats.in_progress;
             }
-            if (stats.assigned !== undefined) {
-                const el = document.getElementById('stat-assigned');
-                if (el) el.textContent = stats.assigned;
-            }
             const maintValue = (stats.maintenance_performa !== undefined)
                 ? stats.maintenance_performa
                 : ((Number(stats.work_performa) || 0) + (Number(stats.maint_performa) || 0));
@@ -3323,16 +3314,19 @@
                 }
             }
 
-            // Update Balanced Check badge: all 7 non-Address statuses must equal Balance.
-            const balancedSum = (stats.balanced_sum !== undefined) ? Number(stats.balanced_sum) : (
+            // Update Balanced Check badge (client rule + §13 D frontend-only fix):
+            // Base sum = Unassigned + In Progress + Maintenance Performa + Store N/A
+            // + Unauthorized + Door Lock. Add Unaddressed so the badge can match
+            // Balance count (Total - Addressed), which also contains status 0.
+            const balancedBase = (stats.balanced_sum !== undefined) ? Number(stats.balanced_sum) : (
                 (Number(stats.unassigned) || 0) +
                 (Number(stats.in_progress) || 0) +
-                (Number(stats.assigned) || 0) +
                 (Number(maintValue) || 0) +
                 (Number(stats.product) || 0) +
                 (Number(stats.un_authorized) || 0) +
                 (Number(stats.door_lock) || 0)
             );
+            const balancedSum = balancedBase + (Number(stats.unaddressed) || 0);
             const balancedCount = (stats.balanced_count !== undefined)
                 ? Number(stats.balanced_count)
                 : Math.max((Number(stats.total_complaints) || 0) - (Number(stats.addressed) || 0), 0);

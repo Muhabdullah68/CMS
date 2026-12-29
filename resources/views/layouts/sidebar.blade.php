@@ -21,14 +21,14 @@
     // Prevent errors from missing scripts and null element errors
     window.addEventListener('error', function(e) {
       if (e.filename && (e.filename.includes('share-modal.js') || e.filename.includes('share-modal'))) {
-        // 'share-modal.js error ignored');
+        console.warn('share-modal.js error ignored');
         e.preventDefault();
         e.stopPropagation();
         return true;
       }
       // Handle null element errors
       if (e.message && e.message.includes('Cannot read properties of null') && e.message.includes('addEventListener')) {
-        // 'Null element addEventListener error ignored:', e.message);
+        console.warn('Null element addEventListener error ignored:', e.message);
         e.preventDefault();
         e.stopPropagation();
         return true;
@@ -40,13 +40,13 @@
       const originalAddEventListener = Element.prototype.addEventListener;
       Element.prototype.addEventListener = function(type, listener, options) {
         if (this === null || this === undefined || !this.nodeType) {
-          // 'Attempted to add event listener to null/invalid element:', type);
+          console.warn('Attempted to add event listener to null/invalid element:', type);
           return;
         }
         try {
           return originalAddEventListener.call(this, type, listener, options);
         } catch (error) {
-          // 'Error adding event listener:', error.message);
+          console.warn('Error adding event listener:', error.message);
           return;
         }
       };
@@ -65,7 +65,7 @@
             }
           } catch (error) {
             if (error.message && (error.message.includes('share-modal') || error.message.includes('null') && error.message.includes('addEventListener'))) {
-              // 'setTimeout error ignored:', error.message);
+              console.warn('setTimeout error ignored:', error.message);
               return;
             }
             throw error;
@@ -417,7 +417,7 @@
                 showAutocomplete(data.results || []);
               })
               .catch(error => {
-                // 'Search error:', error);
+                console.error('Search error:', error);
                 hideAutocomplete();
               });
           }, 300);
@@ -777,7 +777,7 @@
       })
       .then(html => {
         if (html.trim().startsWith('{')) {
-          // 'Received JSON instead of HTML');
+          console.error('Received JSON instead of HTML');
           modalBody.innerHTML = '<div class="text-center py-5 text-danger">Error: Server returned JSON instead of HTML.</div>';
           return;
         }
@@ -879,7 +879,7 @@
                   const editCityModalEl = document.getElementById('editCityModal');
                   
                   if (!editCityModalEl) {
-                    // 'editCityModal not found in DOM');
+                    console.error('editCityModal not found in DOM');
                     return;
                   }
                   
@@ -954,7 +954,7 @@
                   const editDesignationModalEl = document.getElementById('editDesignationModal');
                   
                   if (!editDesignationModalEl) {
-                    // 'editDesignationModal not found in DOM');
+                    console.error('editDesignationModal not found in DOM');
                     return;
                   }
                   
@@ -1220,7 +1220,7 @@
                   const editDesignationModalEl = document.getElementById('editDesignationModal');
                   
                   if (!editDesignationModalEl) {
-                    // 'editDesignationModal not found');
+                    console.error('editDesignationModal not found');
                     return;
                   }
                   
@@ -2084,7 +2084,7 @@
                         }
                       })
                       .catch(error => {
-                        // 'Error reloading modal:', error);
+                        console.error('Error reloading modal:', error);
                         location.reload();
                       });
                     }
@@ -2094,7 +2094,7 @@
                   }
                 })
                 .catch(error => {
-                  // 'Error:', error);
+                  console.error('Error:', error);
                   alert('Error updating: ' + (error.message || 'Unknown error'));
                   if (submitBtn) {
                     submitBtn.disabled = false;
@@ -2176,12 +2176,12 @@
           }
           }, 200);
         } else {
-          // 'Could not find content in response');
+          console.error('Could not find content in response');
           modalBody.innerHTML = '<div class="text-center py-5 text-danger">Error: Could not load content. Please refresh and try again.</div>';
         }
       })
       .catch(error => {
-        // 'Error loading content:', error);
+        console.error('Error loading content:', error);
         modalBody.innerHTML = '<div class="text-center py-5 text-danger">Error loading content: ' + error.message + '. Please try again.</div>';
       });
       

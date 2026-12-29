@@ -3,20 +3,36 @@
   $rawStatus = $complaint->status ?? 'new';
   $complaintStatus = ($rawStatus == 'new') ? 'unassigned' : $rawStatus;
   
-  $catalog = \App\Models\Complaint::getStatusCatalog();
-  $statusLabels = array_map(static fn (array $e): string => $e['label'], $catalog);
-  $statusLabels['closed'] = 'Address';
-  $statusLabels['pending'] = 'Pending'; // Frontend specific fallback
-
+  $statusLabels = [
+    'unassigned' => 'Unassigned',
+    'assigned' => 'Assigned',
+    'in_progress' => 'In Progress',
+    'resolved' => 'Addressed',
+    'closed' => 'Closed',
+    'work_performa' => 'Maintenance Performa',
+    'maint_performa' => 'Maintenance Performa',
+    'product_na' => 'Store N/A',
+    'un_authorized' => 'Un-Authorized',
+    'door_lock' => 'Door Lock',
+    'pending' => 'Pending', // Frontend specific fallback
+  ];
+  
   $statusDisplay = $statusLabels[$complaintStatus] ?? ucfirst(str_replace('_', ' ', $complaintStatus));
 
-  $statusColors = array_map(
-    static fn (array $e): array => ['bg' => $e['color'], 'text' => '#ffffff', 'border' => $e['color']],
-    $catalog
-  );
-  $statusColors['closed'] = $statusColors['resolved'];
-  $statusColors['new'] = $statusColors['unassigned'];
-  $statusColors['pending'] = ['bg' => '#f59e0b', 'text' => '#000000', 'border' => '#f59e0b'];
+  $statusColors = [
+      'unassigned' => ['bg' => '#000000', 'text' => '#ffffff'],  // Black
+      'in_progress' => ['bg' => '#dc2626', 'text' => '#ffffff'],
+      'resolved' => ['bg' => '#64748b', 'text' => '#ffffff'],   // Slate/Grey
+      'closed' => ['bg' => '#64748b', 'text' => '#ffffff'],      // Slate/Grey
+      'work_performa' => ['bg' => '#60a5fa', 'text' => '#ffffff'],
+      'maint_performa' => ['bg' => '#eab308', 'text' => '#ffffff'],
+      'product_na' => ['bg' => '#f97316', 'text' => '#ffffff'],
+      'un_authorized' => ['bg' => '#ec4899', 'text' => '#ffffff'],
+      'door_lock' => ['bg' => '#854d0e', 'text' => '#ffffff'],
+      'assigned' => ['bg' => '#16a34a', 'text' => '#ffffff'],    // Green
+      'new' => ['bg' => '#000000', 'text' => '#ffffff'],         // Black
+      'pending' => ['bg' => '#f59e0b', 'text' => '#000000'],     // Orange
+  ];
 
   $currentStatusColor = $statusColors[$complaintStatus] ?? $statusColors['unassigned'];
   
@@ -106,7 +122,7 @@
 
   /* Scoped color overrides for this card */
   .card-glass .text-muted {
-    color: #00DC00 !important;
+    color: #64748b !important;
   }
   
   /* Aggressive Font Reductions */

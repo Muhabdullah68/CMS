@@ -94,6 +94,17 @@ class ApprovalController extends Controller
                     // Exclude "Addressed" (resolved) complaints when filtering by performa_type
                     $query->where('complaints.status', '!=', Complaint::STATUS_RESOLVED);
                 }
+                elseif ($statusValue === 'maintenance_performa') {
+                    $query->where(function ($q) {
+                        $q->whereIn('complaints.status', [Complaint::STATUS_WORK_PERFORMA, Complaint::STATUS_MAINT_PERFORMA])
+                            ->orWhere(function ($subQ) {
+                                $subQ->where('complaints.status', Complaint::STATUS_IN_PROGRESS)
+                                    ->whereHas('spareApprovals', function ($approvalQ) {
+                                        $approvalQ->whereIn('performa_type', ['work_performa', 'maint_performa']);
+                                    });
+                            });
+                    });
+                }
                 elseif ($statusValue === 'work_performa') {
                     $query->where(function ($q) {
                         $q->where('complaints.status', Complaint::STATUS_WORK_PERFORMA)
@@ -217,12 +228,22 @@ class ApprovalController extends Controller
             }
 
             // Define all possible status labels - show all these in dropdown
-            $statusLabels = Complaint::getStatuses();
+            $statusLabels = [
+                'unassigned' => 'Unassigned',
+                'assigned' => 'Assigned',
+                'in_progress' => 'In-Progress',
+                'resolved' => 'Addressed',
+                'work_performa' => 'Maintenance Performa',
+                'maint_performa' => 'Maint Performa',
+                'product_na' => 'Store N/A',
+                'un_authorized' => 'Un-Authorized',
+                'door_lock' => 'Door Lock',
+            ];
 
             // Define performa type labels
             $performaTypeLabels = [
-                'work_performa' => 'Maintenance Performa',
-                'maint_performa' => 'Maintenance Performa',
+                'work_performa' => 'Work Performa Required',
+                'maint_performa' => 'Maint Performa Required',
             ];
 
             // Build performa types collection - prefix with 'performa_' to distinguish from status values
@@ -230,8 +251,17 @@ class ApprovalController extends Controller
                 return ['performa_' . $type => $label];
             });
 
-            // Filter dropdown uses the exact 8 canonical complaint statuses.
-            $orderedStatusesForFilter = $statusLabels;
+            // Only the Total Complaints FILTER uses the exact 8 canonical statuses in order.
+            $orderedStatusesForFilter = [
+                'unassigned' => 'Unassigned',
+                'in_progress' => 'In Progress',
+                'assigned' => 'Assigned',
+                'resolved' => 'Address',
+                'maintenance_performa' => 'Maintenance Performa',
+                'product_na' => 'Store NA',
+                'un_authorized' => 'Unauthorized',
+                'door_lock' => 'Door Lock',
+            ];
 
             // Convert to collection and filter out any empty/null values (for filter)
             $statusesForFilter = collect($orderedStatusesForFilter)->filter(function ($label, $key) {
@@ -239,7 +269,19 @@ class ApprovalController extends Controller
             });
 
             // Build statuses collection for TABLE ROWS (excludes performa options)
-            $orderedStatusesForTable = $statusLabels;
+            $orderedStatusesForTable = [
+                'unassigned' => $statusLabels['unassigned'] ?? 'Unassigned',
+                'assigned' => $statusLabels['assigned'],
+                'in_progress' => $statusLabels['in_progress'],
+                'resolved' => $statusLabels['resolved'],
+            ];
+
+            // Add remaining statuses (excluding already added ones)
+            foreach ($statusLabels as $key => $label) {
+                if (!in_array($key, ['unassigned', 'assigned', 'in_progress', 'resolved'])) {
+                    $orderedStatusesForTable[$key] = $label;
+                }
+            }
 
             // Convert to collection and filter out any empty/null values (for table rows)
             $statuses = collect($orderedStatusesForTable)->filter(function ($label, $key) {
@@ -1334,8 +1376,8 @@ class ApprovalController extends Controller
         if ($currentEmployee && $statusChanged) {
             // Initialize log remarks with status change message
             $updaterName = auth()->user()->name ?? auth()->user()->username ?? 'Staff';
-            $statusDisplay = \App\Models\Complaint::labelForKey((string) $newStatusKey);
-            $oldStatusDisplay = \App\Models\Complaint::labelForKey((string) $oldStatus);
+            $statusDisplay = $newStatusKey === 'resolved' ? 'addressed' : $newStatusKey;
+            $oldStatusDisplay = $oldStatus === 'resolved' ? 'addressed' : $oldStatus;
             $logRemarks = "Status changed from {$oldStatusDisplay} to {$statusDisplay} by {$updaterName}";
 
             if ($remarks) {

@@ -585,15 +585,23 @@ class HomeController extends Controller
         $subCategories = \App\Models\SubCategory::with('category')->where('status', 1)->orderBy('name')->get();
 
         // Get all statuses from database (same as admin side)
-        $statuses = Complaint::getStatuses();
+        $statuses = [
+            'unaddressed' => 'Unaddressed',
+            'unassigned' => 'Unassigned',
+            'in_progress' => 'In Progress',
+            'resolved' => 'Addressed',
+            'maintenance_performa' => 'Maintenance Performa',
+            'product_na' => 'Store N/A',
+            'un_authorized' => 'Unauthorized',
+            'door_lock' => 'Door Lock',
+        ];
         $performaStatuses = [Complaint::STATUS_WORK_PERFORMA, Complaint::STATUS_MAINT_PERFORMA];
 
         // Calculate stats with filters in a single efficient query
         $now = now();
         $statsData = (clone $complaintsQuery)->selectRaw("
             COUNT(*) as total,
-            SUM(CASE WHEN complaints.status = 0 THEN 1 ELSE 0 END) as in_progress,
-            SUM(CASE WHEN complaints.status = 3 THEN 1 ELSE 0 END) as assigned,
+            SUM(CASE WHEN complaints.status = 0 THEN 1 ELSE 0 END) as unaddressed,
             SUM(CASE WHEN complaints.status = 2 THEN 1 ELSE 0 END) as new,
             SUM(CASE WHEN complaints.status = 2 THEN 1 ELSE 0 END) as unassigned,
             SUM(CASE WHEN complaints.status IN (0, 2, 3) THEN 1 ELSE 0 END) as pending,
@@ -625,6 +633,7 @@ class HomeController extends Controller
         $stats = [
             'total_complaints' => $statsData->total ?? 0,
             'new_complaints' => $statsData->new ?? 0,
+            'unaddressed' => $statsData->unaddressed ?? 0,
             'unassigned' => $statsData->unassigned ?? 0,
             'pending_complaints' => $statsData->pending ?? 0,
             'resolved_complaints' => $statsData->addressed ?? 0,
@@ -633,7 +642,7 @@ class HomeController extends Controller
             'complaints_this_month' => $statsData->this_month ?? 0,
             'complaints_last_month' => $statsData->last_month ?? 0,
             'in_progress' => $statsData->in_progress ?? 0,
-            'assigned' => $statsData->assigned ?? 0,
+            'assigned' => $statsData->in_progress ?? 0,
 
             'work_performa' => $statsData->work_performa ?? 0,
             'maint_performa' => $statsData->maint_performa ?? 0,
@@ -646,14 +655,14 @@ class HomeController extends Controller
 
         // Grouped query for status counts (Pie Chart) replaced by fast array allocation
         $statusCounts = array_filter([
-            'unassigned' => (int) ($stats['unassigned'] ?? 0),
-            'in_progress' => (int) ($stats['in_progress'] ?? 0),
-            'assigned' => (int) ($stats['assigned'] ?? 0),
-            'resolved' => (int) ($stats['addressed'] ?? 0),
-            'maintenance_performa' => (int) ($stats['maintenance_performa'] ?? 0),
-            'product_na' => (int) ($stats['product'] ?? 0),
-            'un_authorized' => (int) ($stats['un_authorized'] ?? 0),
-            'door_lock' => (int) ($stats['door_lock'] ?? 0),
+            'unaddressed' => (int) ($statsData->unaddressed ?? 0),
+            'unassigned' => (int) ($statsData->new ?? 0),
+            'in_progress' => (int) ($statsData->in_progress ?? 0),
+            'resolved' => (int) ($statsData->addressed ?? 0),
+            'maintenance_performa' => (int) ($statsData->maintenance_performa ?? 0),
+            'product_na' => (int) ($statsData->product_na ?? 0),
+            'un_authorized' => (int) ($statsData->un_authorized ?? 0),
+            'door_lock' => (int) ($statsData->door_lock ?? 0),
         ]);
 
         $complaintsByStatus = $statusCounts;
@@ -663,11 +672,10 @@ class HomeController extends Controller
         $resolvedComplaints = $stats['resolved_complaints'];
         $stats['resolution_rate'] = $totalComplaints > 0 ? round(($resolvedComplaints / $totalComplaints) * 100, 1) : 0.0;
 
-        // Balanced (client rule): all 7 non-Address statuses in the canonical
-        // catalog. Must equal Total - Address.
+        // Balanced (client rule): Unassigned + In Progress + Maintenance Performa
+        // + Store N/A + UnAuthorized + Door Lock. Must equal Total - Addressed.
         $stats['balanced_sum'] = (int) ($stats['unassigned'] ?? 0)
             + (int) ($stats['in_progress'] ?? 0)
-            + (int) ($stats['assigned'] ?? 0)
             + (int) ($stats['maintenance_performa'] ?? 0)
             + (int) ($stats['product'] ?? 0)
             + (int) ($stats['un_authorized'] ?? 0)
@@ -747,16 +755,28 @@ class HomeController extends Controller
         $statusKey = ($statusFilter === 'all' || !$statusFilter) ? null : $statusFilter;
 
         if ($statusKey) {
-            if ($statusKey === 'overdue') {
+            if ($statusKey === 'unaddressed') {
+                $complaintsBase->where('complaints.status', Complaint::STATUS_IN_PROGRESS);
+            } elseif ($statusKey === 'unassigned') {
+                $complaintsBase->where('complaints.status', Complaint::STATUS_UNASSIGNED);
+            } elseif ($statusKey === 'resolved') {
+                $complaintsBase->where('complaints.status', Complaint::STATUS_RESOLVED);
+            } elseif ($statusKey === 'overdue') {
                 $complaintsBase->overdue();
+            } elseif ($statusKey === 'in_progress' || $statusKey === 'assigned') {
+                $complaintsBase->where('complaints.status', Complaint::STATUS_ASSIGNED);
+            } elseif ($statusKey === 'maintenance_performa' || $statusKey === 'work_performa' || $statusKey === 'maint_performa') {
+                $complaintsBase->whereIn('complaints.status', [
+                    Complaint::STATUS_WORK_PERFORMA,
+                    Complaint::STATUS_MAINT_PERFORMA,
+                ]);
+            } elseif ($statusKey === 'product_na') {
+                $complaintsBase->where('complaints.status', Complaint::STATUS_PRODUCT_NA);
             } else {
-                $statusIds = Complaint::rawStatusIdsForKey((string) $statusKey);
-                if (!empty($statusIds)) {
-                    $complaintsBase->whereIn('complaints.status', $statusIds);
-                } else {
-                    // Legacy numeric status id fallback
-                    $complaintsBase->where('complaints.status', $statusKey);
-                }
+                // Convert string status key to integer ID for DB query
+                $keyMap = Complaint::getStatusKeyToIdMap();
+                $statusId = $keyMap[$statusKey] ?? $statusKey;
+                $complaintsBase->where('complaints.status', $statusId);
             }
         }
 
@@ -786,14 +806,14 @@ class HomeController extends Controller
             // Convert numeric status to string key for display
             $rawStatusId = (int) $complaint->status_id;
             $statusKey = $statusIdMap[$rawStatusId] ?? 'unassigned';
-            if ($statusKey === 'new') {
-                $statusKey = 'unassigned';
+            if ($rawStatusId === Complaint::STATUS_IN_PROGRESS) {
+                $statusKey = 'unaddressed';
             }
-            if (in_array($statusKey, ['work_performa', 'maint_performa'], true)) {
-                $statusKey = 'maintenance_performa';
-            }
+            if ($statusKey === 'new') $statusKey = 'unassigned';
 
-            $statusLabel = Complaint::labelForKey($statusKey);
+            $statusLabel = $statusKey === 'resolved'
+                ? 'Addressed'
+                : ucfirst(str_replace('_', ' ', $statusKey));
 
             $performaType = in_array((int)$complaint->status, $performaStatuses, true)
                 ? $statusKey

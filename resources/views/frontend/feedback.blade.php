@@ -508,8 +508,17 @@
                     <span class="complaint-id">#{{ $complaint->id }}</span>
                     @php
                         $statusKey = strtolower($complaint->status);
-                        $statusLabels = \App\Models\Complaint::getStatuses();
-                        $statusLabels['closed'] = 'Address';
+                        $statusLabels = [
+                            'new' => 'New',
+                            'assigned' => 'Assigned',
+                            'in_progress' => 'In Progress',
+                            'resolved' => 'Addressed',
+                            'closed' => 'Closed',
+                            'work_performa' => 'Maintenance Performa',
+                            'maint_performa' => 'Maint Performa',
+                            'product_na' => 'Store N/A',
+                            'un_authorized' => 'Un-Authorized',
+                        ];
                         $statusLabel = $statusLabels[$statusKey] ?? ucfirst(str_replace('_', ' ', $statusKey));
                     @endphp
                     <span class="status-badge status-{{ $statusKey }}">

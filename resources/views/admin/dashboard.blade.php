@@ -930,10 +930,10 @@
 </div>
 @endif
 
-<!-- STATISTICS CARDS (canonical 8-status DWEC palette) -->
+<!-- STATISTICS CARDS -->
 <div class="row mb-5 g-3 justify-content-center">
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('all')" style="cursor: pointer; background: #0000FF !important;">
+    <div class="stat-card" onclick="showComplaintsModal('all')" style="cursor: pointer; background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['total_complaints'] ?? 0 }}</div>
@@ -943,77 +943,103 @@
             Mobile App: {{ number_format((int) ($stats['source_app_complaints'] ?? 0)) }}
           </div>
         </div>
-        <div class="stat-icon"><i data-feather="alert-circle" class="feather-lg"></i></div>
+        <div class="stat-icon">
+          <i data-feather="alert-circle" class="feather-lg"></i>
+        </div>
       </div>
     </div>
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('unassigned')" style="cursor: pointer; background: #8B7E4B !important;">
+    <div class="stat-card" onclick="showComplaintsModal('unassigned')" style="cursor: pointer; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
-          <div class="stat-number">{{ $stats['unaddressed_complaints'] ?? 0 }}</div>
+          <div class="stat-number">{{ $stats['unaddressed_complaints'] ?? $stats['unaddressed'] ?? 0 }}</div>
           <div class="stat-label">Unassigned</div>
         </div>
-        <div class="stat-icon"><i data-feather="inbox" class="feather-lg"></i></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('in_progress')" style="cursor: pointer; background: #E06D06 !important;">
-      <div class="d-flex align-items-center justify-content-between">
-        <div class="flex-grow-1">
-          <div class="stat-number">{{ $stats['in_progress_complaints'] ?? 0 }}</div>
-          <div class="stat-label">In Progress</div>
+        <div class="stat-icon">
+          <i data-feather="inbox" class="feather-lg"></i>
         </div>
-        <div class="stat-icon"><i data-feather="clock" class="feather-lg"></i></div>
       </div>
     </div>
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('assigned')" style="cursor: pointer; background: #16A34A !important;">
+    <div class="stat-card" onclick="showComplaintsModal('assigned')" style="cursor: pointer; background: linear-gradient(135deg, #16a34a 0%, #15803d 100%) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['assigned_complaints'] ?? 0 }}</div>
           <div class="stat-label">Assigned</div>
         </div>
-        <div class="stat-icon"><i data-feather="user-check" class="feather-lg"></i></div>
+        <div class="stat-icon">
+          <i data-feather="user-check" class="feather-lg"></i>
+        </div>
       </div>
     </div>
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('resolved')" style="cursor: pointer; background: #00DC00 !important;">
+    <div class="stat-card" onclick="showComplaintsModal('in_progress')" style="cursor: pointer; background: linear-gradient(135deg, #dd4040ff 0%, #b13030 100%) !important;">
+      <div class="d-flex align-items-center justify-content-between">
+        <div class="flex-grow-1">
+          <div class="stat-number">{{ $stats['in_progress_complaints'] ?? 0 }}</div>
+          <div class="stat-label">In Progress</div>
+        </div>
+        <div class="stat-icon">
+          <i data-feather="clock" class="feather-lg"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-2 col-lg-2">
+    <div class="stat-card" onclick="showComplaintsModal('resolved')" style="cursor: pointer; background: linear-gradient(135deg, #475569 0%, #334155 100%) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['addressed_complaints'] ?? 0 }}</div>
-          <div class="stat-label">Address</div>
+          <div class="stat-label">Addressed</div>
         </div>
-        <div class="stat-icon"><i data-feather="check-circle" class="feather-lg"></i></div>
+        <div class="stat-icon">
+          <i data-feather="check-circle" class="feather-lg"></i>
+        </div>
       </div>
     </div>
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('maintenance_performa')" style="cursor: pointer; background: #A32C11 !important;">
+    <div class="stat-card" onclick="showComplaintsModal('maintenance_performa')" style="cursor: pointer; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['maintenance_performa'] ?? (($stats['work_performa'] ?? 0) + ($stats['maint_performa'] ?? 0)) }}</div>
           <div class="stat-label">Maintenance Performa</div>
         </div>
-        <div class="stat-icon"><i data-feather="tool" class="feather-lg"></i></div>
+        <div class="stat-icon">
+          <i data-feather="tool" class="feather-lg"></i>
+        </div>
       </div>
     </div>
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('product_na')" style="cursor: pointer; background: #CC0000 !important;">
+    <div class="stat-card" onclick="showComplaintsModal('un_authorized')" style="cursor: pointer; background: linear-gradient(135deg, #ec4899 0%, #db2777 100%) !important;">
+      <div class="d-flex align-items-center justify-content-between">
+        <div class="flex-grow-1">
+          <div class="stat-number">{{ $stats['un_authorized'] ?? 0 }}</div>
+          <div class="stat-label">Unauthorized</div>
+        </div>
+        <div class="stat-icon">
+          <i data-feather="x-octagon" class="feather-lg"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-2 col-lg-2">
+    <div class="stat-card" onclick="showComplaintsModal('product_na')" style="cursor: pointer; background: linear-gradient(135deg, #f97316 0%, #ea580c 100%) !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['product_na'] ?? 0 }}</div>
-          <div class="stat-label">Store NA</div>
+          <div class="stat-label">Store N/A</div>
         </div>
         <div class="stat-icon" style="display: flex !important; visibility: visible !important;">
           <i data-feather="box" class="feather-lg" style="display: block !important; visibility: visible !important; width: 24px !important; height: 24px !important;"></i>
@@ -1023,25 +1049,15 @@
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('un_authorized')" style="cursor: pointer; background: #7030A0 !important;">
-      <div class="d-flex align-items-center justify-content-between">
-        <div class="flex-grow-1">
-          <div class="stat-number">{{ $stats['un_authorized'] ?? 0 }}</div>
-          <div class="stat-label">Unauthorized</div>
-        </div>
-        <div class="stat-icon"><i data-feather="x-octagon" class="feather-lg"></i></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('door_lock')" style="cursor: pointer; background: #262626 !important;">
+    <div class="stat-card" onclick="showComplaintsModal('door_lock')" style="cursor: pointer; background: #000000 !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['door_lock'] ?? 0 }}</div>
           <div class="stat-label">Door Lock</div>
         </div>
-        <div class="stat-icon"><i data-feather="lock" class="feather-lg"></i></div>
+        <div class="stat-icon">
+          <i data-feather="lock" class="feather-lg"></i>
+        </div>
       </div>
     </div>
   </div>
@@ -1049,11 +1065,11 @@
 
 @php
   $resolutionRate = $stats['resolution_rate'] ?? 0;
-  $rateColor = $resolutionRate >= 85 ? '#00DC00' : '#B80000';
+  $rateColor = $resolutionRate >= 85 ? '#16a34a' : '#dc2626';
   $balancedSum = ($stats['addressed_complaints'] ?? 0)
     + ($stats['unaddressed_complaints'] ?? 0)
-    + ($stats['in_progress_complaints'] ?? 0)
     + ($stats['assigned_complaints'] ?? 0)
+    + ($stats['in_progress_complaints'] ?? 0)
     + ($stats['maintenance_performa'] ?? (($stats['work_performa'] ?? 0) + ($stats['maint_performa'] ?? 0)))
     + ($stats['product_na'] ?? 0)
     + ($stats['un_authorized'] ?? 0)
@@ -1066,7 +1082,7 @@
       <div class="d-flex align-items-center">
         <i data-feather="percent" class="me-2" style="width: 20px; height: 20px; color: {{ $rateColor }};"></i>
         <span class="text-white" style="font-weight: 600;">Resolution Rate</span>
-        <span class="text-muted ms-2" style="font-size: 0.8rem;">(Address / Total)</span>
+        <span class="text-muted ms-2" style="font-size: 0.8rem;">(Addressed / Total)</span>
         @if(!$isBalanced)
           <span class="badge bg-warning text-dark ms-3" title="Status buckets do not add up to the total">Status counts not balanced</span>
         @endif
@@ -1338,8 +1354,8 @@
                         <label class="form-label mb-1 text-light" style="font-size: 0.72rem; font-weight: 600;">Status</label>
                         <select id="modalStatusFilter" name="status" class="form-select form-select-sm" style="font-size: 0.78rem; height: 30px; min-width: 165px; background: #ffffff; color: #111827;">
                             <option value="">All Statuses</option>
-                            @foreach(\App\Models\Complaint::getStatusCatalog() as $statusKey => $statusInfo)
-                                <option value="{{ $statusKey }}">{{ $statusInfo['label'] }}</option>
+                            @foreach($complaintStatuses as $statusKey => $statusLabel)
+                                <option value="{{ $statusKey }}">{{ $statusLabel }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -1453,11 +1469,37 @@
               </td>
               <td>
                 @php
-                  $displayStatus = \App\Models\Complaint::canonicalStatusKey((string) $complaint->status);
-                  $fullStatusText = \App\Models\Complaint::labelForKey($displayStatus);
-                  $statusBg = \App\Models\Complaint::colorForKey($displayStatus);
+                  // Map 'new' status to 'assigned' for display
+                  $displayStatus = ($complaint->status === 'new') ? 'assigned' : $complaint->status;
+                  $fullStatusText = $complaint->getStatusDisplayAttribute();
+                  $shortStatusText = $fullStatusText;
+                  $hoverText = $fullStatusText;                  // Set short text and hover text for specific statuses
                 @endphp
-                <span class="status-badge status-{{ $displayStatus }}" style="background-color: {{ $statusBg }} !important; color: #ffffff !important; border-color: {{ $statusBg }} !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
+                  @if($displayStatus === 'resolved')
+                   <span class="status-badge status-{{ $displayStatus }}" style="background-color: #64748b !important; color: #ffffff !important; border-color: #475569 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">Addressed</span>
+                  @elseif($displayStatus === 'in_progress')
+                   <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec5454 !important; color: #ffffff !important; border-color: #b13030 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">In Progress</span>
+                @elseif($displayStatus === 'assigned')
+                  @if($fullStatusText === 'Unassigned')
+                    <span class="status-badge status-{{ $displayStatus }}" style="background-color: #000000 !important; color: #ffffff !important; border-color: #000000 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">Unassigned</span>
+                  @else
+                    <span class="status-badge status-{{ $displayStatus }}" style="background-color: #16a34a !important; color: #ffffff !important; border-color: #15803d !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
+                  @endif
+                @elseif($displayStatus === 'unassigned')
+                   <span class="status-badge status-unassigned" style="background-color: #000000 !important; color: #ffffff !important; border-color: #000000 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">Unassigned</span>
+                @elseif($displayStatus === 'work_performa')
+                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec5454 !important; color: #ffffff !important; border-color: #b13030 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
+                @elseif($displayStatus === 'maint_performa')
+                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec5454 !important; color: #ffffff !important; border-color: #b13030 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
+                @elseif($displayStatus === 'un_authorized')
+                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec4899 !important; color: #ffffff !important; border-color: #db2777 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
+                @elseif($displayStatus === 'product_na')
+                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec5454 !important; color: #ffffff !important; border-color: #b13030 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
+                @elseif($displayStatus === 'door_lock')
+                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #000000 !important; color: #ffffff !important; border-color: #333333 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">Door Lock</span>
+                @else
+                  <span class="status-badge status-{{ $displayStatus }}" style="color: #ffffff !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
+                @endif
               </td>
               <td>
                 @if(strtolower($complaint->priority ?? 'normal') === 'emergency')
@@ -1634,16 +1676,35 @@
     // Complaints by Status Chart
   @php
     // Status colors mapping (same as in approvals view)
-    $catalog = \App\Models\Complaint::getStatusCatalog();
-    $statusColorMap = array_map(static fn (array $e): string => $e['color'], $catalog);
+    $statusColorMap = [
+      'unassigned' => '#f59e0b', // Orange
+      'assigned' => '#16a34a', // Green
+      'in_progress' => '#ec5454', // Red-ish
+      'resolved' => '#64748b', // Grey
+      'maintenance_performa' => '#60a5fa', // Light Blue
+      'product_na' => '#f97316', // Orange
+      'un_authorized' => '#ec4899', // Pink
+      'door_lock' => '#000000', // Black
+    ];
 
-    // All possible statuses (in exact client display order).
-    $allPossibleStatuses = array_keys($catalog);
+    // All possible statuses (in display order). The two performa statuses are
+    // combined into one "Maintenance Performa" slice.
+    $allPossibleStatuses = [
+      'unassigned',
+      'assigned',
+      'in_progress',
+      'resolved',
+      'maintenance_performa',
+      'product_na',
+      'un_authorized',
+      'door_lock',
+    ];
 
     // Ensure we preserve the order of statuses and include all possible statuses
     $statusKeys = isset($complaintsByStatus) ? array_keys($complaintsByStatus) : [];
     $statusData = isset($complaintsByStatus) ? array_values($complaintsByStatus) : [0, 0, 0, 0, 0];
 
+    // Merge with all possible statuses to ensure all are included (even with 0 count)
     $mergedStatusData = [];
     $mergedStatusKeys = [];
     foreach ($allPossibleStatuses as $status) {
@@ -1651,18 +1712,35 @@
       $mergedStatusData[] = isset($complaintsByStatus[$status]) ? $complaintsByStatus[$status] : 0;
     }
 
+    // Use merged data if we have complaintsByStatus, otherwise use original
     if (isset($complaintsByStatus) && !empty($complaintsByStatus)) {
       $statusKeys = $mergedStatusKeys;
       $statusData = $mergedStatusData;
     }
 
-    $statusLabels = isset($complaintsByStatus)
-      ? array_map(static fn (string $status): string => \App\Models\Complaint::labelForKey($status), $statusKeys)
-      : array_values(array_map(static fn (array $e): string => $e['label'], $catalog));
+    $statusLabels = isset($complaintsByStatus) ? array_map(function($status) {
+      $label = ucfirst(str_replace('_', ' ', $status));
+      // Handle special cases
+      if ($label === 'Resolved') {
+        return 'Addressed';
+      } elseif ($status === 'unassigned') {
+        return 'Unassigned';
+      } elseif ($status === 'maintenance_performa' || $status === 'work_performa' || $status === 'maint_performa') {
+        return 'Maintenance Performa';
+      } elseif ($status === 'product_na') {
+        return 'Store N/A';
+      } elseif ($status === 'un_authorized') {
+        return 'Un-Authorized';
+      } elseif ($status === 'in_progress') {
+        return 'In Progress';
+      }
+      return $label;
+    }, $statusKeys) : ['Unassigned', 'Assigned', 'In Progress', 'Addressed'];
 
-    $statusColors = isset($complaintsByStatus)
-      ? array_map(static fn (string $status): string => \App\Models\Complaint::colorForKey($status), $statusKeys)
-      : array_values($statusColorMap);
+    // Map colors based on status keys - ensure same order as data
+    $statusColors = isset($complaintsByStatus) ? array_map(function($status) use ($statusColorMap) {
+      return $statusColorMap[$status] ?? '#64748b'; // Default gray if status not found
+    }, $statusKeys) : ['#3b82f6', '#f59e0b', '#a855f7', '#22c55e', '#6b7280'];
   @endphp
     var statusDataArray = @json($statusData);
     var statusLabelsArray = @json($statusLabels);

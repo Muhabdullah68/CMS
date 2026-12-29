@@ -44,16 +44,30 @@
       $rawStatus = $statusIdMap[(int)$rawStatus];
     }
     $complaintStatus = ($rawStatus == 'new') ? 'unassigned' : $rawStatus;
-    $catalog = \App\Models\Complaint::getStatusCatalog();
-    $statusLabels = array_map(static fn (array $e): string => $e['label'], $catalog);
-    $statusLabels['closed'] = 'Address';
-
+    $statusLabels = [
+      'unassigned' => 'Unassigned',
+      'assigned' => 'Assigned',
+      'in_progress' => 'In Progress',
+      'resolved' => 'Addressed',
+      'closed' => 'Closed',
+      'work_performa' => 'Maintenance Performa',
+      'maint_performa' => 'Maintenance Performa',
+      'product_na' => 'Store N/A',
+      'un_authorized' => 'Un-Authorized',
+      'door_lock' => 'Door Lock',
+    ];
     $statusDisplay = $statusLabels[$complaintStatus] ?? ucfirst(str_replace('_', ' ', $complaintStatus));
-    $statusColors = array_map(
-      static fn (array $e): array => ['bg' => $e['color'], 'text' => '#ffffff', 'border' => $e['color']],
-      $catalog
-    );
-
+    $statusColors = [
+      'unassigned' => ['bg' => '#000000', 'text' => '#ffffff', 'border' => '#000000'],
+      'in_progress' => ['bg' => '#dc2626', 'text' => '#ffffff', 'border' => '#b91c1c'],
+      'resolved' => ['bg' => '#64748b', 'text' => '#ffffff', 'border' => '#475569'], // Grey (swapped from green)
+      'work_performa' => ['bg' => '#60a5fa', 'text' => '#ffffff', 'border' => '#3b82f6'],
+      'maint_performa' => ['bg' => '#eab308', 'text' => '#ffffff', 'border' => '#ca8a04'],
+      'product_na' => ['bg' => '#f97316', 'text' => '#ffffff', 'border' => '#c2410c'],
+      'un_authorized' => ['bg' => '#ec4899', 'text' => '#ffffff', 'border' => '#db2777'],
+      'door_lock' => ['bg' => '#000000', 'text' => '#ffffff', 'border' => '#000000'],
+      'assigned' => ['bg' => '#16a34a', 'text' => '#ffffff', 'border' => '#15803d'], // Green (swapped from grey)
+    ];
     $currentStatusColor = $statusColors[$complaintStatus] ?? $statusColors['assigned'];
   }
 @endphp

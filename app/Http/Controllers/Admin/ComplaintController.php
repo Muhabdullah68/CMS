@@ -184,7 +184,7 @@ class ComplaintController extends Controller
             }
 
             $assignedEmpId = $request->assigned_employee_id ?: null;
-            $complaintStatus = Complaint::STATUS_UNASSIGNED;
+            $complaintStatus = $assignedEmpId ? Complaint::STATUS_IN_PROGRESS : Complaint::STATUS_UNASSIGNED;
 
             $complaint = Complaint::create([
                 'complaint_title_id' => $complaintTitleId,
@@ -318,7 +318,7 @@ class ComplaintController extends Controller
                 }
 
                 $assignedEmpId = $entry['assigned_employee_id'] ?? null ?: null;
-                $complaintStatus = Complaint::STATUS_UNASSIGNED;
+                $complaintStatus = $assignedEmpId ? Complaint::STATUS_IN_PROGRESS : Complaint::STATUS_UNASSIGNED;
 
                 $complaint = Complaint::create([
                     'complaint_title_id' => $complaintTitleId,
@@ -582,8 +582,8 @@ class ComplaintController extends Controller
 
         $statusNotified = false;
         if ($statusChanged && ! $statusOnlyFromAssignment) {
-            $statusDisplay = \App\Models\Complaint::labelForKey((string) $newStatusKey);
-            $oldStatusDisplay = \App\Models\Complaint::labelForKey((string) $oldStatus);
+            $statusDisplay = $newStatusKey === 'resolved' ? 'addressed' : $newStatusKey;
+            $oldStatusDisplay = $oldStatus === 'resolved' ? 'addressed' : $oldStatus;
             $currentEmployee = Employee::first();
             if ($currentEmployee) {
                 $updaterName = auth()->user()->name ?? auth()->user()->username ?? 'Staff';
@@ -757,7 +757,7 @@ class ComplaintController extends Controller
     public function updateStatus(Request $request, Complaint $complaint)
     {
         $validator = Validator::make($request->all(), [
-            'status' => 'required|in:unassigned,new,in_progress,assigned,resolved,maintenance_performa,work_performa,maint_performa,product_na,un_authorized,door_lock',
+            'status' => 'required|in:new,assigned,in_progress,resolved,work_performa,maint_performa,product_na,un_authorized,door_lock',
             'notes' => 'nullable|string',
             'remarks' => 'nullable|string',
         ]);
@@ -827,8 +827,8 @@ class ComplaintController extends Controller
         if ($currentEmployee && $statusChanged) {
             $updaterName = auth()->user()->name ?? auth()->user()->username ?? 'Staff';
             // Initialize log remarks with status change message
-            $statusDisplay = \App\Models\Complaint::labelForKey((string) $newStatusKey);
-            $oldStatusDisplay = \App\Models\Complaint::labelForKey((string) $oldStatus);
+            $statusDisplay = $newStatusKey === 'resolved' ? 'addressed' : $newStatusKey;
+            $oldStatusDisplay = $oldStatus === 'resolved' ? 'addressed' : $oldStatus;
             $logRemarks = "Status changed from {$oldStatusDisplay} to {$statusDisplay} by {$updaterName}";
 
             if ($remarks) {
@@ -1043,7 +1043,7 @@ class ComplaintController extends Controller
 
             case 'change_status':
                 $validator = Validator::make($request->all(), [
-                    'status' => 'required|in:unassigned,new,in_progress,assigned,resolved,maintenance_performa,work_performa,maint_performa,product_na,un_authorized,door_lock',
+                    'status' => 'required|in:new,assigned,in_progress,resolved,work_performa,maint_performa,product_na,un_authorized,door_lock',
                 ]);
 
                 if ($validator->fails()) {

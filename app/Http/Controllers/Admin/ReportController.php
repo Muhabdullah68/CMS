@@ -613,8 +613,25 @@ class ReportController extends Controller
             ];
         }
 
-        // Row categories/statuses - canonical 8-status catalog (exact client order & wording)
-        $rows = Complaint::getStatuses();
+        // Row categories/statuses - based on complaint statuses from Complaint model
+        $rows = \App\Models\Complaint::getStatuses();
+
+        // Remove closed status from report (but keep new for unassigned)
+        unset($rows['closed']);
+
+        // Add 'unassigned' manually to represent the 'new' status mapping, then remove 'new' from rows to avoid duplicate display
+        if (isset($rows['new'])) {
+            $rows['unassigned'] = 'Unassigned';
+            unset($rows['new']);
+        } else {
+            // Fallback in case 'new' isn't explicitly returned by getStatuses()
+            $rows['unassigned'] = 'Unassigned';
+        }
+
+        // Add performa-related statuses grouped by type (omitting work and maintenance so they go to work_performa and maint_performa)
+        $rows['product_na'] = 'Store N/A';
+        $rows['un_authorized'] = 'Un-Authorized';
+        $rows['door_lock'] = 'Door Lock';
 
         // Get user for location filtering and CMES filter
         $user = Auth::user();
