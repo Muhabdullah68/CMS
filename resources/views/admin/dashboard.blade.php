@@ -1305,25 +1305,26 @@
 <div class="modal fade" id="complaintsListModal" tabindex="-1" aria-labelledby="complaintsListModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content card-glass" style="background: linear-gradient(135deg, #1e293b 0%, #334155 100%); border: 1px solid rgba(59, 130, 246, 0.3);">
-            <div class="modal-header d-flex justify-content-between align-items-center" style="border-bottom: 2px solid rgba(59, 130, 246, 0.2);">
-                <h5 class="modal-title text-white" id="complaintsListModalLabel">
+            <div class="modal-header d-flex justify-content-between align-items-center flex-wrap gap-2" style="border-bottom: 2px solid rgba(59, 130, 246, 0.2);">
+                <h5 class="modal-title text-white mb-0" id="complaintsListModalLabel">
                     <i data-feather="list" class="me-2"></i>Complaints
                 </h5>
-                <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn-close btn-close-white ms-auto" data-bs-dismiss="modal" aria-label="Close" style="background-color: rgba(255, 255, 255, 0.2); border-radius: 0px !important; padding: 0 !important; opacity: 1 !important; filter: invert(1); background-size: 0.8em; width: 24px !important; height: 24px !important; margin: 0; border: none;"></button>
+            </div>
+            <!-- Export controls under Total Complaints, then filter directly below -->
+            <div class="px-3 py-2" style="border-bottom: 1px solid rgba(59, 130, 246, 0.2); background: rgba(15, 23, 42, 0.4);">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                     @php
                       $exportLimitDisplay = number_format($exportLimit ?? \App\Services\Export\XlsxExporter::pdfRowLimit());
                     @endphp
-                    <button type="button" class="btn btn-danger btn-sm d-inline-flex align-items-center text-white" onclick="exportModalToPdf()" style="background-color: #dc2626; border-color: #b91c1c; font-weight: 600; padding: 0 8px !important; font-size: 0.7rem !important; height: 26px !important; line-height: 1 !important; border-radius: 0px !important; border: 1px solid #b91c1c; color: #ffffff !important; margin: 0;">
+                    <button type="button" class="btn btn-danger btn-sm d-inline-flex align-items-center text-white" onclick="exportModalToPdf()" style="background-color: #dc2626; border-color: #b91c1c; font-weight: 600; padding: 0 10px !important; font-size: 0.72rem !important; height: 30px !important; line-height: 1 !important; border-radius: 0px !important; border: 1px solid #b91c1c; color: #ffffff !important; margin: 0;">
                         <i data-feather="file-text" class="me-1" style="width: 12px; height: 12px;"></i> Export to PDF ({{ $exportLimitDisplay }})
                     </button>
-                    <button type="button" class="btn btn-success btn-sm d-inline-flex align-items-center text-white" onclick="exportModalToExcel()" style="background-color: #16a34a; border-color: #15803d; font-weight: 600; padding: 0 8px !important; font-size: 0.7rem !important; height: 26px !important; line-height: 1 !important; border-radius: 0px !important; border: 1px solid #15803d; color: #ffffff !important; margin: 0;">
+                    <button type="button" class="btn btn-success btn-sm d-inline-flex align-items-center text-white" onclick="exportModalToExcel()" style="background-color: #16a34a; border-color: #15803d; font-weight: 600; padding: 0 10px !important; font-size: 0.72rem !important; height: 30px !important; line-height: 1 !important; border-radius: 0px !important; border: 1px solid #15803d; color: #ffffff !important; margin: 0;">
                         <i data-feather="download" class="me-1" style="width: 12px; height: 12px;"></i> Export to Excel ({{ $exportLimitDisplay }})
                     </button>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" style="background-color: rgba(255, 255, 255, 0.2); border-radius: 0px !important; padding: 0 !important; opacity: 1 !important; filter: invert(1); background-size: 0.8em; width: 24px !important; height: 24px !important; margin: 0; border: none;"></button>
+                    <div id="complaintsExportNotice" class="small text-warning" style="display: none;"></div>
                 </div>
-            </div>
-            <!-- FILTER directly below the export controls -->
-            <div class="px-3 py-2" style="border-bottom: 1px solid rgba(59, 130, 246, 0.2); background: rgba(15, 23, 42, 0.4);">
                 <form id="complaintsModalFiltersForm" class="row g-2 align-items-end" onsubmit="event.preventDefault(); applyComplaintsModalFilters(); return false;">
                     <div class="col-auto">
                         <label class="form-label mb-1 text-light" style="font-size: 0.72rem; font-weight: 600;">From Date</label>
@@ -1355,7 +1356,6 @@
                         <button type="button" class="btn btn-outline-light btn-sm ms-1" onclick="resetComplaintsModalFilters()" style="font-size: 0.78rem; height: 30px;">Reset</button>
                     </div>
                 </form>
-                <div id="complaintsExportNotice" class="mt-2 small text-warning" style="display: none;"></div>
             </div>
             <div class="modal-body p-0">
                 <div class="table-responsive-xl">
@@ -2068,7 +2068,7 @@
           // Update real-time data here if needed
           // 'Dashboard updated:', data);
         })
-        .catch(error => // 'Error updating dashboard:', error));
+        .catch(error => { /* ignore */ });
     }, 300000); // 5 minutes
 
     // Dropdown Helper Functions for Multiselect Dropdowns

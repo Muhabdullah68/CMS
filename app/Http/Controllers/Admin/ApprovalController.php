@@ -77,6 +77,11 @@ class ApprovalController extends Controller
                 $query->where('complaint_categories.name', $request->category);
             }
 
+            // Filter by priority
+            if ($request->has('priority') && $request->priority) {
+                $query->where('complaints.priority', $request->priority);
+            }
+
             // Filter by complaint status or performa_type (combined in status filter)
             if ($request->has('status') && $request->status) {
                 $statusValue = $request->status;

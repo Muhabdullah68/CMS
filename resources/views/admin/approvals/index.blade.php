@@ -20,7 +20,7 @@
   </div> 
 
   <!-- EXPORT CONTROLS (visible before any filter is applied) -->
-  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+  <div class="d-flex flex-wrap align-items-center justify-content-end gap-2 mb-2">
     @php
       $approvalsExportLimit = number_format($exportLimit ?? \App\Services\Export\XlsxExporter::pdfRowLimit());
     @endphp
@@ -32,7 +32,7 @@
       style="background-color: #16a34a; border-color: #15803d; font-weight: 600; font-size: 0.75rem; height: 30px;">
       <i data-feather="download" class="me-1" style="width: 14px; height: 14px;"></i> Export to Excel ({{ $approvalsExportLimit }})
     </button>
-    <span id="approvalsExportNotice" class="small text-warning" style="display: none;"></span>
+    <span id="approvalsExportNotice" class="small text-warning w-100 text-end" style="display: none;"></span>
   </div>
 
   <!-- FILTERS -->
@@ -66,6 +66,16 @@
             Date</label>
           <input type="date" class="form-control form-control-sm" name="date_to" value="{{ request('date_to') }}"
             placeholder="End Date" autocomplete="off" style="font-size: 0.8rem; width: 130px; height: 30px;">
+        </div>
+        <div class="col-auto">
+          <label class="form-label small mb-1"
+            style="font-size: 0.75rem; color: #000000 !important; font-weight: 500;">Priority</label>
+          <select class="form-select form-select-sm" name="priority" autocomplete="off"
+            style="font-size: 0.8rem; width: 120px; height: 30px;">
+            <option value="" {{ request('priority') ? '' : 'selected' }}>All</option>
+            <option value="normal" {{ request('priority') == 'normal' ? 'selected' : '' }}>Normal</option>
+            <option value="emergency" {{ request('priority') == 'emergency' ? 'selected' : '' }}>Emergency</option>
+          </select>
         </div>
         <div class="col-auto">
           <label class="form-label small mb-1"
@@ -3919,7 +3929,7 @@
                     }
                   }
                 })
-                .catch(err => // 'Error updating approval:', err));
+                .catch(err => { /* ignore */ });
             }
 
             window.cmsNotify(`Successfully issued stock for ${productName} (${issueQty} units)!`);
