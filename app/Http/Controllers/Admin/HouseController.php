@@ -1019,8 +1019,30 @@ class HouseController extends Controller
         }
 
         $houses = $query->orderBy('house_no', 'asc')
-            ->limit(30)
+            ->limit(100)
             ->get();
+
+        // One physical house should appear once. Resident/app identity rows
+        // (created_via=app) duplicate the master house and confuse assignment.
+        $houses = $houses
+            ->groupBy(function ($house) {
+                return implode('|', [
+                    trim((string) $house->house_no),
+                    (string) ($house->city_id ?? ''),
+                    (string) ($house->sector_id ?? ''),
+                ]);
+            })
+            ->map(function ($group) {
+                return $group->sortBy(function ($house) {
+                    $isAppIdentity = strtolower((string) ($house->created_via ?? '')) === 'app';
+                    $hasResidentIdentity = !empty($house->username) || !empty($house->registration_no);
+                    // Prefer the canonical/master house record over resident-app rows.
+                    return ($isAppIdentity ? 1 : 0) * 10 + ($hasResidentIdentity ? 1 : 0);
+                })->first();
+            })
+            ->sortBy(fn ($house) => (string) $house->house_no)
+            ->take(30)
+            ->values();
 
         $results = $houses->map(function ($house) {
             $locationInfo = [];
@@ -1031,12 +1053,10 @@ class HouseController extends Controller
                 $locationInfo[] = $house->sector->name;
             }
             $locStr = !empty($locationInfo) ? ' (' . implode(' - ', $locationInfo) . ')' : '';
-            $phoneStr = $house->phone ? ' - ' . $house->phone : '';
-            $nameStr = $house->name ? ' (' . $house->name . ')' : '';
 
             return [
                 'id' => $house->id,
-                'text' => $house->house_no . ($house->name ? ' - ' . $house->name : ''),
+                'text' => $house->house_no . $locStr,
                 'house_no' => $house->house_no,
                 'name' => $house->name,
                 'phone' => $house->phone,
