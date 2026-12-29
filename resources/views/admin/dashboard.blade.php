@@ -1328,15 +1328,15 @@
                 <form id="complaintsModalFiltersForm" class="row g-2 align-items-end" onsubmit="event.preventDefault(); applyComplaintsModalFilters(); return false;">
                     <div class="col-auto">
                         <label class="form-label mb-1 text-light" style="font-size: 0.72rem; font-weight: 600;">From Date</label>
-                        <input type="date" id="modalDateFrom" name="date_from" class="form-control form-control-sm" style="font-size: 0.78rem; height: 30px; width: 136px; background: #ffffff;">
+                        <input type="date" id="modalDateFrom" name="date_from" class="form-control form-control-sm" style="font-size: 0.78rem; height: 30px; width: 150px; background: #ffffff; color: #111827;">
                     </div>
                     <div class="col-auto">
                         <label class="form-label mb-1 text-light" style="font-size: 0.72rem; font-weight: 600;">To Date</label>
-                        <input type="date" id="modalDateTo" name="date_to" class="form-control form-control-sm" style="font-size: 0.78rem; height: 30px; width: 136px; background: #ffffff;">
+                        <input type="date" id="modalDateTo" name="date_to" class="form-control form-control-sm" style="font-size: 0.78rem; height: 30px; width: 150px; background: #ffffff; color: #111827;">
                     </div>
                     <div class="col-auto">
                         <label class="form-label mb-1 text-light" style="font-size: 0.72rem; font-weight: 600;">Status</label>
-                        <select id="modalStatusFilter" name="status" class="form-select form-select-sm" style="font-size: 0.78rem; height: 30px; width: 165px; background: #ffffff;">
+                        <select id="modalStatusFilter" name="status" class="form-select form-select-sm" style="font-size: 0.78rem; height: 30px; min-width: 165px; background: #ffffff; color: #111827;">
                             <option value="">All Statuses</option>
                             @foreach(\App\Models\Complaint::getStatusCatalog() as $statusKey => $statusInfo)
                                 <option value="{{ $statusKey }}">{{ $statusInfo['label'] }}</option>
@@ -1345,11 +1345,11 @@
                     </div>
                     <div class="col-auto">
                         <label class="form-label mb-1 text-light" style="font-size: 0.72rem; font-weight: 600;">House No.</label>
-                        <input type="text" id="modalHouseNo" name="house_no" class="form-control form-control-sm" placeholder="House No..." style="font-size: 0.78rem; height: 30px; width: 120px; background: #ffffff;">
+                        <input type="text" id="modalHouseNo" name="house_no" class="form-control form-control-sm" placeholder="House No..." style="font-size: 0.78rem; height: 30px; width: 130px; background: #ffffff; color: #111827;">
                     </div>
                     <div class="col-auto">
                         <label class="form-label mb-1 text-light" style="font-size: 0.72rem; font-weight: 600;">Search</label>
-                        <input type="text" id="modalSearch" name="search" class="form-control form-control-sm" placeholder="CMP-ID / text..." style="font-size: 0.78rem; height: 30px; width: 150px; background: #ffffff;">
+                        <input type="text" id="modalSearch" name="search" class="form-control form-control-sm" placeholder="CMP-ID / text..." style="font-size: 0.78rem; height: 30px; width: 160px; background: #ffffff; color: #111827;">
                     </div>
                     <div class="col-auto">
                         <button type="submit" class="btn btn-primary btn-sm" style="font-size: 0.78rem; height: 30px; font-weight: 600;"><i data-feather="filter" class="me-1" style="width: 12px; height: 12px;"></i>Filter</button>
@@ -2410,10 +2410,12 @@
         });
 
         const form = document.getElementById('complaintsModalFiltersForm');
+        let selectedStatus = '';
         if (form) {
             new FormData(form).forEach(function (value, key) {
                 const trimmed = String(value || '').trim();
                 if (trimmed !== '') params.set(key, trimmed);
+                if (key === 'status') selectedStatus = trimmed;
             });
         }
 
@@ -2421,7 +2423,11 @@
         params.delete('page');
         history.replaceState(null, '', window.location.pathname + (params.toString() ? '?' + params.toString() : ''));
         cmsModalNotice('');
-        window.showComplaintsModal(modalElement.dataset.activeParam || 'all');
+
+        // Respect the status chosen in the filter; fall back to the original card context.
+        const baseParam = modalElement.dataset.activeParam || 'all';
+        const nextParam = selectedStatus || (baseParam === 'all' || baseParam === 'overdue' ? 'all' : baseParam);
+        window.showComplaintsModal(nextParam);
     };
 
     window.resetComplaintsModalFilters = function () {
@@ -2450,7 +2456,7 @@
         // Map params to titles and query params
         if (param === 'all') {
             title = 'Total Complaints';
-            urlParams.delete('status');
+            // Keep any status selected in the modal filter (do not force-clear it).
         } else if (param === 'overdue') {
             title = 'Overdue Complaints';
             urlParams.set('filter', 'overdue');
