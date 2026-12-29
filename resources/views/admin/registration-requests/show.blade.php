@@ -490,6 +490,12 @@
       minimumInputLength: 0
     });
 
+    // Keep the server-rendered/old selected house value after Select2 initializes.
+    const initialHouseId = $house.val();
+    if (initialHouseId) {
+      $house.val(String(initialHouseId)).trigger('change.select2');
+    }
+
     $house.on('select2:select select2:change', function () {
       loadPastComplaints($house.val());
     });
@@ -497,15 +503,20 @@
       loadPastComplaints('');
     });
 
-    // The house list is filtered by CMES / GE and node. When either changes the
-    // previously chosen house may no longer belong to that location, so clear
-    // it and let the admin search again.
+    // The house list is filtered by CMES / GE and node. When the user changes
+    // either value, clear the previously chosen house so it cannot be submitted
+    // for a mismatched location.
+    let suppressHouseReset = true;
     function resetHouseSelection() {
+      if (suppressHouseReset) return;
       $house.val(null).trigger('change');
       loadPastComplaints('');
     }
     if (citySelect) citySelect.addEventListener('change', resetHouseSelection);
     if (sectorSelect) sectorSelect.addEventListener('change', resetHouseSelection);
+
+    // Allow user-initiated changes to clear the house, but not initial page setup.
+    setTimeout(function () { suppressHouseReset = false; }, 0);
 
     loadPastComplaints($house.val());
   });

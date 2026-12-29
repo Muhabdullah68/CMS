@@ -231,7 +231,17 @@ class RegistrationRequestController extends Controller
             'sector_id' => ['nullable', 'exists:sectors,id'],
             'office_id' => ['nullable', 'exists:offices,id'],
             'unit_id' => ['nullable', 'exists:house_units,id'],
+        ], [
+            'house_id.required' => 'Please select a house before approving the request.',
+            'house_id.exists' => 'The selected house was not found. Please select a valid house.',
         ]);
+
+        // Optional approval fields: empty values should never block approval.
+        foreach (['p_no', 'rank', 'unit_name', 'house_no'] as $optionalField) {
+            if (array_key_exists($optionalField, $assignment) && trim((string) $assignment[$optionalField]) === '') {
+                $assignment[$optionalField] = null;
+            }
+        }
 
         $house = ! empty($assignment['house_id']) ? House::find($assignment['house_id']) : null;
 
