@@ -645,7 +645,7 @@
             <i data-feather="plus-circle" style="width: 16px; height: 16px;"></i>
           </a>
         @else
-          @if($isGE)
+          @if($isGE && !$complaint->feedback->isResidentSubmitted())
             <a href="{{ route('admin.feedback.edit', $complaint->feedback->id) }}" class="btn btn-outline-primary btn-sm" title="Edit Feedback" style="padding: 6px 10px; border: 1px solid #3b82f6 !important; color: #3b82f6 !important; background-color: transparent !important; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 36px;">
               <i data-feather="edit" style="width: 16px; height: 16px; color: #3b82f6;"></i>
             </a>

@@ -6,8 +6,8 @@
 <!-- PAGE HEADER -->
 <div class="mb-3">
   <div>
-    <h5 class="text-white mb-1">Edit Complainant Feedback</h5>
-    <p class="text-light small mb-0">Update feedback information</p>
+    <h5 class="text-white mb-1">{{ !empty($readOnly) ? 'View Complainant Feedback' : 'Edit Complainant Feedback' }}</h5>
+    <p class="text-light small mb-0">{{ !empty($readOnly) ? 'Resident feedback is final and cannot be edited by the office' : 'Update feedback information' }}</p>
   </div>
 </div>
 
@@ -87,10 +87,15 @@
     <div class="card-glass">
       <div class="card-header">
         <h5 class="card-title mb-0 text-white">
-          <i data-feather="message-circle" class="me-2"></i>Edit Complainant Feedback
+          <i data-feather="message-circle" class="me-2"></i>{{ !empty($readOnly) ? 'Resident Feedback (Read Only)' : 'Edit Complainant Feedback' }}
         </h5>
       </div>
       <div class="card-body">
+        @if(!empty($readOnly))
+          <div class="alert alert-info text-dark mb-3" role="status">
+            This feedback was submitted by the resident and is final. The office cannot change or overwrite it.
+          </div>
+        @endif
         <form action="{{ route('admin.feedback.update', $feedback->id) }}" method="POST">
           @csrf
           @method('PUT')
@@ -101,7 +106,7 @@
               <label class="form-label text-white fw-bold mb-1" style="font-size: 0.9rem;">
                 Overall Rating <span class="text-danger">*</span>
               </label>
-              <select class="form-select @error('overall_rating') is-invalid @enderror" name="overall_rating" required>
+              <select class="form-select @error('overall_rating') is-invalid @enderror" name="overall_rating" @if(!empty($readOnly)) disabled @endif required>
                 <option value="">Select Rating</option>
                 <option value="excellent" {{ old('overall_rating', $feedback->overall_rating) == 'excellent' ? 'selected' : '' }}>⭐⭐⭐⭐⭐</option>
                 <option value="good" {{ old('overall_rating', $feedback->overall_rating) == 'good' ? 'selected' : '' }}>⭐⭐⭐⭐</option>
@@ -124,18 +129,20 @@
             </label>
             <textarea class="form-control @error('comments') is-invalid @enderror" 
                       name="comments" rows="3" 
-                      placeholder="Enter complainant feedback/comments...">{{ old('comments', $feedback->comments) }}</textarea>
+                      placeholder="Enter complainant feedback/comments..." @if(!empty($readOnly)) disabled @endif>{{ old('comments', $feedback->comments) }}</textarea>
             @error('comments')
               <div class="invalid-feedback">{{ $message }}</div>
             @enderror
           </div>
 
           <!-- Submit Buttons -->
+          @if(empty($readOnly))
           <div class="d-flex justify-content-end">
             <button type="submit" class="btn btn-primary">
               <i data-feather="save" class="me-2"></i>Update Feedback
             </button>
           </div>
+          @endif
         </form>
       </div>
     </div>

@@ -230,15 +230,16 @@ class FeedbackController extends Controller
         }
         
         $feedback->load(['complaint']);
-        
+        $readOnly = $feedback->isResidentSubmitted();
+
         // Return full view content for modal (JS extracts content)
         if (request()->ajax() || request()->wantsJson() || request()->has('modal')) {
-            return response(view('admin.feedbacks.edit', compact('feedback'))->render())
+            return response(view('admin.feedbacks.edit', compact('feedback', 'readOnly'))->render())
                 ->header('Content-Type', 'text/html')
                 ->header('Vary', 'X-Requested-With');
         }
-        
-        return view('admin.feedbacks.edit', compact('feedback'));
+
+        return view('admin.feedbacks.edit', compact('feedback', 'readOnly'));
     }
 
     /**

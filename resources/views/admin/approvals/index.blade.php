@@ -570,16 +570,19 @@
                     @php
                       $hasFeedback = false;
                       $feedbackId = null;
+                      $feedbackIsResident = false;
                       // Use eager-loaded feedback relationship (no extra queries)
                       try {
                         $feedback = $complaint->getRelation('feedback') ?? $complaint->feedback;
                         if ($feedback && $feedback->id) {
                           $hasFeedback = true;
                           $feedbackId = $feedback->id;
+                          $feedbackIsResident = $feedback->isResidentSubmitted();
                         }
                       } catch (\Exception $e) {
                         $hasFeedback = false;
                         $feedbackId = null;
+                        $feedbackIsResident = false;
                       }
 
                       // Check if current user is GE (Garrison Engineer)
@@ -592,7 +595,7 @@
                       }
                     @endphp
                     @if($hasFeedback && $feedbackId)
-                      @if($isGE)
+                      @if($isGE && !$feedbackIsResident)
                         <a href="javascript:void(0)" onclick="viewFeedbackEdit({{ $feedbackId }})" class="btn btn-success btn-sm"
                           title="Edit Feedback"
                           style="padding: 1px 3px; background-color: #16a34a !important; border-color: #16a34a !important; color: #ffffff !important;">

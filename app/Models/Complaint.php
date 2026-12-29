@@ -139,7 +139,17 @@ class Complaint extends Model
 
     public function feedback(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
-        return $this->hasOne(ComplaintFeedback::class, 'complaint_id', 'id')->withTrashed();
+        // Only active feedback is shown. Resident feedback takes priority over
+        // office-entered feedback, and the newest row wins within each group.
+        // Soft-deleted rows (e.g. office feedback replaced within 24 hours)
+        // are ignored so admin and frontend views stay in sync with the app.
+        return $this->hasOne(ComplaintFeedback::class, 'complaint_id', 'id')
+            ->whereNull('deleted_at')
+            ->orderByRaw("CASE
+                WHEN LOWER(COALESCE(submitted_via, '')) IN ('app', 'web', 'resident', 'customer', 'public')
+                  OR (COALESCE(submitted_via, '') = '' AND entered_by IS NULL)
+                THEN 0 ELSE 1 END ASC")
+            ->orderByDesc('id');
     }
 
     /**
