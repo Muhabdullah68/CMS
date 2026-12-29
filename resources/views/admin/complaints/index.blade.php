@@ -151,18 +151,13 @@
                             style="font-size: 0.9rem; width: 140px;">
                             <option value="" {{ request('status') ? '' : 'selected' }}>All</option>
                             <option value="unassigned" {{ request('status') == 'unassigned' ? 'selected' : '' }}>Unassigned</option>
+                            <option value="in_progress" {{ request('status') == 'in_progress' ? 'selected' : '' }}>In Progress</option>
                             <option value="assigned" {{ request('status') == 'assigned' ? 'selected' : '' }}>Assigned</option>
-                            <option value="in_progress" {{ request('status') == 'in_progress' ? 'selected' : '' }}>In Progress
-                            </option>
-                            <option value="resolved" {{ request('status') == 'resolved' ? 'selected' : '' }}>Addressed</option>
-                            <option value="maintenance_performa" {{ in_array(request('status'), ['maintenance_performa', 'work_performa', 'maint_performa'], true) ? 'selected' : '' }}>
-                                Maintenance Performa</option>
-                            <option value="product_na" {{ request('status') == 'product_na' ? 'selected' : '' }}>Store N/A
-                            </option>
-                            <option value="un_authorized" {{ request('status') == 'un_authorized' ? 'selected' : '' }}>
-                                Un-Authorized</option>
-                            <option value="door_lock" {{ request('status') == 'door_lock' ? 'selected' : '' }}>Door
-                                Lock</option>
+                            <option value="resolved" {{ request('status') == 'resolved' ? 'selected' : '' }}>Address</option>
+                            <option value="maintenance_performa" {{ in_array(request('status'), ['maintenance_performa', 'work_performa', 'maint_performa'], true) ? 'selected' : '' }}>Maintenance Performa</option>
+                            <option value="product_na" {{ request('status') == 'product_na' ? 'selected' : '' }}>Store NA</option>
+                            <option value="un_authorized" {{ request('status') == 'un_authorized' ? 'selected' : '' }}>Unauthorized</option>
+                            <option value="door_lock" {{ request('status') == 'door_lock' ? 'selected' : '' }}>Door Lock</option>
                         </select>
                     </div>
                     <div class="col-auto">
@@ -252,34 +247,10 @@
                                 @else
                                     <td>
                                         @php
-                                            $status = $complaint->status ?? 'unassigned';
-                                            $statusColorMap = [
-                                                'unassigned' => ['bg' => '#000000', 'border' => '#333333'],
-                                                'assigned' => ['bg' => '#16a34a', 'border' => '#15803d'],
-                                                'in_progress' => ['bg' => '#dd4040', 'border' => '#b13030'],
-                                                'resolved' => ['bg' => '#475569', 'border' => '#334155'],
-                                                'work_performa' => ['bg' => '#3b82f6', 'border' => '#2563eb'],
-                                                'maint_performa' => ['bg' => '#3b82f6', 'border' => '#2563eb'],
-                                                'maintenance_performa' => ['bg' => '#3b82f6', 'border' => '#2563eb'],
-                                                'product_na' => ['bg' => '#f97316', 'border' => '#ea580c'],
-                                                'un_authorized' => ['bg' => '#ec4899', 'border' => '#db2777'],
-                                                'door_lock' => ['bg' => '#000000', 'border' => '#000000'],
-                                            ];
-                                            $c = $statusColorMap[$status] ?? ['bg' => '#64748b', 'border' => '#475569'];
-                                            
-                                            $statusLabelMap = [
-                                                'unassigned' => 'Unassigned',
-                                                'assigned' => 'Assigned',
-                                                'in_progress' => 'In Progress',
-                                                'resolved' => 'Addressed',
-                                                'work_performa' => 'Maintenance Performa',
-                                                'maint_performa' => 'Maintenance Performa',
-                                                'maintenance_performa' => 'Maintenance Performa',
-                                                'product_na' => 'Store N/A',
-                                                'un_authorized' => 'Un-Authorized',
-                                                'door_lock' => 'Door Lock',
-                                            ];
-                                            $label = $statusLabelMap[$status] ?? ucfirst(str_replace('_', ' ', $status));
+                                            $status = \App\Models\Complaint::canonicalStatusKey((string) ($complaint->status ?? 'unassigned'));
+                                            $entry = \App\Models\Complaint::getStatusCatalog()[$status] ?? ['label' => 'Unassigned', 'color' => '#8B7E4B'];
+                                            $c = ['bg' => $entry['color'], 'border' => $entry['color']];
+                                            $label = $entry['label'];
                                         @endphp
                                         <span class="badge badge-status-label" style="background-color: {{ $c['bg'] }} !important; color: #ffffff !important; border: 1px solid {{ $c['border'] }} !important; font-size: 10px !important; font-weight: 600 !important; border-radius: 6px !important; display: inline-block !important; padding: 4px 8px !important; white-space: nowrap !important;">
                                             {{ $label }}

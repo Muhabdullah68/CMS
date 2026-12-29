@@ -11,10 +11,11 @@ return [
         'sync_limit' => (int) env('COMPLAINT_EXPORT_SYNC_LIMIT', 2000),
 
         /*
-         * The in-browser PDF generator fetches rows as JSON. Keep its payload
-         * intentionally small so the browser remains responsive.
+         * Maximum rows a single PDF export can contain. Derived dynamically
+         * from the average complaints per active year + 5,000 buffer
+         * (see ComplaintExportLimit).
          */
-        'pdf_limit' => (int) env('COMPLAINT_EXPORT_PDF_LIMIT', 5000),
+        'pdf_limit' => (int) env('COMPLAINT_EXPORT_PDF_LIMIT', \App\Services\Export\ComplaintExportLimit::rowLimit()),
 
         /*
          * Finished export files are kept for this many hours before the

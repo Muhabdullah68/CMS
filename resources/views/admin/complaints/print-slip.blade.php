@@ -960,7 +960,7 @@
                         </tr>
                         <tr>
                             <td class="label">Status:</td>
-                            <td class="value">{{ ucwords(str_replace('_', ' ', $complaint->status === 'resolved' ? 'addressed' : $complaint->status)) }}</td>
+                            <td class="value">{{ \App\Models\Complaint::labelForKey((string) $complaint->status) }}</td>
                         </tr>
                         @if($statusChangedBy)
                             <tr>
@@ -1151,7 +1151,7 @@
                 </tr>
                 <tr>
                     <td class="thermal-label">Status:</td>
-                    <td class="thermal-val">{{ ucwords(str_replace('_', ' ', $complaint->status === 'resolved' ? 'addressed' : $complaint->status)) }}</td>
+                    <td class="thermal-val">{{ \App\Models\Complaint::labelForKey((string) $complaint->status) }}</td>
                 </tr>
                 @if($statusChangedBy)
                 <tr>

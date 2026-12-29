@@ -930,10 +930,10 @@
 </div>
 @endif
 
-<!-- STATISTICS CARDS -->
+<!-- STATISTICS CARDS (canonical 8-status DWEC palette) -->
 <div class="row mb-5 g-3 justify-content-center">
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('all')" style="cursor: pointer; background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%) !important;">
+    <div class="stat-card" onclick="showComplaintsModal('all')" style="cursor: pointer; background: #0000FF !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['total_complaints'] ?? 0 }}</div>
@@ -943,103 +943,77 @@
             Mobile App: {{ number_format((int) ($stats['source_app_complaints'] ?? 0)) }}
           </div>
         </div>
-        <div class="stat-icon">
-          <i data-feather="alert-circle" class="feather-lg"></i>
-        </div>
+        <div class="stat-icon"><i data-feather="alert-circle" class="feather-lg"></i></div>
       </div>
     </div>
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('unassigned')" style="cursor: pointer; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;">
+    <div class="stat-card" onclick="showComplaintsModal('unassigned')" style="cursor: pointer; background: #8B7E4B !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
-          <div class="stat-number">{{ $stats['unaddressed_complaints'] ?? $stats['unaddressed'] ?? 0 }}</div>
+          <div class="stat-number">{{ $stats['unaddressed_complaints'] ?? 0 }}</div>
           <div class="stat-label">Unassigned</div>
         </div>
-        <div class="stat-icon">
-          <i data-feather="inbox" class="feather-lg"></i>
-        </div>
+        <div class="stat-icon"><i data-feather="inbox" class="feather-lg"></i></div>
       </div>
     </div>
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('assigned')" style="cursor: pointer; background: linear-gradient(135deg, #16a34a 0%, #15803d 100%) !important;">
-      <div class="d-flex align-items-center justify-content-between">
-        <div class="flex-grow-1">
-          <div class="stat-number">{{ $stats['assigned_complaints'] ?? 0 }}</div>
-          <div class="stat-label">Assigned</div>
-        </div>
-        <div class="stat-icon">
-          <i data-feather="user-check" class="feather-lg"></i>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('in_progress')" style="cursor: pointer; background: linear-gradient(135deg, #dd4040ff 0%, #b13030 100%) !important;">
+    <div class="stat-card" onclick="showComplaintsModal('in_progress')" style="cursor: pointer; background: #E06D06 !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['in_progress_complaints'] ?? 0 }}</div>
           <div class="stat-label">In Progress</div>
         </div>
-        <div class="stat-icon">
-          <i data-feather="clock" class="feather-lg"></i>
-        </div>
+        <div class="stat-icon"><i data-feather="clock" class="feather-lg"></i></div>
       </div>
     </div>
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('resolved')" style="cursor: pointer; background: linear-gradient(135deg, #475569 0%, #334155 100%) !important;">
+    <div class="stat-card" onclick="showComplaintsModal('assigned')" style="cursor: pointer; background: #16A34A !important;">
+      <div class="d-flex align-items-center justify-content-between">
+        <div class="flex-grow-1">
+          <div class="stat-number">{{ $stats['assigned_complaints'] ?? 0 }}</div>
+          <div class="stat-label">Assigned</div>
+        </div>
+        <div class="stat-icon"><i data-feather="user-check" class="feather-lg"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-2 col-lg-2">
+    <div class="stat-card" onclick="showComplaintsModal('resolved')" style="cursor: pointer; background: #00DC00 !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['addressed_complaints'] ?? 0 }}</div>
-          <div class="stat-label">Addressed</div>
+          <div class="stat-label">Address</div>
         </div>
-        <div class="stat-icon">
-          <i data-feather="check-circle" class="feather-lg"></i>
-        </div>
+        <div class="stat-icon"><i data-feather="check-circle" class="feather-lg"></i></div>
       </div>
     </div>
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('maintenance_performa')" style="cursor: pointer; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;">
+    <div class="stat-card" onclick="showComplaintsModal('maintenance_performa')" style="cursor: pointer; background: #A32C11 !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['maintenance_performa'] ?? (($stats['work_performa'] ?? 0) + ($stats['maint_performa'] ?? 0)) }}</div>
           <div class="stat-label">Maintenance Performa</div>
         </div>
-        <div class="stat-icon">
-          <i data-feather="tool" class="feather-lg"></i>
-        </div>
+        <div class="stat-icon"><i data-feather="tool" class="feather-lg"></i></div>
       </div>
     </div>
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('un_authorized')" style="cursor: pointer; background: linear-gradient(135deg, #ec4899 0%, #db2777 100%) !important;">
-      <div class="d-flex align-items-center justify-content-between">
-        <div class="flex-grow-1">
-          <div class="stat-number">{{ $stats['un_authorized'] ?? 0 }}</div>
-          <div class="stat-label">Unauthorized</div>
-        </div>
-        <div class="stat-icon">
-          <i data-feather="x-octagon" class="feather-lg"></i>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('product_na')" style="cursor: pointer; background: linear-gradient(135deg, #f97316 0%, #ea580c 100%) !important;">
+    <div class="stat-card" onclick="showComplaintsModal('product_na')" style="cursor: pointer; background: #CC0000 !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['product_na'] ?? 0 }}</div>
-          <div class="stat-label">Store N/A</div>
+          <div class="stat-label">Store NA</div>
         </div>
         <div class="stat-icon" style="display: flex !important; visibility: visible !important;">
           <i data-feather="box" class="feather-lg" style="display: block !important; visibility: visible !important; width: 24px !important; height: 24px !important;"></i>
@@ -1049,15 +1023,25 @@
   </div>
 
   <div class="col-md-2 col-lg-2">
-    <div class="stat-card" onclick="showComplaintsModal('door_lock')" style="cursor: pointer; background: #000000 !important;">
+    <div class="stat-card" onclick="showComplaintsModal('un_authorized')" style="cursor: pointer; background: #7030A0 !important;">
+      <div class="d-flex align-items-center justify-content-between">
+        <div class="flex-grow-1">
+          <div class="stat-number">{{ $stats['un_authorized'] ?? 0 }}</div>
+          <div class="stat-label">Unauthorized</div>
+        </div>
+        <div class="stat-icon"><i data-feather="x-octagon" class="feather-lg"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-2 col-lg-2">
+    <div class="stat-card" onclick="showComplaintsModal('door_lock')" style="cursor: pointer; background: #262626 !important;">
       <div class="d-flex align-items-center justify-content-between">
         <div class="flex-grow-1">
           <div class="stat-number">{{ $stats['door_lock'] ?? 0 }}</div>
           <div class="stat-label">Door Lock</div>
         </div>
-        <div class="stat-icon">
-          <i data-feather="lock" class="feather-lg"></i>
-        </div>
+        <div class="stat-icon"><i data-feather="lock" class="feather-lg"></i></div>
       </div>
     </div>
   </div>
@@ -1065,11 +1049,11 @@
 
 @php
   $resolutionRate = $stats['resolution_rate'] ?? 0;
-  $rateColor = $resolutionRate >= 85 ? '#16a34a' : '#dc2626';
+  $rateColor = $resolutionRate >= 85 ? '#00DC00' : '#B80000';
   $balancedSum = ($stats['addressed_complaints'] ?? 0)
     + ($stats['unaddressed_complaints'] ?? 0)
-    + ($stats['assigned_complaints'] ?? 0)
     + ($stats['in_progress_complaints'] ?? 0)
+    + ($stats['assigned_complaints'] ?? 0)
     + ($stats['maintenance_performa'] ?? (($stats['work_performa'] ?? 0) + ($stats['maint_performa'] ?? 0)))
     + ($stats['product_na'] ?? 0)
     + ($stats['un_authorized'] ?? 0)
@@ -1082,7 +1066,7 @@
       <div class="d-flex align-items-center">
         <i data-feather="percent" class="me-2" style="width: 20px; height: 20px; color: {{ $rateColor }};"></i>
         <span class="text-white" style="font-weight: 600;">Resolution Rate</span>
-        <span class="text-muted ms-2" style="font-size: 0.8rem;">(Addressed / Total)</span>
+        <span class="text-muted ms-2" style="font-size: 0.8rem;">(Address / Total)</span>
         @if(!$isBalanced)
           <span class="badge bg-warning text-dark ms-3" title="Status buckets do not add up to the total">Status counts not balanced</span>
         @endif
@@ -1326,14 +1310,52 @@
                     <i data-feather="list" class="me-2"></i>Complaints
                 </h5>
                 <div class="d-flex align-items-center gap-2">
-                    <button type="button" class="btn btn-danger btn-sm d-inline-flex align-items-center text-white" onclick="exportModalToPdf()" style="background-color: #dc2626; border-color: #b91c1c; font-weight: 600; padding: 0 6px !important; font-size: 0.65rem !important; height: 24px !important; line-height: 1 !important; border-radius: 0px !important; border: 1px solid #b91c1c; color: #ffffff !important; margin: 0;">
-                        <i data-feather="file-text" class="me-1" style="width: 12px; height: 12px;"></i> Export to PDF
+                    @php
+                      $exportLimitDisplay = number_format($exportLimit ?? \App\Services\Export\XlsxExporter::pdfRowLimit());
+                    @endphp
+                    <button type="button" class="btn btn-danger btn-sm d-inline-flex align-items-center text-white" onclick="exportModalToPdf()" style="background-color: #dc2626; border-color: #b91c1c; font-weight: 600; padding: 0 8px !important; font-size: 0.7rem !important; height: 26px !important; line-height: 1 !important; border-radius: 0px !important; border: 1px solid #b91c1c; color: #ffffff !important; margin: 0;">
+                        <i data-feather="file-text" class="me-1" style="width: 12px; height: 12px;"></i> Export to PDF ({{ $exportLimitDisplay }})
                     </button>
-                    <button type="button" class="btn btn-success btn-sm d-inline-flex align-items-center text-white" onclick="exportModalToExcel()" style="background-color: #16a34a; border-color: #15803d; font-weight: 600; padding: 0 6px !important; font-size: 0.65rem !important; height: 24px !important; line-height: 1 !important; border-radius: 0px !important; border: 1px solid #15803d; color: #ffffff !important; margin: 0;">
-                        <i data-feather="download" class="me-1" style="width: 12px; height: 12px;"></i> Export to Excel
+                    <button type="button" class="btn btn-success btn-sm d-inline-flex align-items-center text-white" onclick="exportModalToExcel()" style="background-color: #16a34a; border-color: #15803d; font-weight: 600; padding: 0 8px !important; font-size: 0.7rem !important; height: 26px !important; line-height: 1 !important; border-radius: 0px !important; border: 1px solid #15803d; color: #ffffff !important; margin: 0;">
+                        <i data-feather="download" class="me-1" style="width: 12px; height: 12px;"></i> Export to Excel ({{ $exportLimitDisplay }})
                     </button>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" style="background-color: rgba(255, 255, 255, 0.2); border-radius: 0px !important; padding: 0 !important; opacity: 1 !important; filter: invert(1); background-size: 0.8em; width: 24px !important; height: 24px !important; margin: 0; border: none;"></button>
                 </div>
+            </div>
+            <!-- FILTER directly below the export controls -->
+            <div class="px-3 py-2" style="border-bottom: 1px solid rgba(59, 130, 246, 0.2); background: rgba(15, 23, 42, 0.4);">
+                <form id="complaintsModalFiltersForm" class="row g-2 align-items-end" onsubmit="event.preventDefault(); applyComplaintsModalFilters(); return false;">
+                    <div class="col-auto">
+                        <label class="form-label mb-1 text-light" style="font-size: 0.72rem; font-weight: 600;">From Date</label>
+                        <input type="date" id="modalDateFrom" name="date_from" class="form-control form-control-sm" style="font-size: 0.78rem; height: 30px; width: 136px; background: #ffffff;">
+                    </div>
+                    <div class="col-auto">
+                        <label class="form-label mb-1 text-light" style="font-size: 0.72rem; font-weight: 600;">To Date</label>
+                        <input type="date" id="modalDateTo" name="date_to" class="form-control form-control-sm" style="font-size: 0.78rem; height: 30px; width: 136px; background: #ffffff;">
+                    </div>
+                    <div class="col-auto">
+                        <label class="form-label mb-1 text-light" style="font-size: 0.72rem; font-weight: 600;">Status</label>
+                        <select id="modalStatusFilter" name="status" class="form-select form-select-sm" style="font-size: 0.78rem; height: 30px; width: 165px; background: #ffffff;">
+                            <option value="">All Statuses</option>
+                            @foreach(\App\Models\Complaint::getStatusCatalog() as $statusKey => $statusInfo)
+                                <option value="{{ $statusKey }}">{{ $statusInfo['label'] }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <label class="form-label mb-1 text-light" style="font-size: 0.72rem; font-weight: 600;">House No.</label>
+                        <input type="text" id="modalHouseNo" name="house_no" class="form-control form-control-sm" placeholder="House No..." style="font-size: 0.78rem; height: 30px; width: 120px; background: #ffffff;">
+                    </div>
+                    <div class="col-auto">
+                        <label class="form-label mb-1 text-light" style="font-size: 0.72rem; font-weight: 600;">Search</label>
+                        <input type="text" id="modalSearch" name="search" class="form-control form-control-sm" placeholder="CMP-ID / text..." style="font-size: 0.78rem; height: 30px; width: 150px; background: #ffffff;">
+                    </div>
+                    <div class="col-auto">
+                        <button type="submit" class="btn btn-primary btn-sm" style="font-size: 0.78rem; height: 30px; font-weight: 600;"><i data-feather="filter" class="me-1" style="width: 12px; height: 12px;"></i>Filter</button>
+                        <button type="button" class="btn btn-outline-light btn-sm ms-1" onclick="resetComplaintsModalFilters()" style="font-size: 0.78rem; height: 30px;">Reset</button>
+                    </div>
+                </form>
+                <div id="complaintsExportNotice" class="mt-2 small text-warning" style="display: none;"></div>
             </div>
             <div class="modal-body p-0">
                 <div class="table-responsive-xl">
@@ -1431,37 +1453,11 @@
               </td>
               <td>
                 @php
-                  // Map 'new' status to 'assigned' for display
-                  $displayStatus = ($complaint->status === 'new') ? 'assigned' : $complaint->status;
-                  $fullStatusText = $complaint->getStatusDisplayAttribute();
-                  $shortStatusText = $fullStatusText;
-                  $hoverText = $fullStatusText;                  // Set short text and hover text for specific statuses
+                  $displayStatus = \App\Models\Complaint::canonicalStatusKey((string) $complaint->status);
+                  $fullStatusText = \App\Models\Complaint::labelForKey($displayStatus);
+                  $statusBg = \App\Models\Complaint::colorForKey($displayStatus);
                 @endphp
-                  @if($displayStatus === 'resolved')
-                   <span class="status-badge status-{{ $displayStatus }}" style="background-color: #64748b !important; color: #ffffff !important; border-color: #475569 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">Addressed</span>
-                  @elseif($displayStatus === 'in_progress')
-                   <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec5454 !important; color: #ffffff !important; border-color: #b13030 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">In Progress</span>
-                @elseif($displayStatus === 'assigned')
-                  @if($fullStatusText === 'Unassigned')
-                    <span class="status-badge status-{{ $displayStatus }}" style="background-color: #000000 !important; color: #ffffff !important; border-color: #000000 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">Unassigned</span>
-                  @else
-                    <span class="status-badge status-{{ $displayStatus }}" style="background-color: #16a34a !important; color: #ffffff !important; border-color: #15803d !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
-                  @endif
-                @elseif($displayStatus === 'unassigned')
-                   <span class="status-badge status-unassigned" style="background-color: #000000 !important; color: #ffffff !important; border-color: #000000 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">Unassigned</span>
-                @elseif($displayStatus === 'work_performa')
-                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec5454 !important; color: #ffffff !important; border-color: #b13030 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
-                @elseif($displayStatus === 'maint_performa')
-                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec5454 !important; color: #ffffff !important; border-color: #b13030 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
-                @elseif($displayStatus === 'un_authorized')
-                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec4899 !important; color: #ffffff !important; border-color: #db2777 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
-                @elseif($displayStatus === 'product_na')
-                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #ec5454 !important; color: #ffffff !important; border-color: #b13030 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
-                @elseif($displayStatus === 'door_lock')
-                  <span class="status-badge status-{{ $displayStatus }}" style="background-color: #000000 !important; color: #ffffff !important; border-color: #333333 !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">Door Lock</span>
-                @else
-                  <span class="status-badge status-{{ $displayStatus }}" style="color: #ffffff !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
-                @endif
+                <span class="status-badge status-{{ $displayStatus }}" style="background-color: {{ $statusBg }} !important; color: #ffffff !important; border-color: {{ $statusBg }} !important; padding: 3px 6px !important; font-size: 10px !important; border-radius: 6px !important; display: inline-block !important; width: 120px !important; text-align: center !important;" title="{{ $fullStatusText }}">{{ $fullStatusText }}</span>
               </td>
               <td>
                 @if(strtolower($complaint->priority ?? 'normal') === 'emergency')
@@ -1638,35 +1634,16 @@
     // Complaints by Status Chart
   @php
     // Status colors mapping (same as in approvals view)
-    $statusColorMap = [
-      'unassigned' => '#f59e0b', // Orange
-      'assigned' => '#16a34a', // Green
-      'in_progress' => '#ec5454', // Red-ish
-      'resolved' => '#64748b', // Grey
-      'maintenance_performa' => '#60a5fa', // Light Blue
-      'product_na' => '#f97316', // Orange
-      'un_authorized' => '#ec4899', // Pink
-      'door_lock' => '#000000', // Black
-    ];
+    $catalog = \App\Models\Complaint::getStatusCatalog();
+    $statusColorMap = array_map(static fn (array $e): string => $e['color'], $catalog);
 
-    // All possible statuses (in display order). The two performa statuses are
-    // combined into one "Maintenance Performa" slice.
-    $allPossibleStatuses = [
-      'unassigned',
-      'assigned',
-      'in_progress',
-      'resolved',
-      'maintenance_performa',
-      'product_na',
-      'un_authorized',
-      'door_lock',
-    ];
+    // All possible statuses (in exact client display order).
+    $allPossibleStatuses = array_keys($catalog);
 
     // Ensure we preserve the order of statuses and include all possible statuses
     $statusKeys = isset($complaintsByStatus) ? array_keys($complaintsByStatus) : [];
     $statusData = isset($complaintsByStatus) ? array_values($complaintsByStatus) : [0, 0, 0, 0, 0];
 
-    // Merge with all possible statuses to ensure all are included (even with 0 count)
     $mergedStatusData = [];
     $mergedStatusKeys = [];
     foreach ($allPossibleStatuses as $status) {
@@ -1674,35 +1651,18 @@
       $mergedStatusData[] = isset($complaintsByStatus[$status]) ? $complaintsByStatus[$status] : 0;
     }
 
-    // Use merged data if we have complaintsByStatus, otherwise use original
     if (isset($complaintsByStatus) && !empty($complaintsByStatus)) {
       $statusKeys = $mergedStatusKeys;
       $statusData = $mergedStatusData;
     }
 
-    $statusLabels = isset($complaintsByStatus) ? array_map(function($status) {
-      $label = ucfirst(str_replace('_', ' ', $status));
-      // Handle special cases
-      if ($label === 'Resolved') {
-        return 'Addressed';
-      } elseif ($status === 'unassigned') {
-        return 'Unassigned';
-      } elseif ($status === 'maintenance_performa' || $status === 'work_performa' || $status === 'maint_performa') {
-        return 'Maintenance Performa';
-      } elseif ($status === 'product_na') {
-        return 'Store N/A';
-      } elseif ($status === 'un_authorized') {
-        return 'Un-Authorized';
-      } elseif ($status === 'in_progress') {
-        return 'In Progress';
-      }
-      return $label;
-    }, $statusKeys) : ['Unassigned', 'Assigned', 'In Progress', 'Addressed'];
+    $statusLabels = isset($complaintsByStatus)
+      ? array_map(static fn (string $status): string => \App\Models\Complaint::labelForKey($status), $statusKeys)
+      : array_values(array_map(static fn (array $e): string => $e['label'], $catalog));
 
-    // Map colors based on status keys - ensure same order as data
-    $statusColors = isset($complaintsByStatus) ? array_map(function($status) use ($statusColorMap) {
-      return $statusColorMap[$status] ?? '#64748b'; // Default gray if status not found
-    }, $statusKeys) : ['#3b82f6', '#f59e0b', '#a855f7', '#22c55e', '#6b7280'];
+    $statusColors = isset($complaintsByStatus)
+      ? array_map(static fn (string $status): string => \App\Models\Complaint::colorForKey($status), $statusKeys)
+      : array_values($statusColorMap);
   @endphp
     var statusDataArray = @json($statusData);
     var statusLabelsArray = @json($statusLabels);
@@ -2106,9 +2066,9 @@
         .then(response => response.json())
         .then(data => {
           // Update real-time data here if needed
-          console.log('Dashboard updated:', data);
+          // 'Dashboard updated:', data);
         })
-        .catch(error => console.error('Error updating dashboard:', error));
+        .catch(error => // 'Error updating dashboard:', error));
     }, 300000); // 5 minutes
 
     // Dropdown Helper Functions for Multiselect Dropdowns
@@ -2291,7 +2251,7 @@
         const start = document.getElementById('startDate').value;
         const end = document.getElementById('endDate').value;
         if (!start || !end) {
-          alert('Please select both Start and End dates.');
+          window.cmsNotify('Please select both Start and End dates.');
           return;
         }
         applyDashboardFilters();
@@ -2417,7 +2377,62 @@
     }
 
     // --- Added for Dashboard Popup ---
+    function cmsModalNotice(message) {
+        const el = document.getElementById('complaintsExportNotice');
+        if (!el) {
+            if (message) window.cmsNotify(message, 'info');
+            return;
+        }
+        el.textContent = message || '';
+        el.style.display = message ? 'block' : 'none';
+    }
+
+    function syncComplaintsModalFilters() {
+        const params = new URLSearchParams(window.location.search);
+        const setVal = function (id, key) {
+            const el = document.getElementById(id);
+            if (el) el.value = params.get(key) || '';
+        };
+        setVal('modalDateFrom', 'date_from');
+        setVal('modalDateTo', 'date_to');
+        setVal('modalStatusFilter', 'status');
+        setVal('modalHouseNo', 'house_no');
+        setVal('modalSearch', 'search');
+    }
+
+    window.applyComplaintsModalFilters = function () {
+        const modalElement = document.getElementById('complaintsListModal');
+        if (!modalElement) return;
+
+        const params = new URLSearchParams(window.location.search);
+        ['date_from', 'date_to', 'status', 'house_no', 'search'].forEach(function (key) {
+            params.delete(key);
+        });
+
+        const form = document.getElementById('complaintsModalFiltersForm');
+        if (form) {
+            new FormData(form).forEach(function (value, key) {
+                const trimmed = String(value || '').trim();
+                if (trimmed !== '') params.set(key, trimmed);
+            });
+        }
+
+        params.delete('modal');
+        params.delete('page');
+        history.replaceState(null, '', window.location.pathname + (params.toString() ? '?' + params.toString() : ''));
+        cmsModalNotice('');
+        window.showComplaintsModal(modalElement.dataset.activeParam || 'all');
+    };
+
+    window.resetComplaintsModalFilters = function () {
+        const form = document.getElementById('complaintsModalFiltersForm');
+        if (form) form.reset();
+        window.applyComplaintsModalFilters();
+    };
+
     window.showComplaintsModal = function(param) {
+        syncComplaintsModalFilters();
+        cmsModalNotice('');
         const modalElement = document.getElementById('complaintsListModal');
         modalElement.dataset.activeParam = param;
         const modal = new bootstrap.Modal(modalElement);
@@ -2513,7 +2528,7 @@
             }
         })
         .catch(err => {
-            console.error(err);
+            // err);
             tbody.innerHTML = '<tr><td colspan="11" class="text-center py-4 text-danger">Error loading data.</td></tr>';
         });
     };
@@ -2569,7 +2584,7 @@
         const tick = function () {
             if (Date.now() - startedAt > maxWaitMs) {
                 restore();
-                alert('The export is taking longer than expected. Please try again or narrow the date range.');
+                cmsModalNotice('The export is taking longer than expected. Please try again or narrow the date range.');
                 return;
             }
 
@@ -2594,7 +2609,7 @@
 
                 if (data.status === 'failed' || data.status === 'missing') {
                     restore();
-                    alert(data.message || 'The export could not be generated. Please try again.');
+                    cmsModalNotice(data.message || 'The export could not be generated. Please try again.');
                     return;
                 }
 
@@ -2614,7 +2629,7 @@
                 failures++;
                 if (failures >= 10) {
                     restore();
-                    alert('Lost connection while preparing the export. Please try again.');
+                    cmsModalNotice('Lost connection while preparing the export. Please try again.');
                     return;
                 }
                 setTimeout(tick, 3000);
@@ -2625,8 +2640,7 @@
         setTimeout(tick, 1200);
     }
 
-    // Server-backed PDF exporter for the modal table. The server caps the row
-    // count and returns a clear message when the filters need narrowing.
+    // Server-backed PDF exporter: downloads a real paginated PDF with no print popup.
     window.exportModalToPdf = function() {
         const modalElement = document.getElementById('complaintsListModal');
         if (!modalElement) return;
@@ -2637,250 +2651,65 @@
             btn.disabled = true;
             btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Exporting...';
         }
+        cmsModalNotice('');
 
         const params = buildComplaintExportParams();
         params.set('format', 'pdf');
+        const titleEl = document.getElementById('complaintsListModalLabel');
+        params.set('title', titleEl ? titleEl.textContent.trim() : 'Complaints Report');
 
         const url = "{{ route('admin.complaints.export') }}?" + params.toString();
 
         fetch(url, {
             headers: {
-                'Accept': 'application/json',
+                'Accept': 'application/json, application/pdf',
                 'X-Requested-With': 'XMLHttpRequest'
             }
         })
         .then(function (response) {
-            return response.json()
-                .catch(function () { return {}; })
-                .then(function (data) { return { ok: response.ok, data: data }; });
-        })
-        .then(function (result) {
-            const data = result.data || {};
+            const contentType = response.headers.get('content-type') || '';
 
-            if (!result.ok) {
+            if (contentType.indexOf('application/json') !== -1) {
+                return response.json().catch(function () { return {}; }).then(function (data) {
+                    if (response.status === 202 && data.token) {
+                        pollComplaintExport(data.token, btn, originalHtml);
+                        return;
+                    }
+
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = originalHtml;
+                    }
+                    cmsModalNotice(data.message || 'Unable to export PDF for the selected filters.');
+                });
+            }
+
+            return response.blob().then(function (blob) {
                 if (btn) {
                     btn.disabled = false;
                     btn.innerHTML = originalHtml;
                 }
-                alert(data.message || 'Unable to export PDF for the selected filters.');
-                return;
-            }
 
-            if (!data.complaints || data.complaints.length === 0) {
-                if (btn) {
-                    btn.disabled = false;
-                    btn.innerHTML = originalHtml;
-                }
-                alert('No complaints found to export.');
-                return;
-            }
+                const dateStr = new Date().toISOString().slice(0, 10);
+                const downloadUrl = URL.createObjectURL(blob);
+                const link = document.createElement('a');
 
-            if (btn) {
-                btn.disabled = false;
-                btn.innerHTML = originalHtml;
-            }
+                link.setAttribute('href', downloadUrl);
+                link.setAttribute('download', 'complaints_report_' + dateStr + '.pdf');
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
 
-            const modalTitle = document.getElementById('complaintsListModalLabel').textContent.trim() || 'Complaints';
-            const totalCount = data.total || data.complaints.length;
-            const printedDate = new Date().toLocaleString();
-
-            let rowsHtml = '';
-            data.complaints.forEach(function (row) {
-                const cmpId = row.cmp_id || ('CMP-' + String(row.id || '').padStart(4, '0'));
-                const regDate = row.created_at || '-';
-                const houseNo = row.house_no || 'N/A';
-                const category = row.category || 'N/A';
-                const subCategory = row.sub_category || '-';
-                const type = row.type || 'N/A';
-                const pVal = (row.priority || 'Normal').trim();
-                const isEmerg = ['emergency', 'urgent', 'high'].indexOf(pVal.toLowerCase()) !== -1;
-                const priorityBadge = '<span class="badge ' + (isEmerg ? 'badge-emergency' : 'badge-normal') + '">' + (isEmerg ? 'Emergency' : 'Normal') + '</span>';
-                const description = row.description || 'N/A';
-
-                rowsHtml += `
-                    <tr>
-                        <td style="text-align: center; font-weight: 700; white-space: nowrap;">${cmpId}</td>
-                        <td style="white-space: nowrap;">${regDate}</td>
-                        <td style="text-align: center; font-weight: 600; white-space: nowrap;">${houseNo}</td>
-                        <td style="white-space: nowrap;">${category}</td>
-                        <td style="white-space: nowrap;">${subCategory}</td>
-                        <td>${type}</td>
-                        <td style="text-align: center;">${priorityBadge}</td>
-                        <td style="font-size: 9.5px; line-height: 1.3;">${description}</td>
-                    </tr>
-                `;
+                setTimeout(function () { URL.revokeObjectURL(downloadUrl); }, 10000);
             });
-
-            const htmlContent = `
-                <!DOCTYPE html>
-                <html>
-                <head>
-                    <meta charset="utf-8">
-                    <title>${modalTitle} - Complaints Report</title>
-                    <style>
-                        @page {
-                            size: A4 landscape;
-                            margin: 8mm;
-                        }
-                        * {
-                            box-sizing: border-box;
-                            -webkit-print-color-adjust: exact !important;
-                            print-color-adjust: exact !important;
-                        }
-                        body {
-                            font-family: 'Segoe UI', Arial, sans-serif;
-                            font-size: 10px;
-                            color: #1e293b;
-                            margin: 0;
-                            padding: 10px;
-                            background: #ffffff;
-                        }
-                        .report-header {
-                            display: flex;
-                            justify-content: space-between;
-                            align-items: flex-end;
-                            border-bottom: 2px solid #0f172a;
-                            padding-bottom: 8px;
-                            margin-bottom: 12px;
-                        }
-                        .report-title h2 {
-                            margin: 0;
-                            font-size: 15px;
-                            font-weight: 800;
-                            color: #0f172a;
-                            text-transform: uppercase;
-                            letter-spacing: 0.5px;
-                        }
-                        .report-title p {
-                            margin: 2px 0 0 0;
-                            font-size: 11px;
-                            color: #64748b;
-                            font-weight: 600;
-                        }
-                        .report-meta {
-                            text-align: right;
-                            font-size: 9.5px;
-                            color: #64748b;
-                        }
-                        .report-meta strong {
-                            color: #0f172a;
-                        }
-                        table {
-                            width: 100%;
-                            border-collapse: collapse;
-                            margin-bottom: 10px;
-                        }
-                        th {
-                            background-color: #0f172a !important;
-                            color: #ffffff !important;
-                            font-weight: 700;
-                            font-size: 9.5px;
-                            text-transform: uppercase;
-                            letter-spacing: 0.3px;
-                            padding: 6px 5px;
-                            border: 1px solid #0f172a;
-                            text-align: left;
-                        }
-                        td {
-                            border: 1px solid #cbd5e1;
-                            padding: 5px;
-                            vertical-align: middle;
-                            font-size: 9.5px;
-                        }
-                        tr:nth-child(even) {
-                            background-color: #f8fafc !important;
-                        }
-                        .badge {
-                            display: inline-block;
-                            padding: 2px 6px;
-                            border-radius: 3px;
-                            font-size: 8.5px;
-                            font-weight: 700;
-                            text-transform: uppercase;
-                        }
-                        .badge-emergency {
-                            background-color: #fee2e2 !important;
-                            color: #991b1b !important;
-                            border: 1px solid #f87171;
-                        }
-                        .badge-normal {
-                            background-color: #eff6ff !important;
-                            color: #1e40af !important;
-                            border: 1px solid #93c5fd;
-                        }
-                        .report-footer {
-                            display: flex;
-                            justify-content: space-between;
-                            align-items: center;
-                            border-top: 1px solid #cbd5e1;
-                            padding-top: 6px;
-                            margin-top: 10px;
-                            font-size: 9px;
-                            color: #64748b;
-                        }
-                        .no-print {
-                            display: none;
-                        }
-                    </style>
-                </head>
-                <body>
-                    <div class="report-header">
-                        <div class="report-title">
-                            <h2>CMS COMPLAINT MANAGEMENT SYSTEM</h2>
-                            <p>${modalTitle}</p>
-                        </div>
-                        <div class="report-meta">
-                            <div><strong>Printed:</strong> ${printedDate}</div>
-                            <div><strong>Total Records:</strong> ${totalCount}</div>
-                        </div>
-                    </div>
-
-                    <table>
-                        <thead>
-                            <tr>
-                                <th style="width: 8%; text-align: center;">CMP-ID</th>
-                                <th style="width: 14%;">Register Date</th>
-                                <th style="width: 8%; text-align: center;">House No</th>
-                                <th style="width: 9%;">Category</th>
-                                <th style="width: 10%;">Sub Category</th>
-                                <th style="width: 14%;">Type</th>
-                                <th style="width: 9%; text-align: center;">Priority</th>
-                                <th style="width: 28%;">Description</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${rowsHtml}
-                        </tbody>
-                    </table>
-
-                    <div class="report-footer">
-                        <div>CMS Portal | Confidential</div>
-                        <div>Total Complaints: <strong>${totalCount}</strong></div>
-                    </div>
-                </body>
-                </html>
-            `;
-
-            const printWindow = window.open('', '_blank');
-            if (printWindow) {
-                printWindow.document.open();
-                printWindow.document.write(htmlContent);
-                printWindow.document.close();
-                printWindow.focus();
-                setTimeout(function () {
-                    printWindow.print();
-                }, 300);
-            } else {
-                alert('Pop-up blocked! Please allow pop-ups for this site to export PDF.');
-            }
         })
-        .catch(function (err) {
-            console.error(err);
+        .catch(function () {
             if (btn) {
                 btn.disabled = false;
                 btn.innerHTML = originalHtml;
             }
-            alert('Error exporting PDF data. Please try again.');
+            cmsModalNotice('Error exporting PDF. Please try again.');
         });
     };
 
@@ -2923,7 +2752,7 @@
                         btn.disabled = false;
                         btn.innerHTML = originalHtml;
                     }
-                    alert(data.message || 'Unable to export Excel for the selected filters.');
+                    cmsModalNotice(data.message || 'Unable to export Excel for the selected filters.');
                 });
             }
 
@@ -2949,12 +2778,12 @@
             });
         })
         .catch(function (err) {
-            console.error(err);
+            // err);
             if (btn) {
                 btn.disabled = false;
                 btn.innerHTML = originalHtml;
             }
-            alert('Error exporting data. Please try again.');
+            cmsModalNotice('Error exporting data. Please try again.');
         });
     };
 
@@ -2968,7 +2797,7 @@
     // View Complaint Details
     window.viewComplaint = function(complaintId) {
         if (!complaintId) {
-            alert('Invalid complaint ID');
+            window.cmsNotify('Invalid complaint ID', 'error');
             return;
         }
         
@@ -3044,7 +2873,7 @@
             }
         })
         .catch(err => {
-            console.error(err);
+            // err);
             modalBody.innerHTML = '<div class="text-center py-5 text-danger">Error loading data.</div>';
         });
     }

@@ -98,12 +98,16 @@ class XlsxExporter
     }
 
     /**
-     * PDF is rendered client-side from a JSON payload; keep it small enough
-     * that the browser does not freeze.
+     * Capacity shared by both PDF and Excel export buttons: average
+     * complaints per active year + 5,000 rows (10,000 minimum).
      */
     public static function pdfRowLimit(): int
     {
-        return (int) config('exports.complaints.pdf_limit', 5000);
+        if (env('COMPLAINT_EXPORT_PDF_LIMIT') !== null) {
+            return (int) env('COMPLAINT_EXPORT_PDF_LIMIT');
+        }
+
+        return ComplaintExportLimit::rowLimit();
     }
 
     private function makeWriter(): Writer

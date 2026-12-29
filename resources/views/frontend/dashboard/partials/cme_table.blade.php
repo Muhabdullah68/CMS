@@ -15,7 +15,7 @@
         <tr>
             @foreach($tableEntities as $entity)
                 <th class="px-2 py-1 text-center text-xs font-bold text-gray-900 uppercase tracking-wider border-r border-gray-200">Total</th>
-                <th class="px-2 py-1 text-center text-xs font-bold text-gray-900 uppercase tracking-wider border-r border-gray-200">Addressed</th>
+                <th class="px-2 py-1 text-center text-xs font-bold text-gray-900 uppercase tracking-wider border-r border-gray-200">Address</th>
             @endforeach
         </tr>
     </thead>

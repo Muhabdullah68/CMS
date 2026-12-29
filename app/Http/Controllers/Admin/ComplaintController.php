@@ -184,7 +184,7 @@ class ComplaintController extends Controller
             }
 
             $assignedEmpId = $request->assigned_employee_id ?: null;
-            $complaintStatus = $assignedEmpId ? Complaint::STATUS_IN_PROGRESS : Complaint::STATUS_UNASSIGNED;
+            $complaintStatus = Complaint::STATUS_UNASSIGNED;
 
             $complaint = Complaint::create([
                 'complaint_title_id' => $complaintTitleId,
@@ -318,7 +318,7 @@ class ComplaintController extends Controller
                 }
 
                 $assignedEmpId = $entry['assigned_employee_id'] ?? null ?: null;
-                $complaintStatus = $assignedEmpId ? Complaint::STATUS_IN_PROGRESS : Complaint::STATUS_UNASSIGNED;
+                $complaintStatus = Complaint::STATUS_UNASSIGNED;
 
                 $complaint = Complaint::create([
                     'complaint_title_id' => $complaintTitleId,
@@ -582,8 +582,8 @@ class ComplaintController extends Controller
 
         $statusNotified = false;
         if ($statusChanged && ! $statusOnlyFromAssignment) {
-            $statusDisplay = $newStatusKey === 'resolved' ? 'addressed' : $newStatusKey;
-            $oldStatusDisplay = $oldStatus === 'resolved' ? 'addressed' : $oldStatus;
+            $statusDisplay = \App\Models\Complaint::labelForKey((string) $newStatusKey);
+            $oldStatusDisplay = \App\Models\Complaint::labelForKey((string) $oldStatus);
             $currentEmployee = Employee::first();
             if ($currentEmployee) {
                 $updaterName = auth()->user()->name ?? auth()->user()->username ?? 'Staff';
@@ -757,7 +757,7 @@ class ComplaintController extends Controller
     public function updateStatus(Request $request, Complaint $complaint)
     {
         $validator = Validator::make($request->all(), [
-            'status' => 'required|in:new,assigned,in_progress,resolved,work_performa,maint_performa,product_na,un_authorized,door_lock',
+            'status' => 'required|in:unassigned,new,in_progress,assigned,resolved,maintenance_performa,work_performa,maint_performa,product_na,un_authorized,door_lock',
             'notes' => 'nullable|string',
             'remarks' => 'nullable|string',
         ]);
@@ -827,8 +827,8 @@ class ComplaintController extends Controller
         if ($currentEmployee && $statusChanged) {
             $updaterName = auth()->user()->name ?? auth()->user()->username ?? 'Staff';
             // Initialize log remarks with status change message
-            $statusDisplay = $newStatusKey === 'resolved' ? 'addressed' : $newStatusKey;
-            $oldStatusDisplay = $oldStatus === 'resolved' ? 'addressed' : $oldStatus;
+            $statusDisplay = \App\Models\Complaint::labelForKey((string) $newStatusKey);
+            $oldStatusDisplay = \App\Models\Complaint::labelForKey((string) $oldStatus);
             $logRemarks = "Status changed from {$oldStatusDisplay} to {$statusDisplay} by {$updaterName}";
 
             if ($remarks) {
@@ -1043,7 +1043,7 @@ class ComplaintController extends Controller
 
             case 'change_status':
                 $validator = Validator::make($request->all(), [
-                    'status' => 'required|in:new,assigned,in_progress,resolved,work_performa,maint_performa,product_na,un_authorized,door_lock',
+                    'status' => 'required|in:unassigned,new,in_progress,assigned,resolved,maintenance_performa,work_performa,maint_performa,product_na,un_authorized,door_lock',
                 ]);
 
                 if ($validator->fails()) {
@@ -1218,15 +1218,15 @@ class ComplaintController extends Controller
     }
 
     /**
-     * Export complaints to a real .xlsx workbook, or return the capped JSON
-     * payload used by the in-browser PDF renderer.
+     * Export complaints to a real paginated .pdf or .xlsx file.
+     * Large exports are handled by the detached CLI worker.
      */
     public function export(Request $request, ComplaintExportService $exporter, ExportJobStore $store)
     {
         $user = Auth::user();
 
         $filters = $request->query();
-        unset($filters['export_all'], $filters['export_format'], $filters['format']);
+        unset($filters['export_all'], $filters['export_format'], $filters['format'], $filters['title']);
 
         $format = strtolower((string) $request->input('export_format', $request->input('format', 'xlsx')));
         $total = $exporter->count($filters, $user);
@@ -1242,34 +1242,53 @@ class ComplaintController extends Controller
             return redirect()->back()->with('error', 'No complaints found for the selected filters.');
         }
 
+        $syncLimit = XlsxExporter::synchronousRowLimit();
+
         if ($format === 'pdf') {
             $limit = XlsxExporter::pdfRowLimit();
 
             if ($total > $limit) {
                 return response()->json([
-                    'message' => "This selection contains {$total} complaints. PDF export is limited to {$limit} rows. Please use Export to Excel for the full dataset, or narrow the filters for PDF.",
+                    'message' => "This selection contains {$total} complaints. PDF export supports up to {$limit} rows. Please use Export to Excel for the full dataset, or narrow the filters for PDF.",
                     'total' => $total,
                     'limit' => $limit,
                 ], 422);
             }
 
-            return response()->json([
-                'complaints' => $exporter->pdfRows($filters, $user),
-                'total' => $total,
-            ]);
+            $title = mb_substr(trim((string) $request->input('title', 'Complaints Report')) ?: 'Complaints Report', 0, 100);
+
+            if ($total > $syncLimit) {
+                $token = $store->create($filters, (int) $user->id, $total, 'pdf');
+                $store->update($token, ['title' => $title]);
+                $this->spawnExportWorker($token);
+
+                return response()->json([
+                    'status' => 'queued',
+                    'token' => $token,
+                    'total' => $total,
+                    'message' => "Preparing a PDF with {$total} complaints in the background.",
+                ], 202);
+            }
+
+            $path = storage_path('app/exports/sync-' . Str::random(24) . '.pdf');
+            $exporter->writePdfToFile($filters, $user, $path, $title, $limit);
+
+            return response()
+                ->download($path, 'complaints_export_' . now()->format('Y-m-d_H-i-s') . '.pdf', [
+                    'Content-Type' => 'application/pdf',
+                ])
+                ->deleteFileAfterSend(true);
         }
 
         if (!in_array($format, ['xlsx', 'excel', 'csv'], true)) {
             return response()->json(['message' => 'Unsupported export format.'], 422);
         }
 
-        $syncLimit = XlsxExporter::synchronousRowLimit();
-
         // A very large export would exceed the web server / PHP-FPM request
         // timeout, so hand it to the detached CLI worker and let the browser
         // poll for completion.
         if ($total > $syncLimit) {
-            $token = $store->create($filters, (int) $user->id, $total);
+            $token = $store->create($filters, (int) $user->id, $total, 'xlsx');
             $this->spawnExportWorker($token);
 
             return response()->json([
@@ -1304,6 +1323,7 @@ class ComplaintController extends Controller
             'total' => $job['total'] ?? null,
             'rows' => $job['rows'] ?? null,
             'processed_rows' => $job['processed_rows'] ?? null,
+            'format' => $job['format'] ?? 'xlsx',
             'message' => $job['message'] ?? null,
         ];
 
@@ -1329,13 +1349,13 @@ class ComplaintController extends Controller
             abort(404);
         }
 
-        $path = $store->workbookPath($token);
+        $path = $store->outputPath($token);
 
         if (!is_file($path)) {
             abort(404);
         }
 
-        return response()->download($path, $job['file'] ?? $store->workbookFilename($token));
+        return response()->download($path, $job['file'] ?? $store->outputFilename($token));
     }
 
     private function spawnExportWorker(string $token): void

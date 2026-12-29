@@ -19,6 +19,22 @@
     </div>
   </div> 
 
+  <!-- EXPORT CONTROLS (visible before any filter is applied) -->
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    @php
+      $approvalsExportLimit = number_format($exportLimit ?? \App\Services\Export\XlsxExporter::pdfRowLimit());
+    @endphp
+    <button type="button" class="btn btn-danger btn-sm d-inline-flex align-items-center text-white" onclick="exportApprovalsToPdf()"
+      style="background-color: #dc2626; border-color: #b91c1c; font-weight: 600; font-size: 0.75rem; height: 30px;">
+      <i data-feather="file-text" class="me-1" style="width: 14px; height: 14px;"></i> Export to PDF ({{ $approvalsExportLimit }})
+    </button>
+    <button type="button" class="btn btn-success btn-sm d-inline-flex align-items-center text-white" onclick="exportApprovalsToExcel()"
+      style="background-color: #16a34a; border-color: #15803d; font-weight: 600; font-size: 0.75rem; height: 30px;">
+      <i data-feather="download" class="me-1" style="width: 14px; height: 14px;"></i> Export to Excel ({{ $approvalsExportLimit }})
+    </button>
+    <span id="approvalsExportNotice" class="small text-warning" style="display: none;"></span>
+  </div>
+
   <!-- FILTERS -->
   <div class="card-glass mb-2" style="display: inline-block; width: fit-content; padding: 0.75rem;">
     <form id="approvalsFiltersForm" method="GET" action="{{ route('admin.approvals.index') }}"
@@ -86,21 +102,13 @@
               @endforeach
             @else
               <option value="unassigned" {{ request('status') == 'unassigned' ? 'selected' : '' }}>Unassigned</option>
-              <option value="assigned" {{ request('status') == 'assigned' ? 'selected' : '' }}>Assigned</option>
               <option value="in_progress" {{ request('status') == 'in_progress' ? 'selected' : '' }}>In Progress</option>
-              <option value="resolved" {{ request('status') == 'resolved' ? 'selected' : '' }}>Addressed</option>
-              <option value="work_performa" {{ request('status') == 'work_performa' ? 'selected' : '' }}>Maintenance Performa
-              </option>
-              <option value="maint_performa" {{ request('status') == 'maint_performa' ? 'selected' : '' }}>Maint Performa
-              </option>
-              <option value="product_na" {{ request('status') == 'product_na' ? 'selected' : '' }}>Store N/A</option>
-              <option value="un_authorized" {{ request('status') == 'un_authorized' ? 'selected' : '' }}>Un-Authorized
-              </option>
-              <option value="door_lock" {{ request('status') == 'door_lock' ? 'selected' : '' }}>Door Lock
-              </option>
-              <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending</option>
-              <option value="approved" {{ request('status') == 'approved' ? 'selected' : '' }}>Approved</option>
-              <option value="rejected" {{ request('status') == 'rejected' ? 'selected' : '' }}>Rejected</option>
+              <option value="assigned" {{ request('status') == 'assigned' ? 'selected' : '' }}>Assigned</option>
+              <option value="resolved" {{ request('status') == 'resolved' ? 'selected' : '' }}>Address</option>
+              <option value="maintenance_performa" {{ request('status') == 'maintenance_performa' ? 'selected' : '' }}>Maintenance Performa</option>
+              <option value="product_na" {{ request('status') == 'product_na' ? 'selected' : '' }}>Store NA</option>
+              <option value="un_authorized" {{ request('status') == 'un_authorized' ? 'selected' : '' }}>Unauthorized</option>
+              <option value="door_lock" {{ request('status') == 'door_lock' ? 'selected' : '' }}>Door Lock</option>
             @endif
           </select>
         </div>
@@ -191,30 +199,20 @@
                   $complaintStatus = $rawStatus;
                 }
 
-                $statusDisplay = $complaintStatus == 'in_progress' ? 'In Progress' :
-                  ($complaintStatus == 'resolved' ? 'Addressed' :
-                    ucfirst(str_replace('_', ' ', $complaintStatus)));
+                $statusDisplay = \App\Models\Complaint::labelForKey((string) $complaintStatus);
 
                 // Status colors mapping
                 // Performa column colors (original colors for badges)
-                $performaColors = [
-                  'work_performa' => ['bg' => '#60a5fa', 'text' => '#ffffff', 'border' => '#3b82f6'], // Light Blue
-                  'maint_performa' => ['bg' => '#eab308', 'text' => '#ffffff', 'border' => '#ca8a04'], // Dark Yellow
-                  'product_na' => ['bg' => '#f97316', 'text' => '#ffffff', 'border' => '#c2410c'], // Orange
-                ];
+                $catalog = \App\Models\Complaint::getStatusCatalog();
+                $performaColors = array_map(
+                  static fn (array $e): array => ['bg' => $e['color'], 'text' => '#ffffff', 'border' => $e['color']],
+                  $catalog
+                );
+                $performaColors['work_performa'] = $performaColors['maintenance_performa'];
+                $performaColors['maint_performa'] = $performaColors['maintenance_performa'];
 
-                // Status column colors (updated to match dashboard stat cards)
-                $statusColors = [
-                  'in_progress' => ['bg' => '#dc2626', 'text' => '#ffffff', 'border' => '#b91c1c'], // Red
-                  'resolved' => ['bg' => '#64748b', 'text' => '#ffffff', 'border' => '#475569'], // Grey (swapped from green)
-                  'work_performa' => ['bg' => '#60a5fa', 'text' => '#ffffff', 'border' => '#3b82f6'], // Light Blue (matching badge)
-                  'maint_performa' => ['bg' => '#eab308', 'text' => '#ffffff', 'border' => '#ca8a04'], // Dark Yellow (matching badge)
-                  'product_na' => ['bg' => '#f97316', 'text' => '#ffffff', 'border' => '#c2410c'], // Orange (for status column)
-                  'un_authorized' => ['bg' => '#ec4899', 'text' => '#ffffff', 'border' => '#db2777'], // Pink
-                  'door_lock' => ['bg' => '#000000', 'text' => '#ffffff', 'border' => '#000000'], // Black
-                  'assigned' => ['bg' => '#16a34a', 'text' => '#ffffff', 'border' => '#15803d'], // Green
-                  'unassigned' => ['bg' => '#000000', 'text' => '#ffffff', 'border' => '#333333'], // Black
-                ];
+                // Status colors (exact DWEC palette across the system)
+                $statusColors = $performaColors;
 
                 // Get current status color or default
                 $currentStatusColor = $statusColors[$complaintStatus] ?? $statusColors['unassigned'];
@@ -277,9 +275,9 @@
                         if ($performaTypeToShow === 'work_performa') {
                           $performaTypeLabel = 'Maintenance Performa';
                         } elseif ($performaTypeToShow === 'maint_performa') {
-                          $performaTypeLabel = 'Maint Performa';
+                          $performaTypeLabel = 'Maintenance Performa';
                         } elseif ($performaTypeToShow === 'product_na') {
-                          $performaTypeLabel = 'Store N/A';
+                          $performaTypeLabel = 'Store NA';
                         } else {
                           $performaTypeLabel = ucwords(str_replace('_', ' ', $performaTypeToShow));
                         }
@@ -311,7 +309,7 @@
                   @if($complaintStatus == 'resolved')
                     <div class="status-chip"
                       style="background-color: {{ $statusColors['resolved']['bg'] }}; color: {{ $statusColors['resolved']['text'] }}; border-color: {{ $statusColors['resolved']['border'] }}; width: 100px; height: 24px; justify-content: center;">
-                      <span style="font-size: 9px; font-weight: 700; color: white !important;">Addressed</span>
+                      <span style="font-size: 9px; font-weight: 700; color: white !important;">Address</span>
                     </div>
                   @elseif($complaintStatus == 'in_progress' || ($hasPerformaType && in_array($performaTypeValue, ['product_na', 'work_performa', 'maint_performa']) && $complaintStatus != 'resolved') || in_array($rawStatus, ['work_performa', 'maint_performa', 'product_na']))
                     @php
@@ -363,15 +361,15 @@
                           <option value="assigned" {{ $displayStatusForSelect == 'assigned' ? 'selected' : '' }}>Assigned</option>
                           <option value="in_progress" {{ $displayStatusForSelect == 'in_progress' ? 'selected' : '' }}>In Progress
                           </option>
-                          <option value="resolved" {{ $displayStatusForSelect == 'resolved' ? 'selected' : '' }}>Addressed</option>
+                          <option value="resolved" {{ $displayStatusForSelect == 'resolved' ? 'selected' : '' }}>Address</option>
                           <option value="work_performa" {{ $displayStatusForSelect == 'work_performa' ? 'selected' : '' }}>Maintenance
                             Performa</option>
                           <option value="maint_performa" {{ $displayStatusForSelect == 'maint_performa' ? 'selected' : '' }}>Maint
                             Performa</option>
-                          <option value="product_na" {{ $displayStatusForSelect == 'product_na' ? 'selected' : '' }}>Store N/A
+                          <option value="product_na" {{ $displayStatusForSelect == 'product_na' ? 'selected' : '' }}>Store NA
                           </option>
                           <option value="un_authorized" {{ $displayStatusForSelect == 'un_authorized' ? 'selected' : '' }}>
-                            Un-Authorized</option>
+                            Unauthorized</option>
                           <option value="door_lock" {{ $displayStatusForSelect == 'door_lock' ? 'selected' : '' }}>Door
                             Lock</option>
                         @endif
@@ -402,9 +400,9 @@
                           @endif
                           <option value="assigned" {{ $complaintStatus == 'assigned' ? 'selected' : '' }}>Assigned</option>
                           <option value="in_progress" {{ $complaintStatus == 'in_progress' ? 'selected' : '' }}>In Progress</option>
-                          <option value="resolved" {{ $complaintStatus == 'resolved' ? 'selected' : '' }}>Addressed</option>
-                          <option value="product_na" {{ $complaintStatus == 'product_na' ? 'selected' : '' }}>Store N/A</option>
-                          <option value="un_authorized" {{ $complaintStatus == 'un_authorized' ? 'selected' : '' }}>Un-Authorized
+                          <option value="resolved" {{ $complaintStatus == 'resolved' ? 'selected' : '' }}>Address</option>
+                          <option value="product_na" {{ $complaintStatus == 'product_na' ? 'selected' : '' }}>Store NA</option>
+                          <option value="un_authorized" {{ $complaintStatus == 'un_authorized' ? 'selected' : '' }}>Unauthorized
                           </option>
                           <option value="door_lock" {{ $complaintStatus == 'door_lock' ? 'selected' : '' }}>Door Lock
                           </option>
@@ -436,9 +434,9 @@
                           @endif
                           <option value="assigned" {{ $complaintStatus == 'assigned' ? 'selected' : '' }}>Assigned</option>
                           <option value="in_progress" {{ $complaintStatus == 'in_progress' ? 'selected' : '' }}>In Progress</option>
-                          <option value="resolved" {{ $complaintStatus == 'resolved' ? 'selected' : '' }}>Addressed</option>
-                          <option value="product_na" {{ $complaintStatus == 'product_na' ? 'selected' : '' }}>Store N/A</option>
-                          <option value="un_authorized" {{ $complaintStatus == 'un_authorized' ? 'selected' : '' }}>Un-Authorized
+                          <option value="resolved" {{ $complaintStatus == 'resolved' ? 'selected' : '' }}>Address</option>
+                          <option value="product_na" {{ $complaintStatus == 'product_na' ? 'selected' : '' }}>Store NA</option>
+                          <option value="un_authorized" {{ $complaintStatus == 'un_authorized' ? 'selected' : '' }}>Unauthorized
                           </option>
                         @endif
                       </select>
@@ -468,9 +466,9 @@
                           @endif
                           <option value="assigned" {{ $complaintStatus == 'assigned' ? 'selected' : '' }}>Assigned</option>
                           <option value="in_progress" {{ $complaintStatus == 'in_progress' ? 'selected' : '' }}>In Progress</option>
-                          <option value="resolved" {{ $complaintStatus == 'resolved' ? 'selected' : '' }}>Addressed</option>
-                          <option value="product_na" {{ $complaintStatus == 'product_na' ? 'selected' : '' }}>Store N/A</option>
-                          <option value="un_authorized" {{ $complaintStatus == 'un_authorized' ? 'selected' : '' }}>Un-Authorized
+                          <option value="resolved" {{ $complaintStatus == 'resolved' ? 'selected' : '' }}>Address</option>
+                          <option value="product_na" {{ $complaintStatus == 'product_na' ? 'selected' : '' }}>Store NA</option>
+                          <option value="un_authorized" {{ $complaintStatus == 'un_authorized' ? 'selected' : '' }}>Unauthorized
                           </option>
                           <option value="door_lock" {{ $complaintStatus == 'door_lock' ? 'selected' : '' }}>Door Lock
                           </option>
@@ -502,9 +500,9 @@
                           @endif
                           <option value="assigned" {{ $complaintStatus == 'assigned' ? 'selected' : '' }}>Assigned</option>
                           <option value="in_progress" {{ $complaintStatus == 'in_progress' ? 'selected' : '' }}>In Progress</option>
-                          <option value="resolved" {{ $complaintStatus == 'resolved' ? 'selected' : '' }}>Addressed</option>
-                          <option value="product_na" {{ $complaintStatus == 'product_na' ? 'selected' : '' }}>Store N/A</option>
-                          <option value="un_authorized" {{ $complaintStatus == 'un_authorized' ? 'selected' : '' }}>Un-Authorized
+                          <option value="resolved" {{ $complaintStatus == 'resolved' ? 'selected' : '' }}>Address</option>
+                          <option value="product_na" {{ $complaintStatus == 'product_na' ? 'selected' : '' }}>Store NA</option>
+                          <option value="un_authorized" {{ $complaintStatus == 'un_authorized' ? 'selected' : '' }}>Unauthorized
                           </option>
                           <option value="door_lock" {{ $complaintStatus == 'door_lock' ? 'selected' : '' }}>Door Lock
                           </option>
@@ -524,7 +522,7 @@
 
                     @if($complaintStatus === 'resolved' || $complaintStatus === 'closed' || (string)$complaint->status === 'resolved' || (string)$complaint->status === 'closed' || (string)$complaint->status === '1' || $complaint->status == 1)
                       <button type="button" class="btn btn-outline-secondary btn-sm"
-                        title="Complaint is Addressed/Closed and cannot be edited"
+                        title="Complaint is Address and cannot be edited"
                         style="padding: 1px 3px; cursor: not-allowed; opacity: 1 !important;" disabled>
                         <i data-feather="edit" style="width: 12px; height: 12px;"></i>
                       </button>
@@ -1509,12 +1507,12 @@
                 openAddStockModal(data.approval_id, category);
                 // Optionally refresh the row or part of the table to show the eye icon correctly now
             } else {
-                alert('Error creating approval record: ' + (data.message || 'Unknown error'));
+                window.cmsNotify('Error creating approval record: ' + (data.message || 'Unknown error'));
             }
         })
         .catch(error => {
-            console.error('Error:', error);
-            alert('Failed to ensure approval record exists.');
+            // 'Error:', error);
+            window.cmsNotify('Failed to ensure approval record exists.');
         })
         .finally(() => {
             isProcessing = false;
@@ -1524,7 +1522,7 @@
     // Complaint Functions
     function viewComplaint(complaintId) {
       if (!complaintId) {
-        alert('Invalid complaint ID');
+        window.cmsNotify('Invalid complaint ID');
         return;
       }
 
@@ -1608,7 +1606,7 @@
         .then(html => {
           // Check if response is actually JSON (starts with {)
           if (html.trim().startsWith('{')) {
-            console.error('Received JSON instead of HTML');
+            // 'Received JSON instead of HTML');
             modalBody.innerHTML = '<div class="text-center py-5 text-danger">Error: Server returned JSON instead of HTML. Please check the route configuration.</div>';
             return;
           }
@@ -1745,14 +1743,14 @@
               });
             }, 100);
           } else {
-            console.error('Could not find complaint content in response');
-            console.log('Content section:', contentSection);
-            console.log('Found cards:', contentSection.querySelectorAll('.card-glass').length);
+            // 'Could not find complaint content in response');
+            // 'Content section:', contentSection);
+            // 'Found cards:', contentSection.querySelectorAll('.card-glass').length);
             modalBody.innerHTML = '<div class="text-center py-5 text-danger">Error: Could not load complaint details. Please refresh and try again.</div>';
           }
         })
         .catch(error => {
-          console.error('Error loading complaint:', error);
+          // 'Error loading complaint:', error);
           modalBody.innerHTML = '<div class="text-center py-5 text-danger">Error loading complaint details: ' + error.message + '. Please try again.</div>';
         });
 
@@ -1783,7 +1781,7 @@
     // Function to open complaint edit modal
     function editComplaintModal(complaintId) {
       if (!complaintId) {
-        alert('Invalid complaint ID');
+        window.cmsNotify('Invalid complaint ID');
         return;
       }
 
@@ -1858,17 +1856,17 @@
           // Initialize using the shared global function
           setTimeout(() => {
             if (typeof window.initializeComplaintForm === 'function') {
-              console.log('Initializing complaint form in modal using shared logic');
+              // 'Initializing complaint form in modal using shared logic');
               window.initializeComplaintForm(modalBody);
             } else {
-              console.error('initializeComplaintForm function not found!');
+              // 'initializeComplaintForm function not found!');
               // Fallback: Re-init feather at least
               feather.replace();
             }
           }, 150);
         })
         .catch(error => {
-          console.error('Error loading edit form:', error);
+          // 'Error loading edit form:', error);
           modalBody.innerHTML = '<div class="text-center py-5 text-danger">Error loading edit form: ' + error.message + '</div>';
         });
     }
@@ -1876,7 +1874,7 @@
     // Approval Functions
     function viewApproval(approvalId) {
       if (!approvalId) {
-        alert('Invalid approval ID');
+        window.cmsNotify('Invalid approval ID');
         return;
       }
 
@@ -1966,7 +1964,7 @@
         .then(html => {
           // Check if response is actually JSON (starts with {)
           if (html.trim().startsWith('{')) {
-            console.error('Received JSON instead of HTML');
+            // 'Received JSON instead of HTML');
             modalBody.innerHTML = '<div class="text-center py-5 text-danger">Error: Server returned JSON instead of HTML. Please check the route configuration.</div>';
             return;
           }
@@ -2084,15 +2082,15 @@
             const applyTableBorders = () => {
               // Find all tables in modal body
               const modalTables = modalBody.querySelectorAll('table');
-              console.log('🔍 Found tables:', modalTables.length);
+              // '🔍 Found tables:', modalTables.length);
 
               modalTables.forEach((table, tableIndex) => {
-                console.log(`📊 Processing table ${tableIndex + 1}`);
+                // `📊 Processing table ${tableIndex + 1}`);
 
                 // Get all th and td elements
                 const ths = table.querySelectorAll('th');
                 const tds = table.querySelectorAll('td');
-                console.log(`   Found ${ths.length} headers and ${tds.length} cells`);
+                // `   Found ${ths.length} headers and ${tds.length} cells`);
 
                 // Apply borders to headers
                 ths.forEach((th, thIndex) => {
@@ -2133,7 +2131,7 @@
                 });
               });
 
-              console.log('✅ Borders applied to', modalTables.length, 'tables');
+              // '✅ Borders applied to', modalTables.length, 'tables');
             };
 
             // Replace feather icons after content is loaded
@@ -2164,14 +2162,14 @@
               }
             }, 100);
           } else {
-            console.error('Could not find approval content in response');
-            console.log('Content section:', contentSection);
-            console.log('Found cards:', contentSection.querySelectorAll('.card-glass').length);
+            // 'Could not find approval content in response');
+            // 'Content section:', contentSection);
+            // 'Found cards:', contentSection.querySelectorAll('.card-glass').length);
             modalBody.innerHTML = '<div class="text-center py-5 text-danger">Error: Could not load approval details. Please refresh and try again.</div>';
           }
         })
         .catch(error => {
-          console.error('Error loading approval:', error);
+          // 'Error loading approval:', error);
           modalBody.innerHTML = '<div class="text-center py-5 text-danger">Error loading approval details: ' + error.message + '. Please try again.</div>';
         });
 
@@ -2201,7 +2199,7 @@
     // Feedback Functions
     function viewFeedbackCreate(complaintId) {
       if (!complaintId) {
-        alert('Invalid complaint ID');
+        window.cmsNotify('Invalid complaint ID');
         return;
       }
 
@@ -2325,7 +2323,7 @@
           feather.replace();
         })
         .catch(error => {
-          console.error('Error loading feedback form:', error);
+          // 'Error loading feedback form:', error);
           modalBody.innerHTML = '<div class="text-center py-5 text-danger">Error loading feedback form: ' + error.message + '. Please try again.</div>';
         });
 
@@ -2343,7 +2341,7 @@
 
     function viewFeedbackEdit(feedbackId) {
       if (!feedbackId) {
-        alert('Invalid feedback ID');
+        window.cmsNotify('Invalid feedback ID');
         return;
       }
 
@@ -2471,7 +2469,7 @@
           feather.replace();
         })
         .catch(error => {
-          console.error('Error loading feedback form:', error);
+          // 'Error loading feedback form:', error);
           modalBody.innerHTML = '<div class="text-center py-5 text-danger">Error loading feedback form: ' + error.message + '. Please try again.</div>';
         });
 
@@ -2526,7 +2524,7 @@
             if (typeof showSuccess === 'function') {
               showSuccess(data.message || 'Feedback saved successfully!');
             } else {
-              alert(data.message || 'Feedback saved successfully!');
+              window.cmsNotify(data.message || 'Feedback saved successfully!');
             }
 
             // Close modal
@@ -2541,7 +2539,7 @@
             if (typeof showError === 'function') {
               showError(data.message || 'Failed to save feedback.');
             } else {
-              alert(data.message || 'Failed to save feedback.');
+              window.cmsNotify(data.message || 'Failed to save feedback.');
             }
 
             // Re-enable submit button
@@ -2552,11 +2550,11 @@
           }
         })
         .catch(error => {
-          console.error('Error submitting feedback:', error);
+          // 'Error submitting feedback:', error);
           if (typeof showError === 'function') {
             showError('An error occurred while saving feedback. Please try again.');
           } else {
-            alert('An error occurred while saving feedback. Please try again.');
+            window.cmsNotify('An error occurred while saving feedback. Please try again.');
           }
 
           // Re-enable submit button
@@ -2582,7 +2580,7 @@
 
     // Utility Functions
     function refreshPage() {
-      console.log('Refreshing page...');
+      // 'Refreshing page...');
       location.reload();
     }
 
@@ -2597,7 +2595,7 @@
 
       // Set new timeout - auto search after 200ms of no typing (faster response)
       approvalsSearchTimeout = setTimeout(() => {
-        console.log('Auto-search triggered');
+        // 'Auto-search triggered');
         loadApprovals();
       }, 200);
     }
@@ -2627,7 +2625,7 @@
 
       const form = document.getElementById('approvalsFiltersForm');
       if (!form) {
-        console.error('Filter form not found');
+        // 'Filter form not found');
         return;
       }
 
@@ -2638,9 +2636,164 @@
       }
 
       // Immediately load approvals with current filter values (no delay)
-      console.log('Filter change triggered');
+      // 'Filter change triggered');
       loadApprovals();
     }
+
+    function approvalsExportNotice(message) {
+      const el = document.getElementById('approvalsExportNotice');
+      if (el) {
+        el.textContent = message || '';
+        el.style.display = message ? 'inline' : 'none';
+      } else if (message) {
+        window.cmsNotify(message, 'info');
+      }
+    }
+
+    function buildApprovalsExportParams(format) {
+      const form = document.getElementById('approvalsFiltersForm');
+      const params = new URLSearchParams();
+      if (form) {
+        new FormData(form).forEach(function (value, key) {
+          const trimmed = String(value || '').trim();
+          if (trimmed !== '') params.append(key, trimmed);
+        });
+      }
+      // Approvals form uses complaint_date; exports use date_from.
+      const fromDate = params.get('complaint_date');
+      if (fromDate) params.set('date_from', fromDate);
+      params.set('format', format);
+      if (format === 'pdf') params.set('title', 'Total Complaints');
+      return params;
+    }
+
+    function pollApprovalsExport(token, btn, originalHtml) {
+      const statusUrl = "{{ route('admin.complaints.export.status', ['token' => '__TOKEN__']) }}"
+        .replace('__TOKEN__', encodeURIComponent(token));
+      const startedAt = Date.now();
+      const maxWaitMs = 15 * 60 * 1000;
+      let failures = 0;
+
+      const restore = function () {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = originalHtml;
+        }
+      };
+      const setLabel = function (text) {
+        if (btn) {
+          btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> ' + text;
+        }
+      };
+
+      const tick = function () {
+        if (Date.now() - startedAt > maxWaitMs) {
+          restore();
+          approvalsExportNotice('The export is taking longer than expected. Please try again or narrow the date range.');
+          return;
+        }
+        fetch(statusUrl, {
+          headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(function (response) {
+          if (!response.ok) throw new Error('Status request failed');
+          return response.json();
+        })
+        .then(function (data) {
+          failures = 0;
+          if (data.status === 'completed' && data.download_url) {
+            restore();
+            approvalsExportNotice('');
+            window.location.href = data.download_url;
+            return;
+          }
+          if (data.status === 'failed' || data.status === 'missing') {
+            restore();
+            approvalsExportNotice(data.message || 'The export could not be generated. Please try again.');
+            return;
+          }
+          const processed = Number(data.processed_rows || 0);
+          const total = Number(data.total || 0);
+          setLabel(processed > 0 && total > 0
+            ? 'Exporting ' + processed.toLocaleString() + ' / ' + total.toLocaleString() + '...'
+            : 'Preparing export...');
+          setTimeout(tick, 2000);
+        })
+        .catch(function () {
+          failures++;
+          if (failures >= 10) {
+            restore();
+            approvalsExportNotice('Lost connection while preparing the export. Please try again.');
+            return;
+          }
+          setTimeout(tick, 3000);
+        });
+      };
+
+      setLabel('Preparing export...');
+      setTimeout(tick, 1200);
+    }
+
+    function runApprovalsExport(format, btn) {
+      const originalHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Exporting...';
+      }
+      approvalsExportNotice('');
+
+      const url = "{{ route('admin.complaints.export') }}?" + buildApprovalsExportParams(format).toString();
+
+      fetch(url, {
+        headers: { 'Accept': 'application/json, application/pdf', 'X-Requested-With': 'XMLHttpRequest' }
+      })
+      .then(function (response) {
+        const contentType = response.headers.get('content-type') || '';
+        if (contentType.indexOf('application/json') !== -1) {
+          return response.json().catch(function () { return {}; }).then(function (data) {
+            if (response.status === 202 && data.token) {
+              pollApprovalsExport(data.token, btn, originalHtml);
+              return;
+            }
+            if (btn) {
+              btn.disabled = false;
+              btn.innerHTML = originalHtml;
+            }
+            approvalsExportNotice(data.message || 'Unable to export the selected complaints.');
+          });
+        }
+        const extension = format === 'pdf' ? 'pdf' : 'xlsx';
+        return response.blob().then(function (blob) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+          }
+          const downloadUrl = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.setAttribute('href', downloadUrl);
+          link.setAttribute('download', 'complaints_report_' + new Date().toISOString().slice(0, 10) + '.' + extension);
+          link.style.visibility = 'hidden';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(function () { URL.revokeObjectURL(downloadUrl); }, 10000);
+        });
+      })
+      .catch(function () {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = originalHtml;
+        }
+        approvalsExportNotice('Error exporting data. Please try again.');
+      });
+    }
+
+    window.exportApprovalsToPdf = function () {
+      runApprovalsExport('pdf', document.querySelector('button[onclick="exportApprovalsToPdf()"]'));
+    };
+    window.exportApprovalsToExcel = function () {
+      runApprovalsExport('xlsx', document.querySelector('button[onclick="exportApprovalsToExcel()"]'));
+    };
 
     // Ensure functions are globally available
     window.handleApprovalsSearchInput = handleApprovalsSearchInput;
@@ -2695,11 +2848,11 @@
 
     // Load categories for modal dropdown
     function loadCategoriesForModal(selectedCategory = null) {
-      console.log('Loading categories for modal...', selectedCategory);
+      // 'Loading categories for modal...', selectedCategory);
       const categorySelect = document.getElementById('manualCategory');
 
       if (!categorySelect) {
-        console.error('Category select element not found!');
+        // 'Category select element not found!');
         // Retry after a short delay
         setTimeout(() => {
           loadCategoriesForModal(selectedCategory);
@@ -2725,7 +2878,7 @@
           return response.json();
         })
         .then(data => {
-          console.log('Categories response:', data);
+          // 'Categories response:', data);
           if (data.success && data.categories && Array.isArray(data.categories)) {
             categorySelect.innerHTML = '<option value="">All Products</option>';
             data.categories.forEach(cat => {
@@ -2744,14 +2897,14 @@
               categorySelect.disabled = true; // Disable category dropdown
             }
 
-            console.log(`✅ Loaded ${data.categories.length} categories`);
+            // `✅ Loaded ${data.categories.length} categories`);
           } else {
-            console.warn('⚠️ No categories found or invalid response:', data);
+            // '⚠️ No categories found or invalid response:', data);
             categorySelect.innerHTML = '<option value="">All Products</option>';
           }
         })
         .catch(error => {
-          console.error('❌ Error loading categories:', error);
+          // '❌ Error loading categories:', error);
           categorySelect.innerHTML = '<option value="">Error loading categories</option>';
         });
     }
@@ -2816,7 +2969,7 @@
           }
         })
         .catch(error => {
-          console.error('Error loading products:', error);
+          // 'Error loading products:', error);
           productSelect.innerHTML = '<option value="">Error loading products</option>';
           productSelect.disabled = false;
         });
@@ -2840,18 +2993,18 @@
       const requestQty = parseInt(requestQtyInput.value) || 0;
 
       if (!productId) {
-        alert('Please select a product');
+        window.cmsNotify('Please select a product');
         return;
       }
 
       if (requestQty <= 0) {
-        alert('Please enter a valid request quantity');
+        window.cmsNotify('Please enter a valid request quantity');
         requestQtyInput.focus();
         return;
       }
 
       if (requestQty > availableStock) {
-        alert(`Request quantity (${requestQty}) cannot exceed available stock (${availableStock})`);
+        window.cmsNotify(`Request quantity (${requestQty}) cannot exceed available stock (${availableStock})`);
         requestQtyInput.focus();
         return;
       }
@@ -2859,7 +3012,7 @@
       // Check if product already exists in manual items
       const existingItem = window.manualItems?.find(item => item.spare_id == productId);
       if (existingItem) {
-        alert('This product is already added. Please remove it first or update the quantity.');
+        window.cmsNotify('This product is already added. Please remove it first or update the quantity.');
         return;
       }
 
@@ -2892,8 +3045,8 @@
       requestQtyInput.value = '';
 
       // Show success message
-      console.log('Item added:', newItem);
-      console.log('Total items:', window.manualItems.length);
+      // 'Item added:', newItem);
+      // 'Total items:', window.manualItems.length);
 
       // Show submit button
       const submitBtn = document.getElementById('submitAddStockBtn');
@@ -2904,7 +3057,7 @@
 
     // Setup manual form event listeners
     function setupManualFormListeners() {
-      console.log('setupManualFormListeners initializing...');
+      // 'setupManualFormListeners initializing...');
       const productSelect = document.getElementById('manualProduct');
       const availableStockInput = document.getElementById('manualAvailableStock');
       const requestQtyInput = document.getElementById('manualRequestQty');
@@ -2925,10 +3078,10 @@
 
       // 1. Authority No. Required toggle handlers - Independent of other fields
       if (authorityYes && authorityNo && authorityNoCol) {
-        console.log('Attaching authority toggle listeners');
+        // 'Attaching authority toggle listeners');
         const updateAuthorityVisibility = () => {
           const required = authorityYes.checked;
-          console.log('Authority visibility update - required:', required);
+          // 'Authority visibility update - required:', required);
 
           // Use explicit classList methods for better compatibility and clarity
           if (required) {
@@ -2951,10 +3104,10 @@
 
       // 2. Issue Stock toggle handlers - Independent of other fields
       if (issueStockYes && issueStockNo && productIssueFields) {
-        console.log('Attaching stock visibility listeners');
+        // 'Attaching stock visibility listeners');
         const updateIssueStockVisibility = () => {
           const issuing = issueStockYes.checked;
-          console.log('Stock visibility update - issuing:', issuing);
+          // 'Stock visibility update - issuing:', issuing);
 
           if (issuing) {
             productIssueFields.classList.remove('d-none');
@@ -2982,7 +3135,7 @@
 
       // 3. Product Fields listeners - Only if elements exist
       if (productSelect && availableStockInput && requestQtyInput) {
-        console.log('Attaching product field listeners');
+        // 'Attaching product field listeners');
 
         // Product change
         productSelect.addEventListener('change', function () {
@@ -3033,11 +3186,11 @@
 
     // Forward declaration for Add Stock Modal function (defined later)
     function openAddStockModal(approvalId, category = null) {
-      console.log('openAddStockModal called with ID:', approvalId, 'Category:', category);
+      // 'openAddStockModal called with ID:', approvalId, 'Category:', category);
 
       // Store approvalId globally for submitIssueStock
       window.currentApprovalId = approvalId;
-      console.log('Modal opened with approval_id:', approvalId);
+      // 'Modal opened with approval_id:', approvalId);
 
       // Reset manual items array when modal opens (not needed anymore but keeping for compatibility)
       window.manualItems = [];
@@ -3045,15 +3198,15 @@
       // Find modal element
       const modalElement = document.getElementById('addStockModal');
       if (!modalElement) {
-        console.error('Modal element not found');
-        alert('Modal not found. Please refresh the page.');
+        // 'Modal element not found');
+        window.cmsNotify('Modal not found. Please refresh the page.');
         return;
       }
 
       const modalBody = document.getElementById('addStockModalBody');
       if (!modalBody) {
-        console.error('Modal body not found');
-        alert('Modal body not found. Please refresh the page.');
+        // 'Modal body not found');
+        window.cmsNotify('Modal body not found. Please refresh the page.');
         return;
       }
 
@@ -3075,8 +3228,8 @@
       try {
         // Check if Bootstrap is available
         if (typeof bootstrap === 'undefined' || typeof bootstrap.Modal === 'undefined') {
-          console.error('Bootstrap Modal not available');
-          alert('Bootstrap Modal library not loaded. Please refresh the page.');
+          // 'Bootstrap Modal not available');
+          window.cmsNotify('Bootstrap Modal library not loaded. Please refresh the page.');
           return;
         }
 
@@ -3097,7 +3250,7 @@
             modalElement.removeAttribute('aria-hidden');
           }
           modalElement.setAttribute('aria-modal', 'true');
-          console.log('✅ Modal accessibility fixed');
+          // '✅ Modal accessibility fixed');
         };
 
         const handleHidden = function () {
@@ -3130,7 +3283,7 @@
             mutation.addedNodes.forEach((node) => {
               if (node.nodeType === 1 && node.classList && node.classList.contains('modal-backdrop')) {
                 node.remove();
-                console.log('✅ Removed Bootstrap backdrop');
+                // '✅ Removed Bootstrap backdrop');
               }
             });
           });
@@ -3141,7 +3294,7 @@
 
         // Show the modal
         modalInstance.show();
-        console.log('Modal shown successfully');
+        // 'Modal shown successfully');
 
         // Remove any existing backdrops multiple times to ensure they're gone
         removeBackdrop();
@@ -3160,13 +3313,13 @@
           if (modalElement.classList.contains('show') && modalElement.hasAttribute('aria-hidden')) {
             modalElement.removeAttribute('aria-hidden');
             modalElement.setAttribute('aria-modal', 'true');
-            console.log('✅ Modal accessibility fixed (delayed check)');
+            // '✅ Modal accessibility fixed (delayed check)');
           }
         }, 200);
 
       } catch (error) {
-        console.error('Error showing modal:', error);
-        alert('Error opening modal: ' + error.message);
+        // 'Error showing modal:', error);
+        window.cmsNotify('Error opening modal: ' + error.message);
         return;
       }
 
@@ -3192,14 +3345,14 @@
       })
         .then(response => {
           clearTimeout(timeoutId);
-          console.log('Fetch response status:', response.status);
+          // 'Fetch response status:', response.status);
           if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`);
           }
           return response.json();
         })
         .then(data => {
-          console.log('Fetch response data:', data);
+          // 'Fetch response data:', data);
           if (data.success && data.approval && data.approval.items) {
             const items = data.approval.items || [];
             const issuedStock = data.approval.issued_stock || [];
@@ -3371,7 +3524,7 @@
             complaintSector = extractSafeValue(complaintSector);
             complaintCity = extractSafeValue(complaintCity);
 
-            console.log('Processed Complaint info:', { category: complaintCategory, sector: complaintSector, city: complaintCity });
+            // 'Processed Complaint info:', { category: complaintCategory, sector: complaintSector, city: complaintCity });
 
             // Wait for DOM to be ready before initializing
             setTimeout(() => {
@@ -3379,10 +3532,10 @@
               const catStr = String(complaintCategory || '').trim();
 
               if (catStr && catStr !== '' && catStr !== 'N/A' && catStr !== 'null') {
-                console.log('Loading products for safe category:', catStr);
+                // 'Loading products for safe category:', catStr);
                 loadProductsByCategory(catStr, complaintSector, complaintCity);
               } else {
-                console.warn('No valid complaint category found for product filtering');
+                // 'No valid complaint category found for product filtering');
                 const productSelect = document.getElementById('manualProduct');
                 if (productSelect) {
                   productSelect.innerHTML = '<option value="">Category missing - Select manually</option>';
@@ -3409,7 +3562,7 @@
 
               // If authority number exists, populate the form
               if (existingAuthority) {
-                console.log('Found existing authority number:', existingAuthority);
+                // 'Found existing authority number:', existingAuthority);
 
                 // Set "Authority No. Req" to "Yes"
                 const authorityYesRadio = document.getElementById('authorityYes');
@@ -3425,7 +3578,7 @@
                   const authorityInput = document.getElementById('authorityNumber');
                   if (authorityInput) {
                     authorityInput.value = existingAuthority;
-                    console.log('Populated authority number input with:', existingAuthority);
+                    // 'Populated authority number input with:', existingAuthority);
                   }
                 }, 50);
               }
@@ -3452,13 +3605,13 @@
               feather.replace();
             }
           } else {
-            console.error('Invalid response data:', data);
+            // 'Invalid response data:', data);
             modalBody.innerHTML = '<div class="alert alert-danger">Error loading approval items. Invalid response.</div>';
           }
         })
         .catch(error => {
           clearTimeout(timeoutId);
-          console.error('Error fetching approval details:', error);
+          // 'Error fetching approval details:', error);
           if (error.name === 'AbortError') {
             modalBody.innerHTML = '<div class="alert alert-warning">Request timeout. The server is taking too long to respond. Please try again.</div>';
           } else {
@@ -3470,7 +3623,7 @@
     // Forward declaration for Submit Add Stock function (defined later)
     // Issue Stock Function (early definition)
     function submitIssueStock() {
-      console.log('submitIssueStock called');
+      // 'submitIssueStock called');
 
       // Get form values directly
       const productSelect = document.getElementById('manualProduct');
@@ -3481,7 +3634,7 @@
       const authoritySimple = document.getElementById('authorityNumberSimple');
 
       if (!productSelect || !availableStockInput || !requestQtyInput) {
-        alert('Form fields not found. Please refresh the page.');
+        window.cmsNotify('Form fields not found. Please refresh the page.');
         return;
       }
 
@@ -3521,7 +3674,7 @@
       // Manual form entry
       if (productId && issueQty > 0) {
         if (issueQty > availableStock) {
-          alert(`Manual entry: Request quantity (${issueQty}) cannot exceed available stock (${availableStock})`);
+          window.cmsNotify(`Manual entry: Request quantity (${issueQty}) cannot exceed available stock (${availableStock})`);
           requestQtyInput.focus();
           return;
         }
@@ -3547,7 +3700,7 @@
           const availStock = parseInt(input.getAttribute('max')) || 0;
 
           if (qty > availStock) {
-            alert(`Table item "${prodName}": Quantity (${qty}) cannot exceed available stock (${availStock})`);
+            window.cmsNotify(`Table item "${prodName}": Quantity (${qty}) cannot exceed available stock (${availStock})`);
             input.focus();
             tableValidationError = true;
             return;
@@ -3572,7 +3725,7 @@
       // If no stock is being issued, check if it's an authority-only update
       if (stockData.length === 0) {
         if (authNo && isAuthorityRequired) {
-          console.log('Authority-only update triggered');
+          // 'Authority-only update triggered');
           if (submitBtn) {
             submitBtn.disabled = true;
             submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Saving Authority...';
@@ -3598,10 +3751,10 @@
             .then(response => response.json())
             .then(data => {
               if (data.success) {
-                alert('Authority number saved successfully!');
+                window.cmsNotify('Authority number saved successfully!');
                 window.location.reload();
               } else {
-                alert('Error saving authority: ' + (data.message || 'Unknown error'));
+                window.cmsNotify('Error saving authority: ' + (data.message || 'Unknown error'));
                 if (submitBtn) {
                   submitBtn.disabled = false;
                   submitBtn.innerHTML = '<i data-feather="check-circle"></i> Submit';
@@ -3609,8 +3762,8 @@
               }
             })
             .catch(error => {
-              console.error('Error:', error);
-              alert('Error saving authority: ' + error.message);
+              // 'Error:', error);
+              window.cmsNotify('Error saving authority: ' + error.message);
               if (submitBtn) {
                 submitBtn.disabled = false;
                 submitBtn.innerHTML = '<i data-feather="check-circle"></i> Submit';
@@ -3618,7 +3771,7 @@
             });
           return;
         } else {
-          alert('Please select a product and enter quantity or provide an authority number.');
+          window.cmsNotify('Please select a product and enter quantity or provide an authority number.');
           return;
         }
       }
@@ -3672,25 +3825,25 @@
           return Promise.all(responses.map(async (response) => {
             try {
               const data = await response.json();
-              console.log('Stock issue response:', { status: response.status, ok: response.ok, data });
+              // 'Stock issue response:', { status: response.status, ok: response.ok, data });
               // Check both HTTP status and JSON success field
               if (response.ok && data.success) {
                 return { success: true, data };
               } else {
-                console.error('Stock issue failed:', { status: response.status, data });
+                // 'Stock issue failed:', { status: response.status, data });
                 return { success: false, data };
               }
             } catch (error) {
-              console.error('Error parsing response:', error);
+              // 'Error parsing response:', error);
               return { success: false, error: error.message };
             }
           }));
         })
         .then(results => {
-          console.log('All results:', results);
+          // 'All results:', results);
           const successCount = results.filter(r => r.success).length;
           const failedCount = results.length - successCount;
-          console.log(`Success: ${successCount}, Failed: ${failedCount}`);
+          // `Success: ${successCount}, Failed: ${failedCount}`);
 
           if (failedCount === 0) {
             // If authority is required (Yes selected) and authority number is provided, save it
@@ -3737,7 +3890,7 @@
                           if (performaType === 'work_performa') {
                             typeLabel = 'Maintenance Performa';
                           } else if (performaType === 'maint_performa') {
-                            typeLabel = 'Maint Performa';
+                            typeLabel = 'Maintenance Performa';
                           } else {
                             typeLabel = performaType.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
                           }
@@ -3766,20 +3919,20 @@
                     }
                   }
                 })
-                .catch(err => console.error('Error updating approval:', err));
+                .catch(err => // 'Error updating approval:', err));
             }
 
-            alert(`Successfully issued stock for ${productName} (${issueQty} units)!`);
+            window.cmsNotify(`Successfully issued stock for ${productName} (${issueQty} units)!`);
             bootstrap.Modal.getInstance(document.getElementById('addStockModal')).hide();
             // Reload the page to refresh stock quantities
             window.location.reload();
           } else {
-            alert(`Failed to issue stock. Please try again.`);
+            window.cmsNotify(`Failed to issue stock. Please try again.`);
           }
         })
         .catch(error => {
-          console.error('Error:', error);
-          alert('Error issuing stock: ' + error.message);
+          // 'Error:', error);
+          window.cmsNotify('Error issuing stock: ' + error.message);
         })
         .finally(() => {
           // Reset submit button state
@@ -3793,21 +3946,21 @@
 
     // Initialize event listeners on page load
     document.addEventListener('DOMContentLoaded', function () {
-      console.log('Page loaded, filters initialized');
+      // 'Page loaded, filters initialized');
 
       // Verify form exists
       const form = document.getElementById('approvalsFiltersForm');
       if (form) {
-        console.log('Filter form found');
+        // 'Filter form found');
       } else {
-        console.error('Filter form NOT found!');
+        // 'Filter form NOT found!');
         return;
       }
 
       // Attach event listener to search input (instant response)
       const searchInput = document.getElementById('searchInput');
       if (searchInput) {
-        console.log('Search input found, attaching event listener');
+        // 'Search input found, attaching event listener');
         searchInput.addEventListener('input', handleApprovalsSearchInput);
         searchInput.addEventListener('keydown', function (e) {
           // Prevent Enter key from submitting form
@@ -3822,13 +3975,13 @@
           }
         });
       } else {
-        console.error('Search input NOT found!');
+        // 'Search input NOT found!');
       }
 
       // Attach event listener to house number input (instant response)
       const houseNoInput = document.getElementById('houseNoInput');
       if (houseNoInput) {
-        console.log('House No. input found, attaching event listener');
+        // 'House No. input found, attaching event listener');
         houseNoInput.addEventListener('input', handleApprovalsSearchInput);
         houseNoInput.addEventListener('keydown', function (e) {
           if (e.key === 'Enter') {
@@ -3865,7 +4018,7 @@
     function loadApprovals(url = null) {
       const form = document.getElementById('approvalsFiltersForm');
       if (!form) {
-        console.error('Filter form not found');
+        // 'Filter form not found');
         return;
       }
 
@@ -3905,8 +4058,8 @@
       }
 
       const fetchUrl = `{{ route('admin.approvals.index') }}?${params.toString()}`;
-      console.log('Fetching URL:', fetchUrl);
-      console.log('Params:', params.toString());
+      // 'Fetching URL:', fetchUrl);
+      // 'Params:', params.toString());
 
       // Show loading state
       if (tbody) {
@@ -3923,13 +4076,13 @@
         credentials: 'same-origin'
       })
         .then(response => {
-          console.log('Response status:', response.status);
+          // 'Response status:', response.status);
 
           // Check if response is JSON (AJAX optimized)
           const contentType = response.headers.get('content-type');
           if (contentType && contentType.includes('application/json')) {
             return response.json().then(data => {
-              console.log('Received JSON response');
+              // 'Received JSON response');
               // Check if there's an error
               if (!response.ok || !data.success) {
                 throw new Error(data.error || data.message || 'Error loading approvals');
@@ -3947,7 +4100,7 @@
           return response.text();
         })
         .then(html => {
-          console.log('Received HTML length:', html.length);
+          // 'Received HTML length:', html.length);
 
           // Try to parse the HTML
           const parser = new DOMParser();
@@ -3956,7 +4109,7 @@
           // Check for errors in parsing
           const parserError = doc.querySelector('parsererror');
           if (parserError) {
-            console.error('Parser error:', parserError.textContent);
+            // 'Parser error:', parserError.textContent);
             throw new Error('Failed to parse response HTML');
           }
 
@@ -3964,9 +4117,9 @@
           const newPagination = doc.querySelector('#approvalsPagination');
           const newTfoot = doc.querySelector('#approvalsTableFooter');
 
-          console.log('Found newTbody:', !!newTbody);
-          console.log('Found newPagination:', !!newPagination);
-          console.log('Found newTfoot:', !!newTfoot);
+          // 'Found newTbody:', !!newTbody);
+          // 'Found newPagination:', !!newPagination);
+          // 'Found newTfoot:', !!newTfoot);
 
           if (newTbody && tbody) {
             tbody.innerHTML = newTbody.innerHTML;
@@ -3981,12 +4134,12 @@
                 initStatusSelects();
               }
             }, 50);
-            console.log('Table updated successfully');
+            // 'Table updated successfully');
           } else {
-            console.error('Table body not found in response');
+            // 'Table body not found in response');
             // Try fallback - check if entire page was returned
             if (html.includes('approvalsTableBody')) {
-              console.log('Found table body in HTML, trying direct extraction');
+              // 'Found table body in HTML, trying direct extraction');
               const tempDiv = document.createElement('div');
               tempDiv.innerHTML = html;
               const extractedTbody = tempDiv.querySelector('#approvalsTableBody');
@@ -4002,7 +4155,7 @@
                     initStatusSelects();
                   }
                 }, 50);
-                console.log('Table updated via direct extraction');
+                // 'Table updated via direct extraction');
               } else {
                 throw new Error('Could not find table body in response');
               }
@@ -4051,8 +4204,8 @@
           window.history.pushState({ path: fetchUrl }, '', fetchUrl);
         })
         .catch(error => {
-          console.error('Error loading approvals:', error);
-          console.error('Error details:', error.message);
+          // 'Error loading approvals:', error);
+          // 'Error details:', error.message);
 
           // Show error message to user
           if (tbody) {
@@ -4068,7 +4221,7 @@
           if (typeof showError === 'function') {
             showError(error.message || 'Failed to load approvals');
           } else {
-            alert('Error: ' + (error.message || 'Failed to load approvals'));
+            window.cmsNotify('Error: ' + (error.message || 'Failed to load approvals'));
           }
 
           // Optionally fallback to regular form submission after a delay
@@ -4258,24 +4411,23 @@
 
     // Status colors mapping for JavaScript
     const statusColors = {
-      'in_progress': { bg: '#dc2626', text: '#ffffff', border: '#b91c1c' }, // Darker Red
-      'resolved': { bg: '#64748b', text: '#ffffff', border: '#475569' }, // Grey (swapped from green)
-      'work_performa': { bg: '#dc2626', text: '#ffffff', border: '#b91c1c' }, // Red (like product_na)
-      'maint_performa': { bg: '#dc2626', text: '#ffffff', border: '#b91c1c' }, // Red (like product_na)
-      'product_na': { bg: '#dc2626', text: '#ffffff', border: '#b91c1c' }, // Red
-      'un_authorized': { bg: '#ec4899', text: '#ffffff', border: '#db2777' }, // Pink
-      'assigned': { bg: '#16a34a', text: '#ffffff', border: '#15803d' }, // Green (swapped from grey)
-      'unassigned': { bg: '#000000', text: '#ffffff', border: '#333333' }, // Black
-      'door_lock': { bg: '#000000', text: '#ffffff', border: '#000000' }, // Black
+      'unassigned': { bg: '#8B7E4B', text: '#ffffff', border: '#8B7E4B' },
+      'in_progress': { bg: '#E06D06', text: '#ffffff', border: '#E06D06' },
+      'assigned': { bg: '#16A34A', text: '#ffffff', border: '#16A34A' },
+      'resolved': { bg: '#00DC00', text: '#ffffff', border: '#00DC00' },
+      'maintenance_performa': { bg: '#A32C11', text: '#ffffff', border: '#A32C11' },
+      'work_performa': { bg: '#A32C11', text: '#ffffff', border: '#A32C11' },
+      'maint_performa': { bg: '#A32C11', text: '#ffffff', border: '#A32C11' },
+      'product_na': { bg: '#CC0000', text: '#ffffff', border: '#CC0000' },
+      'un_authorized': { bg: '#7030A0', text: '#ffffff', border: '#7030A0' },
+      'door_lock': { bg: '#262626', text: '#ffffff', border: '#262626' },
     };
 
     // Function to update status select box colors
     function updateStatusSelectColor(select, status) {
-      const normalizedStatus = status === 'in-process' || status === 'in process' ? 'in_progress' : status;
-      // If status is in_progress or any performa type, always use red color
-      const performaTypes = ['in_progress', 'work_performa', 'maint_performa', 'product_na'];
-      // If status is a performa type, use red color; otherwise use the status color or default to assigned
-      const color = performaTypes.includes(normalizedStatus) ? statusColors['in_progress'] : (statusColors[normalizedStatus] || statusColors['unassigned'] || statusColors['assigned']);
+      let normalizedStatus = status === 'in-process' || status === 'in process' ? 'in_progress' : status;
+      if (['work_performa', 'maint_performa'].includes(normalizedStatus)) normalizedStatus = 'maintenance_performa';
+      const color = statusColors[normalizedStatus] || statusColors['unassigned'];
       select.style.backgroundColor = color.bg;
       select.style.color = '#ffffff';
       select.style.setProperty('color', '#ffffff', 'important');
@@ -4338,7 +4490,7 @@
         // Prevent status change if unassigned (unless selecting assigned or unassigned)
         const currentActualStatus = select.getAttribute('data-actual-status');
         if ((currentActualStatus === 'new' || currentActualStatus === 'unassigned') && newStatus !== 'assigned' && newStatus !== 'unassigned') {
-          alert('First assign an employee to the complaint before changing status');
+          window.cmsNotify('First assign an employee to the complaint before changing status');
           select.value = 'unassigned';
           updateStatusSelectColor(select, 'unassigned');
           return;
@@ -4388,13 +4540,13 @@
                 .then(response => response.json())
                 .then(data => {
                   if (data.success) {
-                    console.log('Performa type saved:', newStatus);
+                    // 'Performa type saved:', newStatus);
                   } else {
-                    console.error('Failed to save performa type:', data.message);
+                    // 'Failed to save performa type:', data.message);
                   }
                 })
                 .catch(error => {
-                  console.error('Error saving performa type:', error);
+                  // 'Error saving performa type:', error);
                 });
             }
           }
@@ -4418,14 +4570,14 @@
           originalStatusForSpecialOption = newStatus;
           const originalStatus = newStatus;
 
-          // Handle Store N/A and Door Lock options
+          // Handle Store NA and Door Lock options
           if (performaBadge) {
             if (newStatus === 'product_na') {
-              applyPerformaBadgeStyle(performaBadge, 'Store N/A', '#f97316');
+              applyPerformaBadgeStyle(performaBadge, 'Store NA', '#CC0000');
               select.value = 'product_na';
               updateStatusSelectColor(select, 'product_na');
             } else if (newStatus === 'door_lock') {
-              applyPerformaBadgeStyle(performaBadge, 'Door Lock', '#000000');
+              applyPerformaBadgeStyle(performaBadge, 'Door Lock', '#262626');
               select.value = 'door_lock';
               updateStatusSelectColor(select, 'door_lock');
             }
@@ -4462,13 +4614,13 @@
                   .then(response => response.json())
                   .then(data => {
                     if (data.success) {
-                      console.log('Performa type saved:', newStatus);
+                      // 'Performa type saved:', newStatus);
                     } else {
-                      console.error('Failed to save performa type:', data.message);
+                      // 'Failed to save performa type:', data.message);
                     }
                   })
                   .catch(error => {
-                    console.error('Error saving performa type:', error);
+                    // 'Error saving performa type:', error);
                   });
               }
             }
@@ -4490,7 +4642,7 @@
         // Real statuses only - include all possible statuses
         const allowed = ['new', 'assigned', 'in_progress', 'resolved', 'un_authorized', 'door_lock', 'product_na', 'work_performa', 'maint_performa'];
         if (!allowed.includes(newStatus)) {
-          console.warn('Blocked unsupported status:', newStatus);
+          // 'Blocked unsupported status:', newStatus);
           // Revert to old on invalid
           const oldStatusLocal = select.dataset.oldStatus || 'assigned';
           select.value = oldStatusLocal;
@@ -4525,7 +4677,7 @@
           } else {
             // Ensure correct styling if persisted
             if (savedFlag === 'work') {
-              performaBadge.textContent = 'Work Performa Required';
+              performaBadge.textContent = 'Maintenance Performa';
               performaBadge.style.backgroundColor = '#60a5fa';
               performaBadge.style.width = '100px';
               performaBadge.style.height = '24px';
@@ -4538,8 +4690,8 @@
               performaBadge.style.color = '#ffffff';
               performaBadge.style.setProperty('color', '#ffffff', 'important');
             } else if (savedFlag === 'maint') {
-              performaBadge.textContent = 'Maintenance Performa Required';
-              performaBadge.style.backgroundColor = '#eab308';
+              performaBadge.textContent = 'Maintenance Performa';
+              performaBadge.style.backgroundColor = '#A32C11';
               performaBadge.style.width = '100px';
               performaBadge.style.height = '24px';
               performaBadge.style.padding = '0';
@@ -4551,8 +4703,8 @@
               performaBadge.style.color = '#ffffff';
               performaBadge.style.setProperty('color', '#ffffff', 'important');
             } else if (savedFlag === 'product_na') {
-              performaBadge.textContent = 'Store N/A';
-              performaBadge.style.backgroundColor = '#f97316';
+              performaBadge.textContent = 'Store NA';
+              performaBadge.style.backgroundColor = '#CC0000';
               performaBadge.style.width = '100px';
               performaBadge.style.height = '24px';
               performaBadge.style.padding = '0';
@@ -4594,12 +4746,12 @@
         }
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
         if (!complaintId || !csrfToken) {
-          console.error('Missing complaintId or CSRF token');
+          // 'Missing complaintId or CSRF token');
           return;
         }
 
         const oldStatus = select.dataset.oldStatus || select.value;
-        const labelMap = { in_progress: 'In Progress', resolved: 'Addressed', assigned: 'Assigned', new: 'New' };
+        const labelMap = { unassigned: 'Unassigned', in_progress: 'In Progress', assigned: 'Assigned', resolved: 'Address', maintenance_performa: 'Maintenance Performa', product_na: 'Store NA', un_authorized: 'Unauthorized', door_lock: 'Door Lock', new: 'Unassigned' };
 
         // INTERCEPT ASSIGNED STATUS
         if (newStatus === 'assigned') {
@@ -4713,7 +4865,7 @@
 
               // If approval ID found, update approval record
               if (approvalId) {
-                console.log('Updating approval record with product_na performa_type. Approval ID:', approvalId);
+                // 'Updating approval record with product_na performa_type. Approval ID:', approvalId);
                 const updateCsrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
                 fetch(`/admin/approvals/${approvalId}/update-performa-type`, {
                   method: 'POST',
@@ -4733,23 +4885,23 @@
                   })
                   .then(updateData => {
                     if (updateData.success) {
-                      console.log('Approval record updated successfully with product_na performa_type');
+                      // 'Approval record updated successfully with product_na performa_type');
                       // Reload the page to reflect the changes
                       setTimeout(() => {
                         window.location.reload();
                       }, 500);
                     } else {
-                      console.error('Failed to update approval record:', updateData.message || 'Unknown error');
-                      alert('Failed to update approval record: ' + (updateData.message || 'Unknown error'));
+                      // 'Failed to update approval record:', updateData.message || 'Unknown error');
+                      window.cmsNotify('Failed to update approval record: ' + (updateData.message || 'Unknown error'));
                     }
                   })
                   .catch(error => {
-                    console.error('Error updating approval record:', error);
-                    alert('Error updating approval record: ' + error.message);
+                    // 'Error updating approval record:', error);
+                    window.cmsNotify('Error updating approval record: ' + error.message);
                   });
               } else {
-                console.warn('Approval ID not found for complaint:', complaintId, 'Row:', row);
-                alert('Approval ID not found. Please refresh the page and try again.');
+                // 'Approval ID not found for complaint:', complaintId, 'Row:', row);
+                window.cmsNotify('Approval ID not found. Please refresh the page and try again.');
               }
             }
 
@@ -4789,18 +4941,18 @@
                     },
                     body: JSON.stringify({
                       performa_type: null,
-                      remarks: `Performa type cleared - status changed to addressed`
+                      remarks: `Performa type cleared - status changed to Address`
                     }),
                     credentials: 'same-origin'
                   })
                     .then(response => response.json())
                     .then(data => {
                       if (data.success) {
-                        console.log('Performa type cleared from approval for addressed status');
+                        // 'Performa type cleared from approval for addressed status');
                       }
                     })
                     .catch(error => {
-                      console.error('Error clearing performa type:', error);
+                      // 'Error clearing performa type:', error);
                     });
                 }
               }
@@ -4810,20 +4962,20 @@
                 try { localStorage.removeItem(`performaRequired:${complaintId}`); } catch (err) { }
               }
 
-              // Update status display - replace select with Addressed badge
+              // Update status display - replace select with Address badge
               const statusCell = select.closest('td');
               // Remove arrow and circle if they exist
               const arrow = statusCell?.querySelector('i[data-feather="chevron-down"]');
               const circle = statusCell?.querySelector('.status-indicator');
               if (arrow) arrow.remove();
               if (circle) circle.remove();
-              // Create simple Addressed badge without dropdown
+              // Create simple Address badge without dropdown
               const badge = document.createElement('span');
               badge.className = 'badge';
               const resolvedColor = statusColors['resolved'];
               badge.style.cssText = `background-color: ${resolvedColor.bg}; color: #ffffff !important; padding: 4px 10px; font-size: 11px; font-weight: 700; border-radius: 4px; border: 1px solid ${resolvedColor.border}; width: 100px; height: 24px; display: inline-flex; align-items: center; justify-content: center;`;
               badge.style.setProperty('color', '#ffffff', 'important');
-              badge.textContent = 'Addressed';
+              badge.textContent = 'Address';
               // Replace select with badge
               const statusChip = select.closest('.status-chip');
               if (statusChip) {
@@ -4847,7 +4999,7 @@
                     editBtn.disabled = true;
                     editBtn.removeAttribute('onclick');
                     editBtn.className = 'btn btn-outline-secondary btn-sm';
-                    editBtn.title = 'Complaint is Addressed/Closed and cannot be edited';
+                    editBtn.title = 'Complaint is Address and cannot be edited';
                     editBtn.style.cssText = 'padding: 1px 3px; cursor: not-allowed; opacity: 1 !important;';
                   }
 
@@ -4923,11 +5075,11 @@
                         .then(response => response.json())
                         .then(data => {
                           if (data.success) {
-                            console.log('Performa type cleared from approval for un_authorized');
+                            // 'Performa type cleared from approval for un_authorized');
                           }
                         })
                         .catch(error => {
-                          console.error('Error clearing performa type:', error);
+                          // 'Error clearing performa type:', error);
                         });
                     }
                   }
@@ -4966,11 +5118,11 @@
                         .then(response => response.json())
                         .then(data => {
                           if (data.success) {
-                            console.log('Performa type cleared from approval');
+                            // 'Performa type cleared from approval');
                           }
                         })
                         .catch(error => {
-                          console.error('Error clearing performa type:', error);
+                          // 'Error clearing performa type:', error);
                         });
                     }
                   }
@@ -5000,7 +5152,7 @@
             if (select.isConnected) select.dataset.oldStatus = newStatus;
           })
           .catch(error => {
-            console.error('Error updating status:', error);
+            // 'Error updating status:', error);
             select.value = oldStatus;
             showError(error.message || 'Failed to update complaint status.');
           })
@@ -5082,8 +5234,8 @@
 
         // Restore based on saved value - check in order to prevent conflicts
         if (saved === 'product_na') {
-          badge.textContent = 'Store N/A';
-          badge.style.backgroundColor = '#000000';
+          badge.textContent = 'Store NA';
+          badge.style.backgroundColor = '#262626';
           badge.style.width = '140px';
           badge.style.height = '32px';
           badge.style.padding = '0';
@@ -5201,7 +5353,7 @@
         if (approvalId && window.openAddStockModal) {
           window.openAddStockModal(parseInt(approvalId), category);
         } else {
-          console.error('Add Stock button clicked but approval ID or function not found', {
+          // 'Add Stock button clicked but approval ID or function not found', {
             approvalId: approvalId,
             hasFunction: !!window.openAddStockModal
           });
@@ -5214,12 +5366,12 @@
       if (submitBtn && !submitBtn.disabled) {
         e.preventDefault();
         e.stopPropagation();
-        console.log('Submit button clicked in Add Stock Modal');
+        // 'Submit button clicked in Add Stock Modal');
         if (window.submitIssueStock) {
           window.submitIssueStock();
         } else {
-          console.error('submitIssueStock function not found');
-          alert('Error: Submit function not available. Please refresh the page.');
+          // 'submitIssueStock function not found');
+          window.cmsNotify('Error: Submit function not available. Please refresh the page.');
         }
       }
     });

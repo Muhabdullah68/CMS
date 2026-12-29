@@ -15,6 +15,7 @@ use App\Models\Cme;
 use App\Models\ComplaintCategory;
 use App\Traits\DatabaseTimeHelpers;
 use App\Traits\LocationFilterTrait;
+use App\Services\Export\XlsxExporter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -159,16 +160,7 @@ class DashboardController extends Controller
 
         // Get complaint statuses for filter (user-facing, one entry per status).
         // Status 4 and 5 are combined into a single Maintenance Performa entry.
-        $complaintStatuses = [
-            'unassigned' => 'Unassigned',
-            'assigned' => 'Assigned',
-            'in_progress' => 'In Progress',
-            'resolved' => 'Addressed',
-            'maintenance_performa' => 'Maintenance Performa',
-            'product_na' => 'Store N/A',
-            'un_authorized' => 'Un-Authorized',
-            'door_lock' => 'Door Lock',
-        ];
+        $complaintStatuses = Complaint::getStatuses();
 
         // Get dashboard statistics with filters
         $stats = $this->getDashboardStats($user, $cityId, $sectorId, $category, $approvalStatus, $complaintStatus, $dateRange, $cmesId, $subCategoryId);
@@ -430,7 +422,10 @@ class DashboardController extends Controller
             }
         }
 
+        $exportLimit = XlsxExporter::pdfRowLimit();
+
         return view('admin.dashboard', compact(
+            'exportLimit',
             'stats',
             'recentComplaints',
             'pendingApprovals',

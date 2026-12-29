@@ -21,14 +21,14 @@
     // Prevent errors from missing scripts and null element errors
     window.addEventListener('error', function(e) {
       if (e.filename && (e.filename.includes('share-modal.js') || e.filename.includes('share-modal'))) {
-        console.warn('share-modal.js error ignored');
+        // 'share-modal.js error ignored');
         e.preventDefault();
         e.stopPropagation();
         return true;
       }
       // Handle null element errors
       if (e.message && e.message.includes('Cannot read properties of null') && e.message.includes('addEventListener')) {
-        console.warn('Null element addEventListener error ignored:', e.message);
+        // 'Null element addEventListener error ignored:', e.message);
         e.preventDefault();
         e.stopPropagation();
         return true;
@@ -40,13 +40,13 @@
       const originalAddEventListener = Element.prototype.addEventListener;
       Element.prototype.addEventListener = function(type, listener, options) {
         if (this === null || this === undefined || !this.nodeType) {
-          console.warn('Attempted to add event listener to null/invalid element:', type);
+          // 'Attempted to add event listener to null/invalid element:', type);
           return;
         }
         try {
           return originalAddEventListener.call(this, type, listener, options);
         } catch (error) {
-          console.warn('Error adding event listener:', error.message);
+          // 'Error adding event listener:', error.message);
           return;
         }
       };
@@ -65,7 +65,7 @@
             }
           } catch (error) {
             if (error.message && (error.message.includes('share-modal') || error.message.includes('null') && error.message.includes('addEventListener'))) {
-              console.warn('setTimeout error ignored:', error.message);
+              // 'setTimeout error ignored:', error.message);
               return;
             }
             throw error;
@@ -417,7 +417,7 @@
                 showAutocomplete(data.results || []);
               })
               .catch(error => {
-                console.error('Search error:', error);
+                // 'Search error:', error);
                 hideAutocomplete();
               });
           }, 300);
@@ -777,7 +777,7 @@
       })
       .then(html => {
         if (html.trim().startsWith('{')) {
-          console.error('Received JSON instead of HTML');
+          // 'Received JSON instead of HTML');
           modalBody.innerHTML = '<div class="text-center py-5 text-danger">Error: Server returned JSON instead of HTML.</div>';
           return;
         }
@@ -879,7 +879,7 @@
                   const editCityModalEl = document.getElementById('editCityModal');
                   
                   if (!editCityModalEl) {
-                    console.error('editCityModal not found in DOM');
+                    // 'editCityModal not found in DOM');
                     return;
                   }
                   
@@ -954,7 +954,7 @@
                   const editDesignationModalEl = document.getElementById('editDesignationModal');
                   
                   if (!editDesignationModalEl) {
-                    console.error('editDesignationModal not found in DOM');
+                    // 'editDesignationModal not found in DOM');
                     return;
                   }
                   
@@ -1220,7 +1220,7 @@
                   const editDesignationModalEl = document.getElementById('editDesignationModal');
                   
                   if (!editDesignationModalEl) {
-                    console.error('editDesignationModal not found');
+                    // 'editDesignationModal not found');
                     return;
                   }
                   
@@ -2084,7 +2084,7 @@
                         }
                       })
                       .catch(error => {
-                        console.error('Error reloading modal:', error);
+                        // 'Error reloading modal:', error);
                         location.reload();
                       });
                     }
@@ -2094,7 +2094,7 @@
                   }
                 })
                 .catch(error => {
-                  console.error('Error:', error);
+                  // 'Error:', error);
                   alert('Error updating: ' + (error.message || 'Unknown error'));
                   if (submitBtn) {
                     submitBtn.disabled = false;
@@ -2176,12 +2176,12 @@
           }
           }, 200);
         } else {
-          console.error('Could not find content in response');
+          // 'Could not find content in response');
           modalBody.innerHTML = '<div class="text-center py-5 text-danger">Error: Could not load content. Please refresh and try again.</div>';
         }
       })
       .catch(error => {
-        console.error('Error loading content:', error);
+        // 'Error loading content:', error);
         modalBody.innerHTML = '<div class="text-center py-5 text-danger">Error loading content: ' + error.message + '. Please try again.</div>';
       });
       
@@ -2198,6 +2198,30 @@
   
   <!-- Chart.js -->
   <script src="{{ asset('vendor/chart-js/4.4.7/chart.umd.min.js') }}"></script>
+  <!-- Clean inline notice (replaces browser alert popups in production) -->
+  <div id="cmsNotice" role="status" aria-live="polite" style="position: fixed; top: 16px; right: 16px; z-index: 20000; max-width: 440px; min-width: 260px; display: none; padding: 12px 40px 12px 16px; border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28); background: #1e293b; color: #f8fafc; border-left: 4px solid #3b82f6; font-size: 0.875rem; line-height: 1.4;">
+    <span id="cmsNoticeText"></span>
+    <button type="button" onclick="cmsHideNotice()" aria-label="Dismiss" style="position: absolute; top: 6px; right: 10px; background: none; border: none; color: #cbd5e1; font-size: 1.2rem; line-height: 1; cursor: pointer;">&times;</button>
+  </div>
+  <script>
+    window.cmsHideNotice = function () {
+      var el = document.getElementById('cmsNotice');
+      if (el) el.style.display = 'none';
+    };
+    window.cmsNotify = function (message, type) {
+      var el = document.getElementById('cmsNotice');
+      var textEl = document.getElementById('cmsNoticeText');
+      if (!el || !textEl) return;
+      var tone = type === 'error' ? '#dc2626' : (type === 'success' ? '#16a34a' : '#3b82f6');
+      el.style.borderLeftColor = tone;
+      textEl.textContent = String(message || 'Something went wrong. Please try again.');
+      el.style.display = 'block';
+      clearTimeout(window._cmsNoticeTimer);
+      window._cmsNoticeTimer = setTimeout(cmsHideNotice, 6000);
+    };
+    // Keep the admin UI free of native browser dialogs.
+    window.alert = function (message) { window.cmsNotify(message, 'info'); };
+  </script>
   @stack('scripts')
 </body>
 </html>

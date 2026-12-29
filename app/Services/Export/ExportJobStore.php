@@ -21,9 +21,10 @@ class ExportJobStore
         $this->ensureDirectory();
     }
 
-    public function create(array $filters, int $userId, int $total = 0): string
+    public function create(array $filters, int $userId, int $total = 0, string $format = 'xlsx'): string
     {
         $token = Str::random(48);
+        $format = strtolower($format) === 'pdf' ? 'pdf' : 'xlsx';
 
         // Opportunistically clear expired jobs so the export directory does
         // not grow without bound on servers without a scheduler.
@@ -36,6 +37,7 @@ class ExportJobStore
         $this->write($token, [
             'token' => $token,
             'status' => 'queued',
+            'format' => $format,
             'user_id' => $userId,
             'total' => $total,
             'filters' => $filters,
@@ -91,14 +93,30 @@ class ExportJobStore
         ]);
     }
 
+    public function outputPath(string $token): string
+    {
+        $job = $this->get($token);
+        $extension = ($job['format'] ?? 'xlsx') === 'pdf' ? 'pdf' : 'xlsx';
+
+        return $this->directory . DIRECTORY_SEPARATOR . $token . '.' . $extension;
+    }
+
+    public function outputFilename(string $token): string
+    {
+        $job = $this->get($token);
+        $extension = ($job['format'] ?? 'xlsx') === 'pdf' ? 'pdf' : 'xlsx';
+
+        return 'complaints_export_' . now()->format('Y-m-d_H-i-s') . '.' . $extension;
+    }
+
     public function workbookPath(string $token): string
     {
-        return $this->directory . DIRECTORY_SEPARATOR . $token . '.xlsx';
+        return $this->outputPath($token);
     }
 
     public function workbookFilename(string $token): string
     {
-        return 'complaints_export_' . now()->format('Y-m-d_H-i-s') . '.xlsx';
+        return $this->outputFilename($token);
     }
 
     public function statusPath(string $token): string
@@ -126,15 +144,19 @@ class ExportJobStore
 
             $token = basename($statusFile, '.json');
             @unlink($statusFile);
-            @unlink($this->workbookPath($token));
+            @unlink($this->directory . DIRECTORY_SEPARATOR . $token . '.xlsx');
+            @unlink($this->directory . DIRECTORY_SEPARATOR . $token . '.pdf');
             $removed++;
         }
 
-        // Remove orphaned workbooks (for example a synchronous download whose
+        // Remove orphaned files (for example a synchronous download whose
         // response was interrupted before deleteFileAfterSend could run).
-        foreach (glob($this->directory . DIRECTORY_SEPARATOR . '*.xlsx') ?: [] as $workbook) {
-            if (filemtime($workbook) < $cutoff) {
-                @unlink($workbook);
+        foreach (array_merge(
+            glob($this->directory . DIRECTORY_SEPARATOR . '*.xlsx') ?: [],
+            glob($this->directory . DIRECTORY_SEPARATOR . '*.pdf') ?: []
+        ) as $file) {
+            if (filemtime($file) < $cutoff) {
+                @unlink($file);
                 $removed++;
             }
         }

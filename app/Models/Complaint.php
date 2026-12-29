@@ -208,7 +208,8 @@ class Complaint extends Model
 
     public static function getStatusKeyToIdMap(): array
     {
-        return array_flip(self::getStatusIdMap());
+        return array_flip(self::getStatusIdMap())
+            + ['maintenance_performa' => self::STATUS_MAINT_PERFORMA];
     }
 
     /**
@@ -250,34 +251,61 @@ class Complaint extends Model
     }
 
     /**
-     * User-facing label for a raw status key.
+     * Canonical 8-status catalog in exact client order (DWEC card palette).
+     * Balance is a summary metric, never a complaint status, so it is excluded.
+     */
+    public static function getStatusCatalog(): array
+    {
+        return [
+            'unassigned' => ['label' => 'Unassigned', 'color' => '#8B7E4B'],
+            'in_progress' => ['label' => 'In Progress', 'color' => '#E06D06'],
+            'assigned' => ['label' => 'Assigned', 'color' => '#16A34A'],
+            'resolved' => ['label' => 'Address', 'color' => '#00DC00'],
+            'maintenance_performa' => ['label' => 'Maintenance Performa', 'color' => '#A32C11'],
+            'product_na' => ['label' => 'Store NA', 'color' => '#CC0000'],
+            'un_authorized' => ['label' => 'Unauthorized', 'color' => '#7030A0'],
+            'door_lock' => ['label' => 'Door Lock', 'color' => '#262626'],
+        ];
+    }
+
+    /** Canonical key for a status key or legacy alias. */
+    public static function canonicalStatusKey(string $key): string
+    {
+        $aliases = [
+            'new' => 'unassigned',
+            'closed' => 'resolved',
+            'work_performa' => 'maintenance_performa',
+            'maint_performa' => 'maintenance_performa',
+            'unaddressed' => 'in_progress',
+            'store_na' => 'product_na',
+            'addressed' => 'resolved',
+        ];
+        $key = strtolower(trim($key));
+        $key = $aliases[$key] ?? $key;
+
+        return isset(self::getStatusCatalog()[$key]) ? $key : $key;
+    }
+
+    /**
+     * User-facing label for a raw status key (exact client wording).
      */
     public static function labelForKey(string $key): string
     {
-        switch ($key) {
-            case 'unassigned':
-            case 'new':
-                return 'Unassigned';
-            case 'assigned':
-                return 'Assigned';
-            case 'in_progress':
-                return 'In Progress';
-            case 'resolved':
-            case 'closed':
-                return 'Addressed';
-            case 'work_performa':
-            case 'maint_performa':
-            case 'maintenance_performa':
-                return 'Maintenance Performa';
-            case 'product_na':
-                return 'Store N/A';
-            case 'un_authorized':
-                return 'Un-Authorized';
-            case 'door_lock':
-                return 'Door Lock';
-        }
+        $catalog = self::getStatusCatalog();
+        $canonical = self::canonicalStatusKey($key);
 
-        return ucfirst(str_replace('_', ' ', $key));
+        return $catalog[$canonical]['label'] ?? ucfirst(str_replace('_', ' ', $key));
+    }
+
+    /**
+     * DWEC palette color for a raw status key.
+     */
+    public static function colorForKey(string $key): string
+    {
+        $catalog = self::getStatusCatalog();
+        $canonical = self::canonicalStatusKey($key);
+
+        return $catalog[$canonical]['color'] ?? '#64748B';
     }
 
     /**
@@ -326,16 +354,10 @@ class Complaint extends Model
      */
     public static function getStatuses(): array
     {
-        return [
-            'unassigned' => 'Unassigned',
-            'assigned' => 'Assigned',
-            'in_progress' => 'In Progress',
-            'resolved' => 'Addressed',
-            'maintenance_performa' => 'Maintenance Performa',
-            'product_na' => 'Store N/A',
-            'un_authorized' => 'Un-Authorized',
-            'door_lock' => 'Door Lock',
-        ];
+        return array_map(
+            static fn (array $entry): string => $entry['label'],
+            self::getStatusCatalog()
+        );
     }
 
     /**

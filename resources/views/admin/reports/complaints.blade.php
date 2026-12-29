@@ -66,16 +66,7 @@
         <tbody>
           @php
             // Status display names mapping
-            $statusDisplayNames = [
-              'assigned' => 'Assigned',
-              'in_progress' => 'In-Progress',
-              'resolved' => 'Addressed',
-              'work' => 'Work',
-              'maintenance' => 'Maintenance',
-              'product_na' => 'Store N/A',
-              'un_authorized' => 'Un-Authorized',
-              'door_lock' => 'Door Lock',
-            ];
+            $statusDisplayNames = \App\Models\Complaint::getStatuses();
           @endphp
           @foreach($reportData as $rowKey => $row)
           <tr class="{{ $rowKey === 'total' ? 'table-total-row' : '' }}">

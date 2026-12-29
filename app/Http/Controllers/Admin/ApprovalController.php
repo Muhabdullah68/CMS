@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Auth;
 use App\Traits\LocationFilterTrait;
+use App\Services\Export\XlsxExporter;
 
 class ApprovalController extends Controller
 {
@@ -211,22 +212,12 @@ class ApprovalController extends Controller
             }
 
             // Define all possible status labels - show all these in dropdown
-            $statusLabels = [
-                'unassigned' => 'Unassigned',
-                'assigned' => 'Assigned',
-                'in_progress' => 'In-Progress',
-                'resolved' => 'Addressed',
-                'work_performa' => 'Maintenance Performa',
-                'maint_performa' => 'Maint Performa',
-                'product_na' => 'Store N/A',
-                'un_authorized' => 'Un-Authorized',
-                'door_lock' => 'Door Lock',
-            ];
+            $statusLabels = Complaint::getStatuses();
 
             // Define performa type labels
             $performaTypeLabels = [
-                'work_performa' => 'Work Performa Required',
-                'maint_performa' => 'Maint Performa Required',
+                'work_performa' => 'Maintenance Performa',
+                'maint_performa' => 'Maintenance Performa',
             ];
 
             // Build performa types collection - prefix with 'performa_' to distinguish from status values
@@ -234,26 +225,8 @@ class ApprovalController extends Controller
                 return ['performa_' . $type => $label];
             });
 
-            // Build statuses collection for FILTER (includes performa options)
-            // 1. Assigned, 2. In Progress, 3. Addressed, 
-            // 4-5. Work/Maintenance Performa Required (after Addressed),
-            // 6+. Rest of the statuses
-            $orderedStatusesForFilter = [
-                'unassigned' => $statusLabels['unassigned'] ?? 'Unassigned',
-                'assigned' => $statusLabels['assigned'],
-                'in_progress' => $statusLabels['in_progress'],
-                'resolved' => $statusLabels['resolved'],
-                // Add performa required after Addressed (for filter only)
-                'performa_work_performa' => $performaTypes['performa_work_performa'],
-                'performa_maint_performa' => $performaTypes['performa_maint_performa'],
-            ];
-
-            // Add remaining statuses (excluding already added ones and work_performa/maint_performa from filter)
-            foreach ($statusLabels as $key => $label) {
-                if (!in_array($key, ['unassigned', 'assigned', 'in_progress', 'resolved', 'work_performa', 'maint_performa'])) {
-                    $orderedStatusesForFilter[$key] = $label;
-                }
-            }
+            // Filter dropdown uses the exact 8 canonical complaint statuses.
+            $orderedStatusesForFilter = $statusLabels;
 
             // Convert to collection and filter out any empty/null values (for filter)
             $statusesForFilter = collect($orderedStatusesForFilter)->filter(function ($label, $key) {
@@ -261,29 +234,19 @@ class ApprovalController extends Controller
             });
 
             // Build statuses collection for TABLE ROWS (excludes performa options)
-            $orderedStatusesForTable = [
-                'unassigned' => $statusLabels['unassigned'] ?? 'Unassigned',
-                'assigned' => $statusLabels['assigned'],
-                'in_progress' => $statusLabels['in_progress'],
-                'resolved' => $statusLabels['resolved'],
-            ];
-
-            // Add remaining statuses (excluding already added ones)
-            foreach ($statusLabels as $key => $label) {
-                if (!in_array($key, ['unassigned', 'assigned', 'in_progress', 'resolved'])) {
-                    $orderedStatusesForTable[$key] = $label;
-                }
-            }
+            $orderedStatusesForTable = $statusLabels;
 
             // Convert to collection and filter out any empty/null values (for table rows)
             $statuses = collect($orderedStatusesForTable)->filter(function ($label, $key) {
                 return !empty($label) && !empty($key) && $key !== '';
             });
 
+            $exportLimit = XlsxExporter::pdfRowLimit();
+
             // Handle AJAX requests - return only table and pagination
             if ($request->ajax() || $request->wantsJson() || $request->header('X-Requested-With') === 'XMLHttpRequest') {
                 try {
-                    $html = view('admin.approvals.index', compact('approvals', 'categories', 'statuses', 'statusesForFilter'))->render();
+                    $html = view('admin.approvals.index', compact('approvals', 'categories', 'statuses', 'statusesForFilter', 'exportLimit'))->render();
                     return response()->json([
                         'success' => true,
                         'html' => $html
@@ -301,7 +264,7 @@ class ApprovalController extends Controller
                 }
             }
 
-            return view('admin.approvals.index', compact('approvals', 'categories', 'statuses', 'statusesForFilter'));
+            return view('admin.approvals.index', compact('approvals', 'categories', 'statuses', 'statusesForFilter', 'exportLimit'));
 
         }
         catch (\Exception $e) {
@@ -1366,8 +1329,8 @@ class ApprovalController extends Controller
         if ($currentEmployee && $statusChanged) {
             // Initialize log remarks with status change message
             $updaterName = auth()->user()->name ?? auth()->user()->username ?? 'Staff';
-            $statusDisplay = $newStatusKey === 'resolved' ? 'addressed' : $newStatusKey;
-            $oldStatusDisplay = $oldStatus === 'resolved' ? 'addressed' : $oldStatus;
+            $statusDisplay = \App\Models\Complaint::labelForKey((string) $newStatusKey);
+            $oldStatusDisplay = \App\Models\Complaint::labelForKey((string) $oldStatus);
             $logRemarks = "Status changed from {$oldStatusDisplay} to {$statusDisplay} by {$updaterName}";
 
             if ($remarks) {

@@ -12,7 +12,7 @@ class ExportComplaints extends Command
 {
     protected $signature = 'exports:complaints {token : Export job token}';
 
-    protected $description = 'Generate a queued complaint export workbook';
+    protected $description = 'Generate a queued complaint export (XLSX or PDF)';
 
     public function handle(ComplaintExportService $exporter, ExportJobStore $store): int
     {
@@ -46,10 +46,23 @@ class ExportComplaints extends Command
                 'started_at' => now()->toIso8601String(),
             ]);
 
-            $path = $store->workbookPath($token);
-            $rows = $exporter->writeXlsxToFile($job['filters'] ?? [], $user, $path, function (int $processed) use ($store, $token) {
+            $path = $store->outputPath($token);
+            $onProgress = function (int $processed) use ($store, $token) {
                 $store->update($token, ['processed_rows' => $processed, 'status' => 'processing']);
-            });
+            };
+
+            if (($job['format'] ?? 'xlsx') === 'pdf') {
+                $rows = $exporter->writePdfToFile(
+                    $job['filters'] ?? [],
+                    $user,
+                    $path,
+                    (string) ($job['title'] ?? 'Complaints Report'),
+                    null,
+                    $onProgress
+                );
+            } else {
+                $rows = $exporter->writeXlsxToFile($job['filters'] ?? [], $user, $path, $onProgress);
+            }
 
             $store->markCompleted($token, basename($path), $rows);
 

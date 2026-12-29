@@ -3,6 +3,7 @@
 namespace App\Services\Complaints;
 
 use App\Models\Complaint;
+use App\Services\Export\ComplaintPdfExporter;
 use App\Services\Export\XlsxExporter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -111,25 +112,29 @@ class ComplaintExportService
     }
 
     /**
-     * Rows used by the client-side PDF renderer. Callers must enforce the
-     * PDF row cap before calling this.
+     * Stream PDF rows lazily so tens of thousands of records can be written
+     * to a real paginated PDF without a large JSON payload or browser popup.
      *
-     * @return array<int, array<string, mixed>>
+     * @return \Generator<int, array<string, mixed>>
      */
-    public function pdfRows(array $filters, $user): array
+    public function pdfRowGenerator(array $filters, $user, ?int $limit = null): \Generator
     {
-        $rows = [];
         $lookups = $this->lookups();
         $query = $this->query($filters, $user)
             ->select('complaints.*')
             ->reorder();
+        $written = 0;
 
         foreach ($query->lazyById(1000, 'complaints.id', 'id') as $complaint) {
+            if ($limit !== null && $written >= $limit) {
+                break;
+            }
+            $written++;
             $house = $lookups['houses'][$complaint->house_id] ?? null;
             $category = $lookups['categories'][$complaint->category_id] ?? null;
             $subCategory = $lookups['subCategories'][$complaint->sub_category_id] ?? null;
 
-            $rows[] = [
+            yield [
                 'id' => (int) $complaint->id,
                 'cmp_id' => 'CMP-' . str_pad((string) ($complaint->complaint_id ?? $complaint->id), 4, '0', STR_PAD_LEFT),
                 'created_at' => $this->formatDate($complaint->created_at),
@@ -141,8 +146,30 @@ class ComplaintExportService
                 'description' => $complaint->description ?: 'N/A',
             ];
         }
+    }
 
-        return $rows;
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function pdfRows(array $filters, $user, ?int $limit = null): array
+    {
+        return iterator_to_array($this->pdfRowGenerator($filters, $user, $limit), false);
+    }
+
+    public function writePdfToFile(
+        array $filters,
+        $user,
+        string $path,
+        string $title = 'Complaints Report',
+        ?int $limit = null,
+        ?callable $onProgress = null
+    ): int {
+        return (new ComplaintPdfExporter())->writeToFile(
+            $path,
+            $title,
+            $this->pdfRowGenerator($filters, $user, $limit),
+            $onProgress
+        );
     }
 
     /**
