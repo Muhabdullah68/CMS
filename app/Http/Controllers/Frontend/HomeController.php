@@ -2028,15 +2028,35 @@ class HomeController extends Controller
             abort(404, 'Complaint not found.');
         }
 
-        // If feedback already exists, show success message
-        if (\App\Models\ComplaintFeedback::where('complaint_id', $id)->exists()) {
+        $residentFeedback = $this->residentFeedbackForComplaint($id);
+        $officeFeedback = $this->officeFeedbackForComplaint($id);
+        $windowOpen = $this->feedbackWindowOpen($complaint);
+
+        if ($residentFeedback) {
             return view('frontend.feedback', [
                 'complaint' => $complaint,
-                'already_submitted' => true
+                'already_submitted' => true,
+                'submitted_feedback' => $residentFeedback,
+                'window_open' => $windowOpen,
             ]);
         }
 
-        return view('frontend.feedback', compact('complaint'));
+        if (! $windowOpen) {
+            return view('frontend.feedback', [
+                'complaint' => $complaint,
+                'already_submitted' => true,
+                'submitted_feedback' => $officeFeedback,
+                'window_open' => false,
+                'window_closed' => true,
+            ]);
+        }
+
+        return view('frontend.feedback', [
+            'complaint' => $complaint,
+            'already_submitted' => false,
+            'existing_office_feedback' => $officeFeedback,
+            'window_open' => true,
+        ]);
     }
 
     /**
@@ -2050,10 +2070,15 @@ class HomeController extends Controller
             abort(404, 'Complaint not found.');
         }
 
-        // Check if feedback already exists
-        if (\App\Models\ComplaintFeedback::where('complaint_id', $id)->exists()) {
+        $residentFeedback = $this->residentFeedbackForComplaint($id);
+        if ($residentFeedback) {
             return redirect()->route('frontend.feedback', $id)
                 ->with('error', 'Feedback already submitted for this complaint.');
+        }
+
+        if (! $this->feedbackWindowOpen($complaint)) {
+            return redirect()->route('frontend.feedback', $id)
+                ->with('error', 'Feedback can only be submitted within 24 hours of the complaint being addressed.');
         }
 
         $request->validate([
@@ -2063,20 +2088,56 @@ class HomeController extends Controller
             'remarks' => 'nullable|string|max:1000',
         ]);
 
-        \App\Models\ComplaintFeedback::create([
-            'complaint_id' => $complaint->id,
-            'house_id' => $complaint->house_id,
-            'submitted_by' => $request->submitted_by,
-            'overall_rating' => $request->overall_rating,
-            'rating_score' => $this->getRatingScore($request->overall_rating),
-            'comments' => $request->comments,
-            'remarks' => $request->remarks,
-            'feedback_date' => now(),
-            'entered_at' => now(),
-            // entered_by is null for public feedback
-        ]);
+        \DB::transaction(function () use ($request, $complaint) {
+            // Resident/customer feedback replaces office-entered feedback within the 24-hour window.
+            \App\Models\ComplaintFeedback::where('complaint_id', $complaint->id)
+                ->get()
+                ->filter(fn ($feedback) => $feedback->isOfficeSubmitted())
+                ->each
+                ->delete();
+
+            \App\Models\ComplaintFeedback::create([
+                'complaint_id' => $complaint->id,
+                'house_id' => $complaint->house_id,
+                'submitted_by' => $request->submitted_by,
+                'overall_rating' => $request->overall_rating,
+                'rating_score' => $this->getRatingScore($request->overall_rating),
+                'comments' => $request->comments,
+                'remarks' => $request->remarks,
+                'feedback_date' => now(),
+                'entered_at' => now(),
+                'submitted_via' => 'web',
+            ]);
+        });
 
         return redirect()->route('frontend.feedback', $id)->with('success', 'Thank you for your feedback!');
+    }
+
+    private function residentFeedbackForComplaint($complaintId): ?\App\Models\ComplaintFeedback
+    {
+        return \App\Models\ComplaintFeedback::where('complaint_id', $complaintId)
+            ->whereNull('deleted_at')
+            ->get()
+            ->first(fn ($feedback) => $feedback->isResidentSubmitted());
+    }
+
+    private function officeFeedbackForComplaint($complaintId): ?\App\Models\ComplaintFeedback
+    {
+        return \App\Models\ComplaintFeedback::where('complaint_id', $complaintId)
+            ->whereNull('deleted_at')
+            ->get()
+            ->first(fn ($feedback) => $feedback->isOfficeSubmitted());
+    }
+
+    private function feedbackWindowOpen(Complaint $complaint): bool
+    {
+        if (! in_array($complaint->status, ['resolved', 'closed'], true)) {
+            return false;
+        }
+
+        $closedAt = $complaint->closed_at ?: $complaint->updated_at;
+
+        return $closedAt && ! $closedAt->copy()->addHours(24)->isPast();
     }
 
     /**

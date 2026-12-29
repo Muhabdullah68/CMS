@@ -210,6 +210,8 @@ class ComplaintApiController extends Controller
                 ] : null,
                 'attachments' => $this->serializeAttachments($complaint),
                 'feedback' => $this->serializeFeedback($complaint),
+                'feedback_window_open' => $this->feedbackWindowOpen($complaint),
+                'can_submit_feedback' => $this->canSubmitResidentFeedback($complaint),
                 'logs' => $complaint->logs()->with('actionBy:id,name,designation_id')->orderBy('created_at', 'desc')->get()->map(function($log) {
                     return [
                         'status' => $log->action,
@@ -535,19 +537,14 @@ class ComplaintApiController extends Controller
         }
 
         // The 24 hour window starts when the complaint was addressed.
-        $closedAt = $complaint->closed_at ?: $complaint->updated_at;
-        if (!$closedAt || $closedAt->copy()->addHours(24)->isPast()) {
+        if (!$this->feedbackWindowOpen($complaint)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Feedback can only be submitted within 24 hours of the complaint being addressed.',
             ], 422);
         }
 
-        $alreadySubmitted = ComplaintFeedback::where('complaint_id', $complaint->id)
-            ->where('submitted_via', 'app')
-            ->exists();
-
-        if ($alreadySubmitted) {
+        if ($this->residentFeedbackExists($complaint->id)) {
             return response()->json([
                 'success' => false,
                 'message' => 'You have already submitted feedback for this complaint.',
@@ -557,9 +554,9 @@ class ComplaintApiController extends Controller
         DB::beginTransaction();
         try {
             // Resident feedback replaces any office-entered feedback in this window.
-            ComplaintFeedback::where('complaint_id', $complaint->id)
-                ->where('submitted_via', '!=', 'app')
-                ->delete();
+            foreach ($this->officeFeedbackQuery($complaint->id) as $officeFeedback) {
+                $officeFeedback->delete();
+            }
 
             $feedback = ComplaintFeedback::create([
                 'complaint_id' => $complaint->id,
@@ -894,6 +891,38 @@ class ComplaintApiController extends Controller
         return $stored;
     }
 
+    private function feedbackWindowOpen(Complaint $complaint): bool
+    {
+        if (!in_array($complaint->status, ['resolved', 'closed'], true)) {
+            return false;
+        }
+
+        $closedAt = $complaint->closed_at ?: $complaint->updated_at;
+
+        return $closedAt && !$closedAt->copy()->addHours(24)->isPast();
+    }
+
+    private function canSubmitResidentFeedback(Complaint $complaint): bool
+    {
+        return $this->feedbackWindowOpen($complaint) && !$this->residentFeedbackExists($complaint->id);
+    }
+
+    private function residentFeedbackExists(int $complaintId): bool
+    {
+        return ComplaintFeedback::where('complaint_id', $complaintId)
+            ->whereNull('deleted_at')
+            ->get()
+            ->contains(fn ($feedback) => $feedback->isResidentSubmitted());
+    }
+
+    private function officeFeedbackQuery(int $complaintId)
+    {
+        return ComplaintFeedback::where('complaint_id', $complaintId)
+            ->whereNull('deleted_at')
+            ->get()
+            ->filter(fn ($feedback) => $feedback->isOfficeSubmitted());
+    }
+
     /**
      * Serialize the feedback that should be shown for a complaint.
      *
@@ -902,11 +931,13 @@ class ComplaintApiController extends Controller
      */
     private function serializeFeedback(Complaint $complaint): ?array
     {
-        $feedback = $complaint->feedback()
+        $feedbacks = $complaint->feedback()
             ->whereNull('deleted_at')
-            ->orderByRaw("CASE WHEN submitted_via = 'app' THEN 0 ELSE 1 END")
             ->orderByDesc('id')
-            ->first();
+            ->get();
+
+        $feedback = $feedbacks->first(fn ($item) => $item->isResidentSubmitted())
+            ?? $feedbacks->first();
 
         if (!$feedback) {
             return null;
@@ -918,6 +949,7 @@ class ComplaintApiController extends Controller
             'comments' => $feedback->comments,
             'status' => $feedback->overall_rating_display,
             'submitted_via' => $feedback->submitted_via,
+            'is_resident_submitted' => $feedback->isResidentSubmitted(),
             'date' => $feedback->created_at->timezone('Asia/Karachi')->format('d M Y, h:i A'),
         ];
     }

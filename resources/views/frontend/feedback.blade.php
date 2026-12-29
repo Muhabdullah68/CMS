@@ -565,10 +565,23 @@
                 @if(isset($already_submitted) && $already_submitted)
                     <div class="submitted-state">
                         <div class="check-icon">✅</div>
-                        <h2>Feedback Received</h2>
-                        <p>Thank you! Your feedback has already been recorded for this complaint.</p>
+                        @if(isset($window_closed) && $window_closed && empty($submitted_feedback))
+                            <h2>Feedback Window Closed</h2>
+                            <p>Feedback for this complaint can only be submitted within 24 hours of it being addressed.</p>
+                        @else
+                            <h2>Feedback Received</h2>
+                            <p>Thank you! Your feedback has already been recorded for this complaint.</p>
+                            @if(!empty($submitted_feedback?->comments))
+                                <p style="font-style: italic; margin-top: 8px;">&ldquo;{{ $submitted_feedback->comments }}&rdquo;</p>
+                            @endif
+                        @endif
                     </div>
                 @elseif(!session('success'))
+                    @if(!empty($existing_office_feedback))
+                        <div class="alert alert-info" style="margin-bottom: 16px;">
+                            The office has recorded feedback for this complaint. You can still share your own feedback within 24 hours; yours will replace it.
+                        </div>
+                    @endif
 
                     <!-- Complaint Details -->
                     <div class="details-grid">

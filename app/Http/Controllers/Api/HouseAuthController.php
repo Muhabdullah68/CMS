@@ -87,7 +87,10 @@ class HouseAuthController extends Controller
                     RateLimiter::clear($this->failureKey($throttleKey));
 
                     if ($registration->status === 'rejected') {
-                        return $this->rejectedLoginResponse($registration->registration_no);
+                        return $this->rejectedLoginResponse(
+                            $registration->registration_no,
+                            $registration->rejection_reason
+                        );
                     }
 
                     // The credentials are correct, but the request has not been
@@ -136,7 +139,10 @@ class HouseAuthController extends Controller
         if ($latestReview && $latestReview->status === 'rejected') {
             RateLimiter::clear($this->failureKey($throttleKey));
 
-            return $this->rejectedLoginResponse($latestReview->registration_no ?: $house->registration_no);
+            return $this->rejectedLoginResponse(
+                $latestReview->registration_no ?: $house->registration_no,
+                $latestReview->rejection_reason
+            );
         }
 
         if ($house->deleted_at !== null) {
@@ -148,7 +154,10 @@ class HouseAuthController extends Controller
 
         if ((int) $house->status !== 1) {
             if ($house->approval_state === 'rejected') {
-                return $this->rejectedLoginResponse($house->registration_no);
+                return $this->rejectedLoginResponse(
+                    $house->registration_no,
+                    $latestReview?->rejection_reason
+                );
             }
 
             return response()->json([
@@ -159,7 +168,10 @@ class HouseAuthController extends Controller
 
         if ($house->approval_state !== 'approved') {
             if ($house->approval_state === 'rejected') {
-                return $this->rejectedLoginResponse($house->registration_no);
+                return $this->rejectedLoginResponse(
+                    $house->registration_no,
+                    $latestReview?->rejection_reason
+                );
             }
 
             return response()->json([
@@ -496,15 +508,22 @@ class HouseAuthController extends Controller
     }
 
     /**
-     * A rejected resident gets a clear, stable reason instead of "inactive".
+     * A rejected resident gets a clear rejection message, their registration
+     * number, and the office's recorded reason instead of "Invalid credentials".
      */
-    private function rejectedLoginResponse(?string $registrationNo = null): \Illuminate\Http\JsonResponse
+    private function rejectedLoginResponse(?string $registrationNo = null, ?string $rejectionReason = null): \Illuminate\Http\JsonResponse
     {
+        $reason = trim((string) ($rejectionReason ?: ''));
+        $message = 'Your registration has been rejected. Please contact the complaint office.';
+
         return response()->json([
             'success' => false,
-            'message' => 'Your registration has been rejected. Please contact the complaint office.',
+            'message' => $reason !== ''
+                ? 'Your registration has been rejected. Reason: ' . $reason
+                : $message,
             'status' => 'rejected',
             'registration_no' => $registrationNo,
+            'rejection_reason' => $reason !== '' ? $reason : null,
         ], 403);
     }
 

@@ -270,7 +270,7 @@ class FeedbackController extends Controller
         }
 
         // Resident feedback is final and cannot be edited by the office.
-        if ($feedback->submitted_via === 'app') {
+        if ($feedback->isResidentSubmitted()) {
             $message = 'Resident feedback is final and cannot be edited by the office.';
             if (request()->ajax() || request()->wantsJson()) {
                 return response()->json([
@@ -375,9 +375,9 @@ class FeedbackController extends Controller
     private function hasResidentFeedback(Complaint $complaint): bool
     {
         return ComplaintFeedback::where('complaint_id', $complaint->id)
-            ->where('submitted_via', 'app')
             ->whereNull('deleted_at')
-            ->exists();
+            ->get()
+            ->contains(fn ($feedback) => $feedback->isResidentSubmitted());
     }
 
     /**

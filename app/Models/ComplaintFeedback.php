@@ -150,5 +150,22 @@ class ComplaintFeedback extends Model
     {
         return self::where('complaint_id', $complaintId)->exists();
     }
+
+    public function isResidentSubmitted(): bool
+    {
+        $via = strtolower(trim((string) ($this->submitted_via ?? '')));
+
+        // Historical web/public submissions were stored with NULL submitted_via.
+        if ($via === '') {
+            return $this->entered_by === null;
+        }
+
+        return in_array($via, ['app', 'web', 'resident', 'customer', 'public'], true);
+    }
+
+    public function isOfficeSubmitted(): bool
+    {
+        return ! $this->isResidentSubmitted();
+    }
 }
 
