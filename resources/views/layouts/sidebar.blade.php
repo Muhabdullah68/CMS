@@ -9,7 +9,7 @@
   @stack('head')
   <link href="{{ asset('vendor/bootstrap/5.3.3/css/bootstrap.min.css') }}" rel="stylesheet">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-  <link href="{{ asset('css/sidebar.css') }}" rel="stylesheet">
+  <link href="{{ asset('css/sidebar.css') }}?v={{ filemtime(public_path('css/sidebar.css')) }}" rel="stylesheet">
   <link href="{{ asset('css/themes.css') }}" rel="stylesheet">
   <link href="{{ asset('css/admin.css') }}" rel="stylesheet">
   
@@ -2213,10 +2213,27 @@
       var textEl = document.getElementById('cmsNoticeText');
       if (!el || !textEl) return;
       var tone = (type === 'error' || type === 'success') ? type : 'info';
+      var palette = tone === 'error'
+        ? { bg: '#7f1d1d', border: '#ef4444' }
+        : (tone === 'success'
+          ? { bg: '#14532d', border: '#22c55e' }
+          : { bg: '#1e293b', border: '#3b82f6' });
       el.classList.remove('cms-notice-error', 'cms-notice-success', 'cms-notice-info');
       el.classList.add('cms-notice-' + tone);
       el.setAttribute('role', tone === 'error' ? 'alert' : 'status');
       el.setAttribute('aria-live', tone === 'error' ? 'assertive' : 'polite');
+      // Inline !important beats .theme-light * { color: #000000 !important; }
+      // even when a browser is still holding a cached copy of sidebar.css.
+      el.style.setProperty('background', palette.bg, 'important');
+      el.style.setProperty('color', '#f8fafc', 'important');
+      el.style.setProperty('border-left-color', palette.border, 'important');
+      textEl.style.setProperty('color', '#f8fafc', 'important');
+      textEl.style.whiteSpace = 'pre-line';
+      var closeBtn = el.querySelector('button');
+      if (closeBtn) {
+        closeBtn.style.setProperty('color', '#f8fafc', 'important');
+        closeBtn.style.setProperty('background', 'transparent', 'important');
+      }
       textEl.textContent = String(message || 'Something went wrong. Please try again.');
       el.style.display = 'block';
       clearTimeout(window._cmsNoticeTimer);
