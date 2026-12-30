@@ -163,12 +163,32 @@ class HouseController extends Controller
                 ->withInput();
         }
 
+        // One physical house (house_no + GE Group + GE Node) may have only one
+        // active record, regardless of how it is created.
+        $duplicateHouse = House::whereRaw('LOWER(TRIM(house_no)) = ?', [strtolower(trim((string) $request->house_no))])
+            ->where('city_id', (int) $request->city_id)
+            ->where('sector_id', (int) $request->sector_id)
+            ->exists();
+
+        if ($duplicateHouse) {
+            $message = 'This house number already exists in the selected GE Group and GE Node. Edit the existing house instead of adding a duplicate.';
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'errors' => ['house_no' => [$message]],
+                ], 422);
+            }
+            return redirect()->back()
+                ->withErrors(['house_no' => $message])
+                ->withInput();
+        }
+
         try {
             DB::beginTransaction();
 
             $house = House::create([
                 'username' => $request->username,
-                'house_no' => $request->house_no,
+                'house_no' => trim((string) $request->house_no),
                 'name' => $request->name,
                 'phone' => $request->phone,
                 'password' => $request->password, // Will be hashed by mutator
@@ -800,8 +820,9 @@ class HouseController extends Controller
                     }
                 }
 
-                // Check duplicate
-                $existing = House::where('house_no', $houseNo)
+                // Check duplicate (case/whitespace-insensitive, matching the
+                // active_house_key unique index)
+                $existing = House::whereRaw('LOWER(TRIM(house_no)) = ?', [strtolower($houseNo)])
                     ->where('city_id', $cityId)
                     ->where('sector_id', $sectorId)
                     ->first();

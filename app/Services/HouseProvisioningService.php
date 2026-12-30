@@ -28,25 +28,44 @@ class HouseProvisioningService
      * Create (or repair) the app-side house identity for an approved app
      * registration. The registration already carries the unit/office scope the
      * admin assigned and the password hash, so nothing is invented here.
+     *
+     * A physical house has exactly one row: match by house_no + city + sector
+     * first and update that row with the approved resident's credentials,
+     * instead of creating a second row for the same physical house.
      */
     public function provisionFromRegistration(RegistrationRequest $registration): ?House
     {
-        $house = House::withTrashed()
-            ->where(function ($query) use ($registration) {
-                if ($registration->registration_no) {
-                    $query->where('registration_no', $registration->registration_no);
-                }
-                if ($registration->cnic) {
-                    $query->orWhere('cnic', $registration->cnic);
-                }
-                if ($registration->mobile_primary) {
-                    $query->orWhere('mobile_primary', $registration->mobile_primary);
-                }
-                if ($registration->username) {
-                    $query->orWhere('username', $registration->username);
-                }
-            })
-            ->first();
+        $house = $this->findByPhysicalHouse(
+            $registration->house_no,
+            $registration->city_id,
+            $registration->sector_id
+        );
+
+        // Legacy fallback for older registrations that lack a full physical key.
+        if (! $house) {
+            $house = House::withTrashed()
+                ->where(function ($query) use ($registration) {
+                    if ($registration->registration_no) {
+                        $query->where('registration_no', $registration->registration_no);
+                    }
+                    if ($registration->cnic) {
+                        $query->orWhere('cnic', $registration->cnic);
+                    }
+                    if ($registration->mobile_primary) {
+                        $query->orWhere('mobile_primary', $registration->mobile_primary);
+                    }
+                    if ($registration->username) {
+                        $query->orWhere('username', $registration->username);
+                    }
+                })
+                ->first();
+        }
+
+        // Without a physical house identity no new row may be created, otherwise
+        // the same house would appear more than once in Houses.
+        if (! $house && ! $this->hasPhysicalKey($registration->house_no, $registration->city_id, $registration->sector_id)) {
+            return null;
+        }
 
         $unit = null;
         if ($registration->unit_id) {
@@ -64,13 +83,18 @@ class HouseProvisioningService
                 ->first();
         }
 
+        $isNew = ! $house;
         if (! $house) {
             $house = new House();
         }
 
+        // A previously released physical house may be revived for the newly
+        // approved resident instead of creating a second row.
+        $house->deleted_at = null;
+
         $house->fill([
-            'registration_no' => $house->registration_no ?: $registration->registration_no,
-            'username' => $house->username ?: $registration->username,
+            'registration_no' => $registration->registration_no ?: $house->registration_no,
+            'username' => $registration->username ?: $house->username,
             'name' => $registration->name,
             'phone' => $registration->mobile_primary ?: $registration->phone,
             'cnic' => $registration->cnic,
@@ -87,8 +111,8 @@ class HouseProvisioningService
             'address' => $registration->address ?: $house->address,
             'status' => 1,
             'approval_state' => 'approved',
-            'created_via' => 'app',
-            'password_updated_at' => $house->password_updated_at ?: now(),
+            'created_via' => $isNew ? 'app' : ($house->created_via ?: 'app'),
+            'password_updated_at' => $registration->password ? now() : ($house->password_updated_at ?: now()),
         ]);
 
         $house->save();
@@ -109,48 +133,61 @@ class HouseProvisioningService
     }
 
     /**
-     * Return the house identity for a portal user, creating it if needed.
+     * Return the existing physical house identity for a portal user.
      *
-     * The operation is idempotent: signing in twice never creates a second
-     * house row.
+     * Never fabricates a new "APP-<id>" house: the admin approval flow already
+     * provisions (or reuses) the single row for that physical house.
      */
     public function provision(FrontendUser $portalUser): ?House
     {
-        $existing = House::where('username', $portalUser->username)->first();
+        $existing = House::withTrashed()->where('username', $portalUser->username)->first();
 
         if ($existing) {
-            return $this->repair($existing, $portalUser);
+            return $existing->trashed() ? null : $this->repair($existing, $portalUser);
         }
 
-        [$cityId, $sectorId] = $this->resolveScope($portalUser);
+        $registration = RegistrationRequest::where('username', $portalUser->username)
+            ->where('status', 'approved')
+            ->orderByDesc('reviewed_at')
+            ->first();
 
-        if (! $cityId || ! $sectorId) {
-            // Without a city and sector the complaint would not be visible in
-            // the right queue on the admin side, so the account is not usable
-            // on the app yet.
+        if ($registration) {
+            $house = $this->findByPhysicalHouse(
+                $registration->house_no,
+                $registration->city_id,
+                $registration->sector_id
+            );
+
+            if ($house) {
+                return $this->repair($house, $portalUser);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Find the single row representing a physical house, preferring an active
+     * row over a soft-deleted one.
+     */
+    private function findByPhysicalHouse(?string $houseNo, $cityId, $sectorId): ?House
+    {
+        if (! $this->hasPhysicalKey($houseNo, $cityId, $sectorId)) {
             return null;
         }
 
-        $house = new House();
-        $house->username = $portalUser->username;
-        $house->name = $portalUser->name ?: $portalUser->username;
-        $house->phone = $portalUser->phone;
-        $house->house_no = 'APP-' . $portalUser->id;
-        $house->city_id = $cityId;
-        $house->sector_id = $sectorId;
-        $house->address = $this->approvedAddress($portalUser);
-        $house->status = 1;
-        $house->password_updated_at = $portalUser->password_updated_at ?: now();
+        return House::withTrashed()
+            ->whereRaw('LOWER(TRIM(house_no)) = ?', [strtolower(trim((string) $houseNo))])
+            ->where('city_id', (int) $cityId)
+            ->where('sector_id', (int) $sectorId)
+            ->orderByRaw('deleted_at IS NULL DESC')
+            ->orderBy('id')
+            ->first();
+    }
 
-        $house->save();
-
-        // The portal password is already a bcrypt hash. House::setPasswordAttribute()
-        // hashes every value it receives, so the hash has to be written with the
-        // query builder, otherwise the hash of the hash would lock the account
-        // out of the app.
-        $this->writePassword($house->id, (string) $portalUser->password);
-
-        return $house->fresh();
+    private function hasPhysicalKey(?string $houseNo, $cityId, $sectorId): bool
+    {
+        return trim((string) $houseNo) !== '' && ! empty($cityId) && ! empty($sectorId);
     }
 
     /**
