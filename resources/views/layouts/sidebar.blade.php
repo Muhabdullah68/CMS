@@ -2199,7 +2199,7 @@
   <!-- Chart.js -->
   <script src="{{ asset('vendor/chart-js/4.4.7/chart.umd.min.js') }}"></script>
   <!-- Clean inline notice (replaces browser alert popups in production) -->
-  <div id="cmsNotice" role="status" aria-live="polite" style="position: fixed; top: 16px; right: 16px; z-index: 20000; max-width: 440px; min-width: 260px; display: none; padding: 12px 40px 12px 16px; border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28); background: #1e293b; color: #f8fafc; border-left: 4px solid #3b82f6; font-size: 0.875rem; line-height: 1.4;">
+  <div id="cmsNotice" class="cms-notice-info" role="status" aria-live="polite" style="position: fixed; top: 16px; right: 16px; z-index: 20000; max-width: 440px; min-width: 260px; display: none; padding: 12px 40px 12px 16px; border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28); background: #1e293b; color: #f8fafc; border-left: 4px solid #3b82f6; font-size: 0.875rem; line-height: 1.4;">
     <span id="cmsNoticeText"></span>
     <button type="button" onclick="cmsHideNotice()" aria-label="Dismiss" style="position: absolute; top: 6px; right: 10px; background: none; border: none; color: #cbd5e1; font-size: 1.2rem; line-height: 1; cursor: pointer;">&times;</button>
   </div>
@@ -2212,8 +2212,11 @@
       var el = document.getElementById('cmsNotice');
       var textEl = document.getElementById('cmsNoticeText');
       if (!el || !textEl) return;
-      var tone = type === 'error' ? '#dc2626' : (type === 'success' ? '#16a34a' : '#3b82f6');
-      el.style.borderLeftColor = tone;
+      var tone = (type === 'error' || type === 'success') ? type : 'info';
+      el.classList.remove('cms-notice-error', 'cms-notice-success', 'cms-notice-info');
+      el.classList.add('cms-notice-' + tone);
+      el.setAttribute('role', tone === 'error' ? 'alert' : 'status');
+      el.setAttribute('aria-live', tone === 'error' ? 'assertive' : 'polite');
       textEl.textContent = String(message || 'Something went wrong. Please try again.');
       el.style.display = 'block';
       clearTimeout(window._cmsNoticeTimer);

@@ -1545,3 +1545,55 @@ body {
     padding: 12px !important;
   }
 }
+
+/* ========================================
+   CMS INLINE NOTICE - HIGH CONTRAST (ALL THEMES)
+   ID-scoped so the light-theme "force all text black"
+   rules cannot make dark notifications black-on-black.
+   ======================================== */
+#cmsNotice,
+#cmsNotice #cmsNoticeText,
+#cmsNotice span,
+#cmsNotice div,
+#cmsNotice button {
+  color: #f8fafc !important;
+}
+
+#cmsNotice {
+  background: #1e293b !important;
+  border-left-color: #3b82f6 !important;
+}
+
+#cmsNotice.cms-notice-info {
+  background: #1e293b !important;
+  border-left-color: #3b82f6 !important;
+}
+
+#cmsNotice.cms-notice-error {
+  background: #7f1d1d !important;
+  border-left-color: #ef4444 !important;
+}
+
+#cmsNotice.cms-notice-success {
+  background: #14532d !important;
+  border-left-color: #22c55e !important;
+}
+
+#cmsNotice #cmsNoticeText {
+  white-space: pre-line;
+}
+
+#cmsNotice button {
+  background: transparent !important;
+}
+
+/* Approval page toasts keep their intended white text on green/red in light theme.
+   Double class raises specificity above .theme-light div[style*="color"] (0,2,1). */
+.theme-light .custom-alert-toast.custom-alert-toast,
+.theme-light .custom-alert-toast.custom-alert-toast *,
+.theme-light .alert-success-toast.alert-success-toast,
+.theme-light .alert-success-toast.alert-success-toast *,
+.theme-light .alert-error-toast.alert-error-toast,
+.theme-light .alert-error-toast.alert-error-toast * {
+  color: #ffffff !important;
+}
