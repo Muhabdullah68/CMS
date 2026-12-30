@@ -177,14 +177,15 @@
             </div>
             <div class="mb-3">
               <label class="form-label text-light small">Existing Unit (optional)</label>
-              <select name="unit_id" class="form-select">
-                <option value="">Create from house + location above</option>
+              <select id="approvalUnitId" name="unit_id" class="form-select">
+                <option value="">{{ $selectedApprovalHouse ? 'Create from house + location above' : 'Select a house first' }}</option>
                 @foreach ($units as $unit)
                   <option value="{{ $unit->id }}" @selected(old('unit_id', $registration->unit_id) == $unit->id)>
                     #{{ $unit->id }} &middot; {{ $unit->house_no }} (city {{ $unit->city_id }} / node {{ $unit->sector_id }})
                   </option>
                 @endforeach
               </select>
+              <small class="text-muted">Only units belonging to the selected house are shown. Changing the house clears the unit.</small>
             </div>
             <button type="submit" class="btn btn-success w-100">
               <i data-feather="check" class="me-1" style="width:16px;height:16px;"></i> Approve &amp; Create Account
@@ -421,6 +422,8 @@
     const approvalForm = document.querySelector('form[action*="/approve"]');
     const citySelect = approvalForm ? approvalForm.querySelector('select[name="city_id"]') : null;
     const sectorSelect = approvalForm ? approvalForm.querySelector('select[name="sector_id"]') : null;
+    const $unit = approvalForm ? $(approvalForm.querySelector('select[name="unit_id"]')) : $();
+    const allUnits = @json($allUnits);
     const panel = document.getElementById('pastComplaintsPanel');
     const list = document.getElementById('pastComplaintsList');
     const count = document.getElementById('pastComplaintsCount');
@@ -496,20 +499,52 @@
       $house.val(String(initialHouseId)).trigger('change.select2');
     }
 
-    $house.on('select2:select select2:change', function () {
+    function unitKey(houseNo, cityId, sectorId) {
+      return [String(houseNo ?? '').trim().toLowerCase(), String(cityId ?? ''), String(sectorId ?? '')].join('|');
+    }
+
+    // Only offer units that physically belong to the chosen house. A stale unit
+    // from a previous house was the cause of "The selected unit does not belong
+    // to the selected house."
+    function renderUnitOptions(houseNo, cityId, sectorId) {
+      if (!$unit.length) return;
+      const hasHouse = String(houseNo ?? '').trim() !== '' && cityId && sectorId;
+      const targetKey = unitKey(houseNo, cityId, sectorId);
+      let html = '<option value="">' + (hasHouse ? 'Create from house + location above' : 'Select a house first') + '</option>';
+      if (hasHouse) {
+        allUnits.forEach(function (u) {
+          if (unitKey(u.house_no, u.city_id, u.sector_id) === targetKey) {
+            html += '<option value="' + escapeHtml(u.id) + '">#' + escapeHtml(u.id)
+              + ' &middot; ' + escapeHtml(u.house_no)
+              + ' (city ' + escapeHtml(u.city_id) + ' / node ' + escapeHtml(u.sector_id) + ')</option>';
+          }
+        });
+      }
+      $unit.html(html).val('');
+    }
+
+    $house.on('select2:select', function (e) {
+      const data = (e.params && e.params.data) || {};
+      // Keep the location selects aligned with the house just picked, without
+      // firing their change handlers.
+      if (citySelect && data.city_id) citySelect.value = String(data.city_id);
+      if (sectorSelect && data.sector_id) sectorSelect.value = String(data.sector_id);
+      renderUnitOptions(data.house_no, data.city_id, data.sector_id);
       loadPastComplaints($house.val());
     });
     $house.on('select2:clear', function () {
+      renderUnitOptions('', '', '');
       loadPastComplaints('');
     });
 
     // The house list is filtered by CMES / GE and node. When the user changes
-    // either value, clear the previously chosen house so it cannot be submitted
-    // for a mismatched location.
+    // either value, clear the previously chosen house and unit so they cannot be
+    // submitted for a mismatched location.
     let suppressHouseReset = true;
     function resetHouseSelection() {
       if (suppressHouseReset) return;
       $house.val(null).trigger('change');
+      renderUnitOptions('', '', '');
       loadPastComplaints('');
     }
     if (citySelect) citySelect.addEventListener('change', resetHouseSelection);

@@ -35,6 +35,13 @@ class HouseProvisioningService
      */
     public function provisionFromRegistration(RegistrationRequest $registration): ?House
     {
+        return DB::transaction(function () use ($registration) {
+            return $this->provisionFromRegistrationInsideTransaction($registration);
+        });
+    }
+
+    private function provisionFromRegistrationInsideTransaction(RegistrationRequest $registration): ?House
+    {
         $house = $this->findByPhysicalHouse(
             $registration->house_no,
             $registration->city_id,
@@ -77,10 +84,23 @@ class HouseProvisioningService
             // Management. If it is missing the resident is still provisioned,
             // but without a physical unit until the office allocates one.
             $unit = HouseUnit::withTrashed()
-                ->where('house_no', $registration->house_no)
+                ->whereRaw('LOWER(TRIM(house_no)) = ?', [strtolower(trim((string) $registration->house_no))])
                 ->where('city_id', $registration->city_id)
                 ->where('sector_id', $registration->sector_id)
                 ->first();
+        }
+
+        // Never persist a stale current_unit_id from legacy rows.
+        if (! $this->unitMatchesPhysicalKey($unit, $registration->house_no, $registration->city_id, $registration->sector_id)) {
+            $unit = null;
+        }
+
+        $currentUnitId = $unit->id ?? null;
+        if (! $currentUnitId && $house->current_unit_id) {
+            $existingUnit = HouseUnit::withTrashed()->find($house->current_unit_id);
+            if ($this->unitMatchesPhysicalKey($existingUnit, $registration->house_no, $registration->city_id, $registration->sector_id)) {
+                $currentUnitId = $existingUnit->id;
+            }
         }
 
         $isNew = ! $house;
@@ -107,13 +127,18 @@ class HouseProvisioningService
             'city_id' => $registration->city_id ?: $house->city_id,
             'sector_id' => $registration->sector_id ?: $house->sector_id,
             'office_id' => $registration->office_id ?: ($unit->office_id ?? $house->office_id),
-            'current_unit_id' => $unit->id ?? $house->current_unit_id,
+            'current_unit_id' => $currentUnitId,
             'address' => $registration->address ?: $house->address,
             'status' => 1,
             'approval_state' => 'approved',
             'created_via' => $isNew ? 'app' : ($house->created_via ?: 'app'),
             'password_updated_at' => $registration->password ? now() : ($house->password_updated_at ?: now()),
         ]);
+
+        // Rejecting a resident leaves their credentials on the old house row.
+        // Re-approving into a different physical house would otherwise hit the
+        // unique username / registration_no indexes on `houses` and throw a 500.
+        $this->releaseConflictingCredentials($registration, $house);
 
         $house->save();
 
@@ -130,6 +155,78 @@ class HouseProvisioningService
         }
 
         return $house->fresh();
+    }
+
+    /**
+     * Release the same applicant's credentials held by other house rows so the
+     * unique username / registration_no indexes cannot block re-approval after
+     * the resident is moved to another physical house.
+     */
+    private function releaseConflictingCredentials(RegistrationRequest $registration, House $target): void
+    {
+        $username = trim((string) ($registration->username ?: $target->username));
+        $registrationNo = trim((string) ($registration->registration_no ?: $target->registration_no));
+
+        if ($username === '' && $registrationNo === '') {
+            return;
+        }
+
+        $conflicts = House::withTrashed()
+            ->whereKeyNot($target->getKey())
+            ->where(function ($query) use ($username, $registrationNo) {
+                if ($username !== '') {
+                    $query->orWhere('username', $username);
+                }
+                if ($registrationNo !== '') {
+                    $query->orWhere('registration_no', $registrationNo);
+                }
+            })
+            ->get();
+
+        foreach ($conflicts as $conflict) {
+            // Never strip credentials from an active approved resident whose
+            // identity does not match the applicant being provisioned.
+            if ($conflict->isApproved() && ! $this->isSameApplicant($registration, $conflict)) {
+                throw new \RuntimeException(
+                    'House ' . ($conflict->house_no ?: '#' . $conflict->id)
+                    . ' is already assigned to ' . ($conflict->name ?: 'another active resident')
+                    . '. Remove their access first.'
+                );
+            }
+
+            $conflict->forceFill([
+                'username' => null,
+                'registration_no' => null,
+                'fcm_token' => null,
+                'status' => 0,
+                'approval_state' => 'rejected',
+            ])->save();
+        }
+    }
+
+    private function isSameApplicant(RegistrationRequest $registration, House $house): bool
+    {
+        foreach (['username', 'registration_no', 'cnic', 'mobile_primary', 'mobile_secondary'] as $field) {
+            $left = strtolower(trim((string) ($registration->{$field} ?? '')));
+            $right = strtolower(trim((string) ($house->{$field} ?? '')));
+
+            if ($left !== '' && $left === $right) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function unitMatchesPhysicalKey(?HouseUnit $unit, ?string $houseNo, $cityId, $sectorId): bool
+    {
+        if (! $unit || trim((string) $houseNo) === '' || ! $cityId || ! $sectorId) {
+            return false;
+        }
+
+        return (int) $unit->city_id === (int) $cityId
+            && (int) $unit->sector_id === (int) $sectorId
+            && strtolower(trim((string) $unit->house_no)) === strtolower(trim((string) $houseNo));
     }
 
     /**

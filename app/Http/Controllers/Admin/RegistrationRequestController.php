@@ -122,13 +122,57 @@ class RegistrationRequestController extends Controller
             'approvalHouseNo' => $approvalHouseNo,
             'cmes' => $cmes,
             'offices' => \App\Models\Office::where('status', 1)->orderBy('office_name')->get(),
-            'units' => \App\Models\HouseUnit::withTrashed()
+            // Only units belonging to the initially selected house are offered;
+            // the view refreshes this list whenever the house/location changes.
+            'units' => $this->unitsForHouse($selectedHouse),
+            'allUnits' => HouseUnit::withTrashed()
                 ->where('is_occupied', true)
                 ->orderBy('city_id')
                 ->orderBy('house_no')
-                ->limit(500)
-                ->get(),
+                ->get(['id', 'house_no', 'city_id', 'sector_id'])
+                ->map(fn ($unit) => [
+                    'id' => $unit->id,
+                    'house_no' => $unit->house_no,
+                    'city_id' => $unit->city_id,
+                    'sector_id' => $unit->sector_id,
+                ])
+                ->values(),
         ]);
+    }
+
+    /**
+     * Units that physically belong to the selected house.
+     *
+     * @return \Illuminate\Support\Collection<int, HouseUnit>
+     */
+    private function unitsForHouse(?House $house): \Illuminate\Support\Collection
+    {
+        if (! $house) {
+            return collect();
+        }
+
+        return HouseUnit::withTrashed()
+            ->where('is_occupied', true)
+            ->whereRaw('LOWER(TRIM(house_no)) = ?', [strtolower(trim((string) $house->house_no))])
+            ->where('city_id', $house->city_id)
+            ->where('sector_id', $house->sector_id)
+            ->orderBy('city_id')
+            ->orderBy('house_no')
+            ->get();
+    }
+
+    /**
+     * Whether a unit physically matches a house (case/whitespace-insensitive).
+     */
+    private function unitMatchesHouse(?HouseUnit $unit, ?House $house): bool
+    {
+        if (! $unit || ! $house) {
+            return false;
+        }
+
+        return (int) $unit->city_id === (int) $house->city_id
+            && (int) $unit->sector_id === (int) $house->sector_id
+            && strtolower(trim((string) $unit->house_no)) === strtolower(trim((string) $house->house_no));
     }
 
     /**
@@ -203,8 +247,18 @@ class RegistrationRequestController extends Controller
         $registration_request->update($updateData);
 
         if ($registration_request->status === 'approved') {
-            app(\App\Services\HouseProvisioningService::class)
-                ->provisionFromRegistration($registration_request->fresh());
+            try {
+                DB::transaction(function () use ($registration_request) {
+                    app(\App\Services\HouseProvisioningService::class)
+                        ->provisionFromRegistration($registration_request->fresh());
+                });
+            } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+                return back()
+                    ->with('error', 'These house credentials already belong to another resident. Remove their access first.')
+                    ->withInput();
+            } catch (\RuntimeException $e) {
+                return back()->with('error', $e->getMessage())->withInput();
+            }
         }
 
         return redirect()
@@ -263,9 +317,14 @@ class RegistrationRequestController extends Controller
             $assignment['house_no'] = $house->house_no;
             $assignment['city_id'] = $house->city_id;
             $assignment['sector_id'] = $house->sector_id;
-            $assignment['office_id'] = $assignment['office_id'] ?: $house->office_id;
-            if (empty($assignment['unit_id'])) {
-                $assignment['unit_id'] = $house->current_unit_id;
+            $assignment['office_id'] = ($assignment['office_id'] ?? null) ?: $house->office_id;
+            if (empty($assignment['unit_id']) && ! empty($house->current_unit_id)) {
+                // Legacy house rows can carry a stale current_unit_id from a
+                // different city/node/house. Only auto-fill a genuinely matching unit.
+                $autoUnit = HouseUnit::withTrashed()->find($house->current_unit_id);
+                if ($this->unitMatchesHouse($autoUnit, $house)) {
+                    $assignment['unit_id'] = $autoUnit->id;
+                }
             }
         }
 
@@ -274,12 +333,8 @@ class RegistrationRequestController extends Controller
         // without a unit and let the office attach one later.
         $unit = null;
         if (! empty($assignment['unit_id'])) {
-            $unit = HouseUnit::find($assignment['unit_id']);
-            if ($unit && $house && (
-                (int) $unit->city_id !== (int) $house->city_id
-                || (int) $unit->sector_id !== (int) $house->sector_id
-                || (string) $unit->house_no !== (string) $house->house_no
-            )) {
+            $unit = HouseUnit::withTrashed()->find($assignment['unit_id']);
+            if (! $this->unitMatchesHouse($unit, $house)) {
                 return back()
                     ->with('error', 'The selected unit does not belong to the selected house.')
                     ->withInput();
@@ -287,7 +342,8 @@ class RegistrationRequestController extends Controller
         } elseif (! empty($assignment['house_no']) && ! empty($assignment['city_id']) && ! empty($assignment['sector_id'])) {
             // House/unit master data is owned by House Management; approval only
             // identifies an existing unit and never creates one on the fly.
-            $unit = HouseUnit::where('house_no', $assignment['house_no'])
+            $unit = HouseUnit::withTrashed()
+                ->whereRaw('LOWER(TRIM(house_no)) = ?', [strtolower(trim((string) $assignment['house_no']))])
                 ->where('city_id', $assignment['city_id'])
                 ->where('sector_id', $assignment['sector_id'])
                 ->first();
@@ -298,7 +354,7 @@ class RegistrationRequestController extends Controller
             $assignment['house_no'] = $unit->house_no;
             $assignment['city_id'] = $unit->city_id;
             $assignment['sector_id'] = $unit->sector_id;
-            $assignment['office_id'] = $assignment['office_id'] ?: $unit->office_id;
+            $assignment['office_id'] = ($assignment['office_id'] ?? null) ?: $unit->office_id;
         } else {
             // No physical unit yet: approve with the house identity only.
             $assignment['unit_id'] = null;
@@ -356,28 +412,40 @@ class RegistrationRequestController extends Controller
             ])),
         ];
 
-        DB::transaction(function () use ($registration_request, $existingUser, $userData, $assignment) {
-            if ($existingUser) {
-                if (empty($registration_request->password)) {
-                    unset($userData['password']);
+        // Provisioning must be part of the same transaction as the approval.
+        // Previously the request committed as "approved" first, so a unique-key
+        // collision during provisioning produced a 500 while the approval still
+        // persisted (and a refresh claimed it was already approved).
+        try {
+            DB::transaction(function () use ($registration_request, $existingUser, $userData, $assignment) {
+                if ($existingUser) {
+                    if (empty($registration_request->password)) {
+                        unset($userData['password']);
+                    }
+                    $existingUser->update($userData);
+                } else {
+                    FrontendUser::create($userData);
                 }
-                $existingUser->update($userData);
-            } else {
-                FrontendUser::create($userData);
-            }
 
-            $registration_request->update(array_merge($assignment, [
-                'status' => 'approved',
-                'rejection_reason' => null,
-                'reviewed_by' => Auth::id(),
-                'reviewed_at' => now(),
-                'assigned_by' => Auth::id(),
-                'assigned_at' => now(),
-            ]));
-        });
+                $registration_request->update(array_merge($assignment, [
+                    'status' => 'approved',
+                    'rejection_reason' => null,
+                    'reviewed_by' => Auth::id(),
+                    'reviewed_at' => now(),
+                    'assigned_by' => Auth::id(),
+                    'assigned_at' => now(),
+                ]));
 
-        app(\App\Services\HouseProvisioningService::class)
-            ->provisionFromRegistration($registration_request->fresh());
+                app(\App\Services\HouseProvisioningService::class)
+                    ->provisionFromRegistration($registration_request->fresh());
+            });
+        } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+            return back()
+                ->with('error', 'These house credentials already belong to another active resident. Remove their access first, then approve again.')
+                ->withInput();
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage())->withInput();
+        }
 
         return $this->redirectAfterReview($request)
             ->with('success', 'Registration approved. The user can now sign in.');
