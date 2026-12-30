@@ -166,6 +166,7 @@
 @endsection
 
 @push('scripts')
+@include('admin.houses.partials.duplicate-check', ['excludeId' => null])
 <script>
     feather.replace();
     
@@ -325,7 +326,7 @@
 
                 if (errors.length > 0) {
                     e.preventDefault();
-                    alert("Validation Errors:\n\n- " + errors.join("\n- "));
+                    window.cmsNotify("Validation Errors:\n\n- " + errors.join("\n- "), 'error');
                     return false;
                 }
             });
@@ -337,7 +338,7 @@
             @foreach($errors->all() as $error)
                 serverErrors.push("{!! addslashes($error) !!}");
             @endforeach
-            alert("Validation Errors:\n\n- " + serverErrors.join("\n- "));
+            window.cmsNotify("Validation Errors:\n\n- " + serverErrors.join("\n- "), 'error');
         @endif
     });
 </script>

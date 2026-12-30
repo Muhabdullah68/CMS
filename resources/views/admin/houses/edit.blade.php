@@ -120,7 +120,10 @@
       </div>
       <div class="col-md-4 mb-3">
         <label for="mobile_primary" class="form-label text-white">Mobile (self)</label>
-        <input type="text" class="form-control" id="mobile_primary" name="mobile_primary" maxlength="11" value="{{ old('mobile_primary', $house->mobile_primary) }}" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 11)">
+        <input type="text" class="form-control @error('mobile_primary') is-invalid @enderror" id="mobile_primary" name="mobile_primary" maxlength="11" value="{{ old('mobile_primary', $house->mobile_primary) }}" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 11)">
+        @error('mobile_primary')
+          <div class="invalid-feedback d-block">{{ $message }}</div>
+        @enderror
       </div>
     </div>
 
@@ -294,6 +297,7 @@
 @endsection
 
 @push('scripts')
+@include('admin.houses.partials.duplicate-check', ['excludeId' => $house->id])
 <script>
     feather.replace();
     
@@ -451,7 +455,7 @@
 
                 if (errors.length > 0) {
                     e.preventDefault();
-                    alert("Validation Errors:\n\n- " + errors.join("\n- "));
+                    window.cmsNotify("Validation Errors:\n\n- " + errors.join("\n- "), 'error');
                     return false;
                 }
             });
@@ -463,7 +467,7 @@
             @foreach($errors->all() as $error)
                 serverErrors.push("{!! addslashes($error) !!}");
             @endforeach
-            alert("Validation Errors:\n\n- " + serverErrors.join("\n- "));
+            window.cmsNotify("Validation Errors:\n\n- " + serverErrors.join("\n- "), 'error');
         @endif
     });
 </script>

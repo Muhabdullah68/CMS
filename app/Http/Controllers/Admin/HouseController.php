@@ -140,7 +140,7 @@ class HouseController extends Controller
             'username' => 'nullable|string|max:150|unique:houses,username',
             'house_no' => 'required|string|max:150',
             'name' => 'nullable|string|max:255',
-            'phone' => 'nullable|regex:/^[0-9]{11}$/',
+            'phone' => array_merge(['nullable'], $this->contactNumberRules('phone')),
             'password' => 'nullable|string|min:8',
             'city_id' => 'required|exists:cities,id',
             'sector_id' => 'required|exists:sectors,id',
@@ -293,8 +293,8 @@ class HouseController extends Controller
             'username' => ['nullable', 'string', 'max:150', Rule::unique('houses')->ignore($house->id)],
             'house_no' => 'required|string|max:150',
             'name' => 'nullable|string|max:255',
-            'phone' => 'nullable|regex:/^[0-9]{11}$/',
-            'mobile_primary' => ['nullable', 'regex:/^[0-9]{11}$/', Rule::unique('houses', 'mobile_primary')->ignore($house->id)],
+            'phone' => array_merge(['nullable'], $this->contactNumberRules('phone', $house)),
+            'mobile_primary' => array_merge(['nullable'], $this->contactNumberRules('mobile_primary', $house)),
             'mobile_secondary' => 'nullable|regex:/^[0-9]{11}$/',
             'cnic' => 'nullable|digits:13',
             'p_no' => 'nullable|string|max:30',
@@ -322,6 +322,29 @@ class HouseController extends Controller
             }
             return redirect()->back()
                 ->withErrors($validator)
+                ->withInput();
+        }
+
+        // One physical house (house_no + GE Group + GE Node) may have only one
+        // active record. Return a friendly validation error instead of the raw
+        // active_house_key unique-index violation on update.
+        $duplicateHouse = House::whereNull('deleted_at')
+            ->where('id', '!=', $house->id)
+            ->whereRaw('LOWER(TRIM(house_no)) = ?', [strtolower(trim((string) $request->house_no))])
+            ->where('city_id', (int) $request->city_id)
+            ->where('sector_id', (int) $request->sector_id)
+            ->exists();
+
+        if ($duplicateHouse) {
+            $message = 'This house number already exists in the selected GE Group and GE Node. Edit the existing house instead of adding a duplicate.';
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'errors' => ['house_no' => [$message]],
+                ], 422);
+            }
+            return redirect()->back()
+                ->withErrors(['house_no' => $message])
                 ->withInput();
         }
 
@@ -408,6 +431,108 @@ class HouseController extends Controller
                 ->with('error', 'Error updating house: ' . $e->getMessage())
                 ->withInput();
         }
+    }
+
+    /**
+     * Validate phone / mobile_primary inputs: accept the legacy "NA" placeholder
+     * or an 11-digit number, and reject numbers already saved on another active
+     * house. When editing, an unchanged value is allowed so pre-existing
+     * duplicate data does not block unrelated edits.
+     *
+     * @return array<int, callable>
+     */
+    private function contactNumberRules(string $field, ?House $house = null): array
+    {
+        return [
+            function ($attribute, $value, $fail) {
+                $value = trim((string) $value);
+                if ($value === '' || strtolower($value) === 'na') {
+                    return;
+                }
+                if (! preg_match('/^[0-9]{11}$/', $value)) {
+                    $fail('Phone number must be exactly 11 digits (e.g. 03001234567).');
+                }
+            },
+            function ($attribute, $value, $fail) use ($field, $house) {
+                $value = trim((string) $value);
+                if ($value === '' || strtolower($value) === 'na') {
+                    return;
+                }
+                if ($house && strtolower(trim((string) $house->{$field})) === strtolower($value)) {
+                    return;
+                }
+
+                $exists = House::whereNull('deleted_at')
+                    ->when($house, fn ($q) => $q->where('id', '!=', $house->id))
+                    ->where(function ($q) use ($value) {
+                        $q->where('phone', $value)->orWhere('mobile_primary', $value);
+                    })
+                    ->exists();
+
+                if ($exists) {
+                    $fail('This number is already saved for another house. Please enter a different number.');
+                }
+            },
+        ];
+    }
+
+    /**
+     * Live duplicate check for the house create/edit forms.
+     */
+    public function checkNumber(Request $request)
+    {
+        $field = (string) $request->input('field', '');
+        $value = trim((string) $request->input('value', ''));
+
+        $messages = [
+            'house_no' => 'This house number already exists in the selected GE Group and GE Node.',
+            'phone' => 'This number is already saved for another house.',
+            'mobile_primary' => 'This number is already saved for another house.',
+        ];
+
+        if (! array_key_exists($field, $messages) || $value === '' || strtolower($value) === 'na') {
+            return response()->json(['available' => true]);
+        }
+
+        // On edit, an unchanged value must not be flagged even when legacy data
+        // already contains the same number on multiple houses.
+        $initial = trim((string) $request->input('initial', ''));
+        if ($request->filled('exclude_id') && $initial !== ''
+            && strtolower($initial) === strtolower($value)) {
+            return response()->json(['available' => true]);
+        }
+
+        $query = House::whereNull('deleted_at');
+        if ($request->filled('exclude_id')) {
+            $query->where('id', '!=', (int) $request->input('exclude_id'));
+        }
+
+        if ($field === 'house_no') {
+            $cityId = $request->input('city_id');
+            $sectorId = $request->input('sector_id');
+            if (! $cityId || ! $sectorId) {
+                return response()->json(['available' => true]);
+            }
+            $query->whereRaw('LOWER(TRIM(house_no)) = ?', [strtolower($value)])
+                ->where('city_id', (int) $cityId)
+                ->where('sector_id', (int) $sectorId);
+        } else {
+            if (! preg_match('/^[0-9]{11}$/', $value)) {
+                return response()->json(['available' => true]);
+            }
+            $query->where(function ($q) use ($value) {
+                $q->where('phone', $value)->orWhere('mobile_primary', $value);
+            });
+        }
+
+        $conflict = $query->first(['id', 'house_no', 'name']);
+
+        return response()->json([
+            'available' => ! $conflict,
+            'message' => $conflict
+                ? $messages[$field] . ' (Currently saved for house ' . ($conflict->house_no ?: '#' . $conflict->id) . '.)'
+                : null,
+        ]);
     }
 
     /**
