@@ -1371,7 +1371,7 @@ class ComplaintController extends Controller
         $php = config('exports.complaints.php_cli_binary', '/usr/bin/php');
 
         $command = sprintf(
-            'nohup nice -n 15 %s %s exports:complaints %s </dev/null >> %s 2>&1 &',
+            'nohup nice -n 5 %s %s exports:complaints %s </dev/null >> %s 2>&1 &',
             escapeshellarg($php),
             escapeshellarg(base_path('artisan')),
             escapeshellarg($token),

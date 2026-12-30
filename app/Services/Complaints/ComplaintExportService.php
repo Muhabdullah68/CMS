@@ -79,13 +79,23 @@ class ComplaintExportService
     public function rows(array $filters, $user): \Generator
     {
         $lookups = $this->lookups();
-        $query = $this->query($filters, $user)
-            ->select('complaints.*')
-            ->reorder();
 
-        foreach ($query->lazyById(1000, 'complaints.id', 'id') as $complaint) {
+        foreach ($this->rawQuery($filters, $user)->lazyById(1000, 'id') as $complaint) {
             yield $this->mapRow($complaint, $lookups);
         }
+    }
+
+    /**
+     * Same filters as the on-screen list, but on the base query builder so
+     * chunking returns lightweight stdClass rows instead of full Eloquent
+     * models.
+     */
+    private function rawQuery(array $filters, $user): \Illuminate\Database\Query\Builder
+    {
+        return $this->query($filters, $user)
+            ->getQuery()
+            ->select('complaints.*')
+            ->reorder();
     }
 
     public function downloadXlsx(array $filters, $user, ?string $filename = null): void
@@ -120,12 +130,9 @@ class ComplaintExportService
     public function pdfRowGenerator(array $filters, $user, ?int $limit = null): \Generator
     {
         $lookups = $this->lookups();
-        $query = $this->query($filters, $user)
-            ->select('complaints.*')
-            ->reorder();
         $written = 0;
 
-        foreach ($query->lazyById(1000, 'complaints.id', 'id') as $complaint) {
+        foreach ($this->rawQuery($filters, $user)->lazyById(1000, 'id') as $complaint) {
             if ($limit !== null && $written >= $limit) {
                 break;
             }
@@ -181,19 +188,70 @@ class ComplaintExportService
             return $this->lookups;
         }
 
-        $logs = DB::table('complaint_logs')->orderBy('id')->get()->groupBy('complaint_id');
+        $employees = DB::table('employees')->get()->keyBy('id');
+        $cities = DB::table('cities')->get()->keyBy('id');
+        $sectors = DB::table('sectors')->get()->keyBy('id');
+        $cmes = DB::table('cmes')->get()->keyBy('id');
+
+        // Reduce complaint_logs to two small per-complaint maps once, instead
+        // of scanning collections inside the per-row loop.
+        $registeredBy = [];
+        $statusChangedBy = [];
+        foreach (DB::table('complaint_logs')->orderBy('id')->get() as $log) {
+            $complaintId = (int) $log->complaint_id;
+
+            if ($log->action === 'created' && !isset($registeredBy[$complaintId])) {
+                $remarks = (string) ($log->remarks ?? '');
+                if (str_contains($remarks, 'created by ')) {
+                    $registeredBy[$complaintId] = trim(str_replace('Complaint created by ', '', $remarks));
+                } elseif (str_contains($remarks, 'registered via App by ')) {
+                    $registeredBy[$complaintId] = trim(str_replace('Complaint registered via App by ', '', $remarks));
+                } else {
+                    $registeredBy[$complaintId] = $employees[$log->action_by]->name ?? 'Staff';
+                }
+            }
+
+            if (in_array($log->action, ['status_changed', 'resolved', 'closed'], true)) {
+                $remarks = (string) ($log->remarks ?? '');
+                if (str_contains($remarks, ' by ')) {
+                    $parts = explode(' by ', $remarks);
+                    $afterBy = end($parts);
+                    $cleanParts = explode('. Remarks:', $afterBy);
+                    $statusChangedBy[$complaintId] = trim($cleanParts[0]);
+                } else {
+                    $actionBy = $employees[$log->action_by] ?? null;
+                    $statusChangedBy[$complaintId] = $actionBy->name ?? $actionBy->username ?? 'Staff';
+                }
+            }
+        }
+
+        $cmeByCity = [];
+        foreach ($cities as $city) {
+            if (isset($cmes[$city->cme_id])) {
+                $cmeByCity[$city->id] = $cmes[$city->cme_id]->name;
+            }
+        }
+        $cmeBySector = [];
+        foreach ($sectors as $sector) {
+            if (isset($cmes[$sector->cme_id])) {
+                $cmeBySector[$sector->id] = $cmes[$sector->cme_id]->name;
+            }
+        }
 
         return $this->lookups = [
             'houses' => DB::table('houses')->get()->keyBy('id'),
-            'cities' => DB::table('cities')->get()->keyBy('id'),
-            'sectors' => DB::table('sectors')->get()->keyBy('id'),
-            'cmes' => DB::table('cmes')->get()->keyBy('id'),
+            'cities' => $cities,
+            'sectors' => $sectors,
+            'cmes' => $cmes,
+            'cmeByCity' => $cmeByCity,
+            'cmeBySector' => $cmeBySector,
             'categories' => DB::table('complaint_categories')->get()->keyBy('id'),
             'subCategories' => DB::table('sub_categories')->get()->keyBy('id'),
             'titles' => DB::table('complaint_titles')->get()->keyBy('id'),
-            'employees' => DB::table('employees')->get()->keyBy('id'),
+            'employees' => $employees,
             'designations' => DB::table('designations')->get()->keyBy('id'),
-            'logs' => $logs,
+            'registeredBy' => $registeredBy,
+            'statusChangedBy' => $statusChangedBy,
         ];
     }
 
@@ -201,38 +259,12 @@ class ComplaintExportService
      * @param  array<string, mixed>  $lookups
      * @return array<int, mixed>
      */
-    private function mapRow(Complaint $complaint, array $lookups): array
+    private function mapRow(object $complaint, array $lookups): array
     {
         $employees = $lookups['employees'];
-        $logs = $lookups['logs'][$complaint->id] ?? collect();
 
-        $registeredBy = 'Staff';
-        $createdLog = $logs->firstWhere('action', 'created');
-        if ($createdLog) {
-            $remarks = (string) ($createdLog->remarks ?? '');
-            if (str_contains($remarks, 'created by ')) {
-                $registeredBy = trim(str_replace('Complaint created by ', '', $remarks));
-            } elseif (str_contains($remarks, 'registered via App by ')) {
-                $registeredBy = trim(str_replace('Complaint registered via App by ', '', $remarks));
-            } else {
-                $registeredBy = $employees[$createdLog->action_by]->name ?? 'Staff';
-            }
-        }
-
-        $statusChangedBy = '-';
-        $statusLog = $logs->whereIn('action', ['status_changed', 'resolved', 'closed'])->last();
-        if ($statusLog) {
-            $remarks = (string) ($statusLog->remarks ?? '');
-            if (str_contains($remarks, ' by ')) {
-                $parts = explode(' by ', $remarks);
-                $afterBy = end($parts);
-                $cleanParts = explode('. Remarks:', $afterBy);
-                $statusChangedBy = trim($cleanParts[0]);
-            } else {
-                $actionBy = $employees[$statusLog->action_by] ?? null;
-                $statusChangedBy = $actionBy->name ?? $actionBy->username ?? 'Staff';
-            }
-        }
+        $registeredBy = $lookups['registeredBy'][(int) $complaint->id] ?? 'Staff';
+        $statusChangedBy = $lookups['statusChangedBy'][(int) $complaint->id] ?? '-';
 
         $empName = 'Unassigned';
         $assigned = $employees[$complaint->assigned_employee_id] ?? null;
@@ -247,8 +279,8 @@ class ComplaintExportService
 
         $city = $lookups['cities'][$complaint->city_id] ?? null;
         $sector = $lookups['sectors'][$complaint->sector_id] ?? null;
-        $cmesName = $lookups['cmes'][$city->cme_id ?? null]->name
-            ?? $lookups['cmes'][$sector->cme_id ?? null]->name
+        $cmesName = $lookups['cmeByCity'][$complaint->city_id]
+            ?? $lookups['cmeBySector'][$complaint->sector_id]
             ?? 'N/A';
 
         $house = $lookups['houses'][$complaint->house_id] ?? null;
@@ -270,7 +302,7 @@ class ComplaintExportService
             $this->titleDisplay($complaint, $lookups),
             $this->formatPriority($complaint->priority),
             $registeredBy,
-            Complaint::labelForKey((string) $complaint->status),
+            self::statusLabel($complaint->status),
             $statusChangedBy,
             $empName,
             $this->formatDate($complaint->closed_at),
@@ -281,7 +313,7 @@ class ComplaintExportService
     /**
      * @param  array<string, mixed>  $lookups
      */
-    private function titleDisplay(Complaint $complaint, array $lookups): string
+    private function titleDisplay(object $complaint, array $lookups): string
     {
         $raw = $complaint->title;
         if (!empty($raw) && strtolower(trim((string) $raw)) !== 'other') {
@@ -302,9 +334,36 @@ class ComplaintExportService
             return '-';
         }
 
-        return $value instanceof \DateTimeInterface
-            ? $value->timezone('Asia/Karachi')->format('M d, Y H:i:s')
-            : (string) $value;
+        if ($value instanceof \DateTimeInterface) {
+            return $value->timezone('Asia/Karachi')->format('M d, Y H:i:s');
+        }
+
+        // Query-builder timestamps are raw UTC strings (app timezone = UTC).
+        // Pakistan has no DST, so +5 hours matches Carbon's Asia/Karachi output.
+        $timestamp = strtotime((string) $value . ' UTC');
+
+        return $timestamp === false ? (string) $value : gmdate('M d, Y H:i:s', $timestamp + 18000);
+    }
+
+    /**
+     * Match the Complaint model's status accessor + labelForKey() for either
+     * a raw integer status (query builder) or a status key (Eloquent model).
+     */
+    private static function statusLabel($raw): string
+    {
+        static $labels = null;
+        if ($labels === null) {
+            $labels = [];
+            foreach (Complaint::getStatusIdMap() as $id => $key) {
+                $labels[$id] = Complaint::labelForKey($key);
+            }
+        }
+
+        if (is_numeric($raw)) {
+            return $labels[(int) $raw] ?? 'Unassigned';
+        }
+
+        return Complaint::labelForKey((string) $raw);
     }
 
     private function formatPriority($priority): string
