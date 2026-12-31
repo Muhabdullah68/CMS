@@ -123,6 +123,16 @@
           </select>
         </div>
         <div class="col-auto">
+          <label class="form-label small text-muted mb-1"
+            style="font-size: 0.75rem; color: #000000 !important; font-weight: 500;">Source</label>
+          <select class="form-select form-select-sm" name="source" autocomplete="off" onchange="submitApprovalsFilters()"
+            style="font-size: 0.8rem; padding: 0.2rem 0.4rem; height: 30px; min-width: 120px; max-width: 140px;">
+            <option value="" {{ request('source') ? '' : 'selected' }}>All</option>
+            <option value="web" {{ request('source') == 'web' ? 'selected' : '' }}>Web</option>
+            <option value="app" {{ request('source') == 'app' ? 'selected' : '' }}>Mobile App</option>
+          </select>
+        </div>
+        <div class="col-auto">
           <label class="form-label small text-muted mb-1" style="font-size: 0.75rem;">&nbsp;</label>
           <button type="button" class="btn btn-outline-secondary btn-sm" onclick="resetApprovalsFilters()"
             style="font-size: 0.8rem; padding: 0.2rem 0.6rem; height: 30px; display: flex; align-items: center;">
@@ -147,6 +157,7 @@
             <th style="white-space: nowrap; padding: 2px 4px; width: 1%;">Address</th>
             <th style="padding: 2px 4px; width: auto;">Nature & Type</th>
             <th style="white-space: nowrap; padding: 2px 4px; width: 1%;">Phone</th>
+            <th style="white-space: nowrap; padding: 2px 4px; width: 1%; text-align: center;">Source</th>
             <th style="text-align: center; white-space: nowrap; padding: 2px 4px; width: 1%;">Performa</th>
             <th style="text-align: center; white-space: nowrap; padding: 2px 4px; width: 1%;">Status</th>
             <th style="padding: 2px 4px; width: 95px; white-space: nowrap; text-align: center;">Actions|Feedback</th>
@@ -247,7 +258,7 @@
                   </a>
                 </td>
                 <td class="px-1" style="font-size: 0.8rem; color: #fbbf24; font-weight: 500;">
-                  {{ $complaint->house->house_no ?? 'N/A' }}
+                  {{ $complaint->unit?->house_no ?: ($complaint->house?->house_no ?? 'N/A') }}
                 </td>
                 <td class="px-1" style="font-size: 0.8rem;">
                   {{ $complaint->created_at ? $complaint->created_at->timezone('Asia/Karachi')->format('M d, y H:i') : 'N/A' }}
@@ -275,6 +286,12 @@
                 </td>
                 <td class="px-1" style="font-size: 0.75rem; white-space: nowrap; width: 1%;">
                   {{ $complaint->house->phone ?? 'N/A' }}
+                </td>
+                <td class="px-1" style="white-space: nowrap; width: 1%; text-align: center;">
+                  @php $isAppSource = ($complaint->created_via === 'app'); @endphp
+                  <span class="badge" style="background-color: {{ $isAppSource ? '#0ea5e9' : '#64748b' }} !important; color: #ffffff !important; font-size: 10px !important; font-weight: 600 !important; border-radius: 6px !important; padding: 3px 8px !important; display: inline-block !important; white-space: nowrap;">
+                    {{ $isAppSource ? 'Mobile App' : 'Web' }}
+                  </span>
                 </td>
                 <td style="color: white !important; position: relative; text-align: center; vertical-align: middle;">
                   @if($complaintStatus == 'resolved' || $complaintStatus == 'closed')

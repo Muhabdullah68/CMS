@@ -237,7 +237,7 @@
                                 <td style="white-space: nowrap; text-align: {{ $complaint->closed_at ? 'left' : 'center' }};">
                                     {{ $complaint->closed_at ? $complaint->closed_at->timezone('Asia/Karachi')->format('M d, Y H:i:s') : '-' }}
                                 </td>
-                                <td style="white-space: nowrap;">{{ $complaint->house->house_no ?? 'N/A' }}</td>
+                                <td style="white-space: nowrap;">{{ $complaint->unit?->house_no ?: ($complaint->house?->house_no ?? 'N/A') }}</td>
                                 <td style="white-space: nowrap;">
                                     @php $isAppSource = $complaint->created_via === 'app'; @endphp
                                     <span class="badge" style="background-color: {{ $isAppSource ? '#0ea5e9' : '#64748b' }} !important; color: #ffffff !important; font-size: 10px !important; font-weight: 600 !important; border-radius: 6px !important; padding: 4px 8px !important;">

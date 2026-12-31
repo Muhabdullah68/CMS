@@ -138,6 +138,7 @@ class ComplaintExportService
             }
             $written++;
             $house = $lookups['houses'][$complaint->house_id] ?? null;
+            $unit = $lookups['units'][$complaint->unit_id] ?? null;
             $category = $lookups['categories'][$complaint->category_id] ?? null;
             $subCategory = $lookups['subCategories'][$complaint->sub_category_id] ?? null;
 
@@ -145,7 +146,7 @@ class ComplaintExportService
                 'id' => (int) $complaint->id,
                 'cmp_id' => 'CMP-' . str_pad((string) ($complaint->complaint_id ?? $complaint->id), 4, '0', STR_PAD_LEFT),
                 'created_at' => $this->formatDate($complaint->created_at),
-                'house_no' => $house->house_no ?? 'N/A',
+                'house_no' => $unit->house_no ?? $house->house_no ?? 'N/A',
                 'category' => $category->name ?? ($complaint->category_id ? 'Unknown Category' : 'Uncategorized'),
                 'sub_category' => $subCategory->name ?? '-',
                 'type' => $this->titleDisplay($complaint, $lookups),
@@ -240,6 +241,7 @@ class ComplaintExportService
 
         return $this->lookups = [
             'houses' => DB::table('houses')->get()->keyBy('id'),
+            'units' => DB::table('house_units')->get()->keyBy('id'),
             'cities' => $cities,
             'sectors' => $sectors,
             'cmes' => $cmes,
@@ -284,6 +286,7 @@ class ComplaintExportService
             ?? 'N/A';
 
         $house = $lookups['houses'][$complaint->house_id] ?? null;
+        $unit = $lookups['units'][$complaint->unit_id] ?? null;
         $category = $lookups['categories'][$complaint->category_id] ?? null;
 
         return [
@@ -293,7 +296,7 @@ class ComplaintExportService
             $cmesName,
             $city->name ?? 'N/A',
             $sector->name ?? 'N/A',
-            $house->house_no ?? 'N/A',
+            $unit->house_no ?? $house->house_no ?? 'N/A',
             $house->name ?? 'N/A',
             (string) ($house->phone ?? 'N/A'),
             $house->address ?? 'N/A',

@@ -41,13 +41,13 @@ class ComplaintController extends Controller
     public function index(Request $request)
     {
         $user = Auth::user();
-        $query = Complaint::with(['house', 'category', 'complaintTitle', 'assignedEmployee', 'city', 'sector', 'spareParts.spare', 'spareApprovals']);
+        $query = Complaint::with(['house', 'unit', 'category', 'complaintTitle', 'assignedEmployee', 'city', 'sector', 'spareParts.spare', 'spareApprovals']);
 
         // Apply location-based filtering
         app(\App\Services\Complaints\ComplaintFilterService::class)->apply($query, $request->all(), $user);
         // Order by ID descending (3, 2, 1...) - newest/highest ID first
         // Clear any existing orders and set explicit descending order
-        $query->with(['assignedEmployee.designation', 'house', 'category', 'subCategory', 'complaintTitle', 'city.cme', 'sector.cme', 'logs.actionBy'])
+        $query->with(['assignedEmployee.designation', 'house', 'unit', 'category', 'subCategory', 'complaintTitle', 'city.cme', 'sector.cme', 'logs.actionBy'])
             ->reorder()
             ->orderBy('complaints.id', 'desc');
         if ($request->has('export_all')) {

@@ -82,6 +82,17 @@ class ApprovalController extends Controller
                 $query->where('complaints.priority', $request->priority);
             }
 
+            // Filter by source (web / mobile app) - same semantics as ComplaintFilterService
+            $source = $request->input('source', $request->input('created_via'));
+            if ($source === 'app') {
+                $query->where('complaints.created_via', 'app');
+            } elseif ($source === 'web') {
+                $query->where(function ($q) {
+                    $q->whereNull('complaints.created_via')
+                        ->orWhere('complaints.created_via', '!=', 'app');
+                });
+            }
+
             // Filter by complaint status or performa_type (combined in status filter)
             if ($request->has('status') && $request->status) {
                 $statusValue = $request->status;
@@ -197,6 +208,7 @@ class ApprovalController extends Controller
             // Load relationships (optimized: removed unused requestedBy/approvedBy, added feedback)
             $approvals->load([
                 'house',
+                'unit',
                 'assignedEmployee',
                 'spareParts.spare',
                 'spareApprovals.items.spare',
@@ -1151,6 +1163,17 @@ class ApprovalController extends Controller
 
         if ($request->has('date_to') && $request->date_to) {
             $query->whereDate('created_at', '<=', $request->date_to);
+        }
+
+        $source = $request->input('source', $request->input('created_via'));
+        if ($source === 'app') {
+            $query->whereHas('complaint', function ($q) {
+                $q->where('created_via', 'app');
+            });
+        } elseif ($source === 'web') {
+            $query->whereHas('complaint', function ($q) {
+                $q->whereNull('created_via')->orWhere('created_via', '!=', 'app');
+            });
         }
 
         $approvals = $query->orderBy('created_at', 'desc')->get();
